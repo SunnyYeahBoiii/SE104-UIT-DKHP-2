@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
-import { homeFor, ROLE_LABELS, type AuthUser, type Role } from './lib/auth'
+import { homeFor, type AuthUser, type Role } from './lib/auth'
 
 const PUBLIC_PATHS = ['/login', '/offline', '/server-error']
 // Same origin as the /api rewrite in next.config.ts. Calling the API directly avoids a hairpin through
@@ -58,17 +58,12 @@ export async function proxy(request: NextRequest) {
     (pathname.startsWith('/student') && role !== 'STUDENT') ||
     (pathname.startsWith('/staff') && role === 'STUDENT')
   if (wrongRole) {
-    const alternative = user.roles.filter((held) => held !== role).map((held) => ROLE_LABELS[held])
-    return redirect(
-      request,
-      '/forbidden',
-      alternative.length ? { switchable: alternative.join(', ') } : {},
-    )
+    return redirect(request, homeFor(role))
   }
 
   return NextResponse.next()
 }
 
 export const config = {
-  matcher: ['/((?!_next|favicon.ico|uit-logo.png|.*\\..*).*)'],
+  matcher: ['/((?!_next|favicon.ico|uit-logo.png|uit-logo.svg|.*\\..*).*)'],
 }

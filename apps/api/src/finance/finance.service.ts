@@ -61,6 +61,7 @@ export type FinanceSettings = {
   feeSchedules: FeeScheduleRow[]
   missingFeeSchedules: MissingFeeScheduleRow[]
   receivingAccount: ReceivingAccount
+  receivingAccountManaged: boolean
   tuitionDeadlines: {
     id: number
     termCode: string
@@ -168,6 +169,11 @@ export class FinanceService {
       feeSchedules,
       missingFeeSchedules,
       receivingAccount,
+      receivingAccountManaged: Boolean(
+        process.env.SEPAY_BANK_GATEWAY &&
+        process.env.SEPAY_BANK_ACCOUNT_NUMBER &&
+        process.env.SEPAY_BANK_ACCOUNT_NAME,
+      ),
       tuitionDeadlines: terms.map((term) => ({
         id: term.id,
         termCode: term.termCode,
@@ -280,6 +286,18 @@ export class FinanceService {
   }
 
   async updateReceivingAccount(body: unknown, actor: Actor): Promise<ReceivingAccount> {
+    if (
+      process.env.SEPAY_BANK_GATEWAY &&
+      process.env.SEPAY_BANK_ACCOUNT_NUMBER &&
+      process.env.SEPAY_BANK_ACCOUNT_NAME
+    )
+      throw new HttpException(
+        {
+          code: 'RECEIVING_ACCOUNT_ENV_MANAGED',
+          message: 'Tài khoản nhận production được quản lý bởi secret môi trường.',
+        },
+        409,
+      )
     const input: BankAccountInput = bankAccountInput(body)
     try {
       return await this.prisma.$transaction(async (tx) => {

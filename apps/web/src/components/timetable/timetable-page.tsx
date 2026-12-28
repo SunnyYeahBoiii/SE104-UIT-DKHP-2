@@ -16,7 +16,8 @@ import {
   tabClass,
   tabListClass,
 } from '@/components/ui'
-import { api } from '@/lib/auth'
+import { api, ApiError } from '@/lib/auth'
+import { notifyApiError, notifySuccess } from '@/lib/notifications'
 import {
   cohortLabel,
   fileToBase64,
@@ -182,7 +183,8 @@ export function TimetablePage() {
       setConfirmed(false)
       setStep(data.errors.length > 0 ? 1 : 2)
     } catch (cause) {
-      setError((cause as Error).message)
+      notifyApiError(cause, () => void chooseFile(file), 'Không thể đọc tệp Excel.')
+      setError(cause instanceof ApiError && cause.status < 500 ? cause.message : '')
     } finally {
       setBusy(false)
     }
@@ -209,6 +211,7 @@ export function TimetablePage() {
         body: JSON.stringify({ fileBase64: base64, fileName, confirmReplace: confirmed }),
       })
       setResult(data)
+      notifySuccess('Đã nhập thời khoá biểu thành công.')
       setStep(3)
       const [fresh, editData] = await Promise.all([
         api<OverviewResponse>(`/timetable/${code}`),
@@ -217,7 +220,8 @@ export function TimetablePage() {
       setOverview(fresh)
       setEditor(editData)
     } catch (cause) {
-      setError((cause as Error).message)
+      notifyApiError(cause, () => void runImport(), 'Không thể nhập thời khoá biểu.')
+      setError(cause instanceof ApiError && cause.status < 500 ? cause.message : '')
     } finally {
       setBusy(false)
     }

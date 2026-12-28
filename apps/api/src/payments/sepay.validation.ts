@@ -1,7 +1,9 @@
 import { HttpException } from '@nestjs/common'
+import { MOCK_SEPAY_API_KEY } from './sepay.config'
 
 export const SEPAY_API_KEY_PARAMETER = 'payment.sepayApiKey'
-export const SEPAY_API_KEY = 'dkhp-sepay-dev-key'
+/** Kept as a named compatibility export for the mock/test provider. */
+export const SEPAY_API_KEY = MOCK_SEPAY_API_KEY
 
 export type SepayPayload = {
   sepayId: bigint
@@ -89,4 +91,9 @@ export function verifyApiKey(header: string | undefined, expected: string): bool
   for (let index = 0; index < supplied.length; index++)
     difference |= supplied.charCodeAt(index) ^ expected.charCodeAt(index)
   return difference === 0
+}
+
+/** Bank transfers are auto-posted only while the tuition deadline is still open. */
+export function isWithinTuitionWindow(transactionDate: Date, tuitionDeadline: Date): boolean {
+  return transactionDate.getTime() <= tuitionDeadline.getTime()
 }

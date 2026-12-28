@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import { Be_Vietnam_Pro, JetBrains_Mono } from 'next/font/google'
+import { AppErrorHandler } from '@/components/app-error-handler'
+import { Notifications } from '@/components/notifications'
 import './globals.css'
 
 const sans = Be_Vietnam_Pro({
@@ -24,7 +26,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="vi" className={`${sans.variable} ${mono.variable} h-full antialiased`}>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        <AppErrorHandler />
+        <Notifications />
+        {children}
+      </body>
     </html>
   )
 }

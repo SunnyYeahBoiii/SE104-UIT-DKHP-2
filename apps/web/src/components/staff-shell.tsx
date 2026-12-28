@@ -232,6 +232,8 @@ export function StaffShell({ children }: { children: ReactNode }) {
         <div
           className={`flex h-16 shrink-0 items-center justify-center gap-2 border-b border-line ${collapsed ? '' : 'lg:justify-between lg:pr-2 lg:pl-5'}`}
         >
+          {/* eslint-disable-next-line @next/next/no-img-element -- static local brand asset */}
+          <img src="/uit-logo.svg" alt="UIT" width={32} height={32} className="size-8 shrink-0" />
           <span
             className={`text-sm font-bold whitespace-nowrap text-brand-800 ${collapsed ? 'lg:hidden' : ''}`}
           >

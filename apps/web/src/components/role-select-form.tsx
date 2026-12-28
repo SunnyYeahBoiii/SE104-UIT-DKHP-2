@@ -6,12 +6,21 @@ import { useEffect, useState } from 'react'
 import { AuthFrame } from '@/components/auth-frame'
 import { LogoutButton } from '@/components/logout-button'
 import { Banner, Button, Card } from '@/components/ui'
-import { api, ApiError, homeFor, ROLE_LABELS, type AuthUser, type Role } from '@/lib/auth'
+import {
+  api,
+  ApiError,
+  homeFor,
+  safeReturnTo,
+  ROLE_LABELS,
+  type AuthUser,
+  type Role,
+} from '@/lib/auth'
+import { notifyApiError } from '@/lib/notifications'
 
 export function RoleSelectForm() {
   const router = useRouter()
   const params = useSearchParams()
-  const returnTo = params.get('returnTo') || ''
+  const returnTo = safeReturnTo(params.get('returnTo'))
   const [user, setUser] = useState<AuthUser | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState<Role | null>(null)
@@ -31,7 +40,8 @@ export function RoleSelectForm() {
       })
       router.replace(returnTo || homeFor(user.activeRole))
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Không thể chuyển vai trò.')
+      notifyApiError(caught, () => void choose(role), 'Không thể chuyển vai trò.')
+      setError(caught instanceof ApiError && caught.status < 500 ? caught.message : '')
       setLoading(null)
     }
   }

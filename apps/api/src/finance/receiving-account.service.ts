@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { environmentReceivingAccount, sepayProvider } from '../payments/sepay.config'
 
 export const BANK_ACCOUNT_KEY = 'payment.bankAccount'
 
@@ -18,6 +19,10 @@ export class ReceivingAccountService {
   constructor(private readonly prisma: PrismaService) {}
 
   async current(db: Reader = this.prisma): Promise<ReceivingAccount> {
+    const managed = environmentReceivingAccount()
+    if (managed) return managed
+    if (sepayProvider() === 'sepay' && process.env.NODE_ENV === 'production')
+      throw new Error('SEPAY_BANK_* environment variables are required in production')
     const parameter = await db.systemParameter.findUniqueOrThrow({
       where: { key: BANK_ACCOUNT_KEY },
     })

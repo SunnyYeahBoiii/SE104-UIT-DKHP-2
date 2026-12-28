@@ -26,6 +26,8 @@ export function ReceiptPrint({
         </p>
       ) : null}
       <header className="border-b border-black pb-3 text-center">
+        {/* eslint-disable-next-line @next/next/no-img-element -- static local brand asset for print */}
+        <img src="/uit-logo.svg" alt="UIT" width={54} height={44} className="mx-auto mb-2" />
         <p className="text-base font-bold">UIT · Trường Đại học Công nghệ Thông tin</p>
         <p className="mt-2 text-lg font-bold uppercase">Phiếu thu học phí</p>
         <p data-testid="bm6-number" className="font-mono text-sm">

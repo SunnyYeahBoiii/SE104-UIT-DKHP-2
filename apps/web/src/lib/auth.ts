@@ -67,5 +67,17 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export function withReturnTo(path: string, returnTo: string): string {
-  return `${path}?returnTo=${encodeURIComponent(returnTo)}`
+  const safe = safeReturnTo(returnTo)
+  return safe ? `${path}?returnTo=${encodeURIComponent(safe)}` : path
+}
+
+/** Only same-origin application paths may be used after authentication. */
+export function safeReturnTo(value: string | null | undefined): string {
+  if (!value || !value.startsWith('/') || value.startsWith('//')) return ''
+  try {
+    const url = new URL(value, 'http://dkhp.local')
+    return url.origin === 'http://dkhp.local' ? `${url.pathname}${url.search}` : ''
+  } catch {
+    return ''
+  }
 }

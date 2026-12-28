@@ -7,7 +7,8 @@ import { useState } from 'react'
 import { AuthFrame } from '@/components/auth-frame'
 import { LogoutButton } from '@/components/logout-button'
 import { Banner, Button, Card, Field, PasswordInput } from '@/components/ui'
-import { api, ApiError, homeFor, withReturnTo, type AuthUser } from '@/lib/auth'
+import { api, ApiError, homeFor, safeReturnTo, withReturnTo, type AuthUser } from '@/lib/auth'
+import { notifyApiError } from '@/lib/notifications'
 
 function checklist(value: string) {
   return [
@@ -21,7 +22,7 @@ function checklist(value: string) {
 export function ChangePasswordForm() {
   const router = useRouter()
   const params = useSearchParams()
-  const returnTo = params.get('returnTo') || ''
+  const returnTo = safeReturnTo(params.get('returnTo'))
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -47,7 +48,8 @@ export function ChangePasswordForm() {
           : returnTo || homeFor(user.activeRole),
       )
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Không thể đổi mật khẩu.')
+      notifyApiError(caught, () => void submit(event), 'Không thể đổi mật khẩu.')
+      setError(caught instanceof ApiError && caught.status < 500 ? caught.message : '')
     } finally {
       setLoading(false)
     }

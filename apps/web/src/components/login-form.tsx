@@ -3,16 +3,17 @@
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 
-import { api, ApiError, homeFor, withReturnTo, type AuthUser } from '@/lib/auth'
+import { api, ApiError, homeFor, safeReturnTo, withReturnTo, type AuthUser } from '@/lib/auth'
 import { AuthFrame } from '@/components/auth-frame'
 import { Banner, Button, Card, Field, Input, PasswordInput } from '@/components/ui'
+import { notifyApiError } from '@/lib/notifications'
 
 type LoginBody = { status: 'OK' | 'MUST_CHANGE_PASSWORD' | 'ROLE_SELECTION'; user: AuthUser }
 
 export function LoginForm() {
   const router = useRouter()
   const params = useSearchParams()
-  const returnTo = params.get('returnTo') || ''
+  const returnTo = safeReturnTo(params.get('returnTo'))
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -33,8 +34,13 @@ export function LoginForm() {
         return router.replace(withReturnTo('/select-role', returnTo))
       router.replace(returnTo || homeFor(result.user.activeRole))
     } catch (caught) {
+      notifyApiError(caught, () => void submit(event), 'Không thể đăng nhập. Vui lòng thử lại.')
       setError(
-        caught instanceof ApiError ? caught.message : 'Không thể đăng nhập. Vui lòng thử lại.',
+        caught instanceof ApiError && caught.status < 500
+          ? caught.message
+          : caught instanceof ApiError
+            ? ''
+            : 'Không thể đăng nhập. Vui lòng thử lại.',
       )
     } finally {
       setLoading(false)

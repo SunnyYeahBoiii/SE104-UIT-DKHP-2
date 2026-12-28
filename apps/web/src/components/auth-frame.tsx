@@ -18,7 +18,7 @@ export function AuthFrame({
         <div className="mb-8 flex flex-col items-center gap-3 text-center md:mb-0 md:items-start md:gap-5 md:text-left">
           {/* eslint-disable-next-line @next/next/no-img-element -- static local brand asset */}
           <img
-            src="/uit-logo.png"
+            src="/uit-logo.svg"
             alt="Trường Đại học Công nghệ Thông tin"
             width={72}
             height={72}

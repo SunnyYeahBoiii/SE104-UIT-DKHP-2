@@ -4,6 +4,7 @@ import { AlertTriangle, Pencil, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
 import { api, ApiError } from '@/lib/auth'
+import { notifySuccess } from '@/lib/notifications'
 import { Banner, Button, Card, Field, fieldClass, Input, Modal, PageHeader } from './ui'
 
 type CreditRates = { theoryCreditRate: number; practiceCreditRate: number }
@@ -47,6 +48,7 @@ type Settings = {
   feeSchedules: FeeSchedule[]
   missingFeeSchedules: MissingFee[]
   receivingAccount: ReceivingAccount
+  receivingAccountManaged: boolean
   tuitionDeadlines: Deadline[]
   history: History[]
 }
@@ -122,6 +124,7 @@ export function FinanceSettings() {
       await work()
       setConfirmation(null)
       await load()
+      notifySuccess('Đã lưu thay đổi.')
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : message)
       setConfirmation(null)
@@ -389,6 +392,9 @@ export function FinanceSettings() {
               </h2>
               <p className="mt-1 text-sm text-muted">
                 Mã QR học phí và webhook SePay kiểm tra tài khoản này.
+                {settings.receivingAccountManaged
+                  ? ' Production đang quản lý bằng secret môi trường.'
+                  : ''}
               </p>
             </div>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1.6fr] tablet:[&>:last-child]:col-span-2">
@@ -396,6 +402,7 @@ export function FinanceSettings() {
                 <Input
                   aria-label="Ngân hàng"
                   value={account.gateway}
+                  disabled={settings.receivingAccountManaged}
                   onChange={(event) => setAccount({ ...account, gateway: event.target.value })}
                 />
               </Field>
@@ -403,6 +410,7 @@ export function FinanceSettings() {
                 <Input
                   aria-label="Số tài khoản"
                   value={account.accountNumber}
+                  disabled={settings.receivingAccountManaged}
                   onChange={(event) =>
                     setAccount({ ...account, accountNumber: event.target.value })
                   }
@@ -412,11 +420,14 @@ export function FinanceSettings() {
                 <Input
                   aria-label="Chủ tài khoản"
                   value={account.accountName}
+                  disabled={settings.receivingAccountManaged}
                   onChange={(event) => setAccount({ ...account, accountName: event.target.value })}
                 />
               </Field>
             </div>
-            <Button onClick={askSaveAccount}>Lưu tài khoản nhận</Button>
+            {!settings.receivingAccountManaged ? (
+              <Button onClick={askSaveAccount}>Lưu tài khoản nhận</Button>
+            ) : null}
           </Card>
 
           <div className="grid grid-cols-1 items-start gap-4 lg:gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]">

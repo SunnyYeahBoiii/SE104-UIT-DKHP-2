@@ -48,7 +48,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
           <div className="flex min-w-0 items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element -- static local brand asset */}
             <img
-              src="/uit-logo.png"
+              src="/uit-logo.svg"
               alt="UIT"
               width={40}
               height={40}

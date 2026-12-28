@@ -6,9 +6,11 @@ import { ReceivingAccountService } from '../finance/receiving-account.service'
 import { BankTransactionStatus, PaymentChannel, Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { PaymentService } from './payment.service'
+import { environmentApiKey, MOCK_SEPAY_API_KEY, sepayProvider } from './sepay.config'
 import {
   parsePaymentCode,
   SEPAY_API_KEY_PARAMETER,
+  isWithinTuitionWindow,
   sepayPayload,
   verifyApiKey,
   type SepayPayload,
@@ -44,10 +46,7 @@ export class SepayService {
   ) {}
 
   async receive(header: string | undefined, body: unknown): Promise<SepayReceiveResult> {
-    const parameter = await this.prisma.systemParameter.findUniqueOrThrow({
-      where: { key: SEPAY_API_KEY_PARAMETER },
-    })
-    const expected = typeof parameter.value === 'string' ? parameter.value : ''
+    const expected = await this.apiKey()
     if (!verifyApiKey(header, expected))
       throw new HttpException(
         { code: 'INVALID_API_KEY', message: 'Khoá API SePay không hợp lệ.' },
@@ -118,7 +117,11 @@ export class SepayService {
       ? await this.prisma.term.findUnique({ where: { termCode: match.termCode } })
       : null
 
-    if (!student || !term) {
+    if (
+      !student ||
+      !term ||
+      !isWithinTuitionWindow(transaction.transactionDate, term.tuitionDeadline)
+    ) {
       await this.prisma.bankTransaction.update({
         where: { id: transaction.id },
         data: { status: BankTransactionStatus.UNMATCHED, processedAt: new Date() },
@@ -169,5 +172,16 @@ export class SepayService {
 
   private isDuplicate(error: unknown): boolean {
     return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'
+  }
+
+  private async apiKey(): Promise<string> {
+    const fromEnvironment = environmentApiKey()
+    if (fromEnvironment) return fromEnvironment
+    if (sepayProvider() === 'sepay' && process.env.NODE_ENV === 'production')
+      throw new Error('SEPAY_API_KEY is required in production')
+    const parameter = await this.prisma.systemParameter.findUnique({
+      where: { key: SEPAY_API_KEY_PARAMETER },
+    })
+    return typeof parameter?.value === 'string' ? parameter.value : MOCK_SEPAY_API_KEY
   }
 }

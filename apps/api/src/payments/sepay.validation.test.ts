@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 
-import { parsePaymentCode, parseTransactionDate, verifyApiKey } from './sepay.validation'
+import {
+  isWithinTuitionWindow,
+  parsePaymentCode,
+  parseTransactionDate,
+  verifyApiKey,
+} from './sepay.validation'
 
 describe('SePay webhook validation', () => {
   it('TT-02: reads the deterministic HP + student + term payment code', () => {
@@ -27,5 +32,11 @@ describe('SePay webhook validation', () => {
     expect(parseTransactionDate('2027-01-06 09:15:00').toISOString()).toBe(
       '2027-01-06T02:15:00.000Z',
     )
+  })
+
+  it('only auto-posts transfers dated on or before the tuition deadline', () => {
+    const deadline = new Date('2027-02-28T10:00:00.000Z')
+    expect(isWithinTuitionWindow(new Date('2027-02-28T10:00:00.000Z'), deadline)).toBe(true)
+    expect(isWithinTuitionWindow(new Date('2027-03-01T00:00:00.000Z'), deadline)).toBe(false)
   })
 })
