@@ -20,6 +20,7 @@ import { SepayService } from '../src/payments/sepay.service'
 import { SepayProcessor } from '../src/payments/sepay.worker'
 import { SEPAY_API_KEY } from '../src/payments/sepay.validation'
 import { PrismaService } from '../src/prisma/prisma.service'
+import { clearPaymentLedger } from './fixtures/payment-ledger'
 
 const stamp = Number(String(Date.now()).slice(-8))
 const year = 9000 + (stamp % 1000)
@@ -168,16 +169,7 @@ describe('SePay webhook (integration: Postgres dkhp_w54 + Redis DB 5)', () => {
   })
 
   afterAll(async () => {
-    await prisma.$executeRawUnsafe(
-      'ALTER TABLE ledger_entry DISABLE TRIGGER ledger_entry_append_only',
-    )
-    try {
-      await prisma.ledgerEntry.deleteMany({ where: { termId } })
-    } finally {
-      await prisma.$executeRawUnsafe(
-        'ALTER TABLE ledger_entry ENABLE TRIGGER ledger_entry_append_only',
-      )
-    }
+    await clearPaymentLedger(prisma, termId)
     await prisma.outboxEvent.deleteMany({
       where: { id: { in: (await settledEvents()).map((event) => event.id) } },
     })

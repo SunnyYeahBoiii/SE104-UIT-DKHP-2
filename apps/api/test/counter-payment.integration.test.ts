@@ -20,6 +20,7 @@ import {
 import { EmailProcessor, MailerService, OutboxRelay, SEND_JOB } from '../src/payments/email.worker'
 import { TUITION_SETTLED, type SettledPayload } from '../src/payments/settled-email'
 import { PrismaService } from '../src/prisma/prisma.service'
+import { clearPaymentLedger } from './fixtures/payment-ledger'
 
 const PASSWORD = 'Dkhp@2026'
 const stamp = Number(String(Date.now()).slice(-8))
@@ -171,16 +172,7 @@ describe('counter payment (integration: Postgres dkhp_w53 + Redis DB 5)', () => 
   })
 
   afterAll(async () => {
-    await prisma.$executeRawUnsafe(
-      'ALTER TABLE ledger_entry DISABLE TRIGGER ledger_entry_append_only',
-    )
-    try {
-      await prisma.ledgerEntry.deleteMany({ where: { termId } })
-    } finally {
-      await prisma.$executeRawUnsafe(
-        'ALTER TABLE ledger_entry ENABLE TRIGGER ledger_entry_append_only',
-      )
-    }
+    await clearPaymentLedger(prisma, termId)
     await prisma.outboxEvent.deleteMany({
       where: { id: { in: (await settledEvents()).map((event) => event.id) } },
     })
