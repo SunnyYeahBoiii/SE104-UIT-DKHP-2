@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common'
+import { Inject, Injectable, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common'
 import { PrismaPg } from '@prisma/adapter-pg'
 
 import { PrismaClient } from '../generated/prisma/client'
@@ -9,14 +9,14 @@ import { PrismaClient } from '../generated/prisma/client'
  */
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
-  constructor() {
+  constructor(@Optional() @Inject('PRISMA_MAX_WAIT_MS') maxWait = 2_000) {
     const connectionString = process.env.DATABASE_URL
     if (!connectionString) throw new Error('DATABASE_URL is not set')
 
     super({
       adapter: new PrismaPg({ connectionString }),
       // Registration transactions must fail fast instead of queueing behind hot rows (requirements §10).
-      transactionOptions: { timeout: 5_000, maxWait: 2_000 },
+      transactionOptions: { timeout: 5_000, maxWait },
     })
   }
 

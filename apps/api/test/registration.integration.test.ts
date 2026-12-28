@@ -19,6 +19,7 @@ import { TuitionService } from '../src/tuition/tuition.service'
 import { clearRegistrationRateLimits } from './fixtures/rate-limit'
 
 const PASSWORD = 'Dkhp@2026'
+const BATCH_STUDENTS = 3
 const suffix = randomUUID().slice(0, 6)
 const codeBase = 40000000 + (parseInt(suffix, 16) % 1000000)
 
@@ -218,7 +219,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
       await redis.del(`dkhp:rate:registration:${userId}`)
 
     const users = await prisma.user.createManyAndReturn({
-      data: Array.from({ length: 200 }, (_, index) => ({
+      data: Array.from({ length: BATCH_STUDENTS + 200 }, (_, index) => ({
         username: `w${suffix}${index}`,
         passwordHash: 'not-used',
         fullName: `Thí sinh ${index}`,
@@ -396,23 +397,25 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
   })
 
   it('NFR-03: 200 students fight for 50 seats and exactly 50 win', async () => {
-    const attempt = (index: number) =>
-      service.register(raceUsers[index]!, `race-${suffix}-${index}`, {
-        sectionIds: [raceSectionId],
-      })
-    const attempts = await Promise.allSettled(raceUsers.map((_, index) => attempt(index)))
-    // A transaction that timed out under contention is safely replayed with the same key (NFR-04).
-    const retry = attempts.flatMap((result, index) => (result.status === 'rejected' ? [index] : []))
-    if (retry.length) {
-      const replayed = await Promise.allSettled(retry.map(attempt))
-      for (const [position, index] of retry.entries()) attempts[index] = replayed[position]!
-    }
-    expect(attempts.every((result) => result.status === 'fulfilled')).toBe(true)
-    const winners = attempts.filter(
-      (attempt): attempt is PromiseFulfilledResult<Awaited<ReturnType<typeof service.register>>> =>
-        attempt.status === 'fulfilled' && attempt.value.results[0]?.ok === true,
-    ).length
+    // Measure seat allocation independently of the production pool wait limit on slow CI runners.
+    const raceDb = new PrismaService(10_000)
+    const tuition = new TuitionService(raceDb, new ReceivingAccountService(raceDb))
+    const race = new RegistrationService(raceDb, new FakeClock(), idempotency, tuition)
+    // Earlier tests register the first students in a different section of this course.
+    const participants = raceUsers.slice(BATCH_STUDENTS)
+    const attempts = await Promise.allSettled(
+      participants.map((userId, index) =>
+        race.register(userId, `race-${suffix}-${index}`, { sectionIds: [raceSectionId] }),
+      ),
+    ).finally(() => raceDb.onModuleDestroy())
+    // Drain all writes before cleanup, then surface the original error. Replays cache failures too.
+    const outcomes = attempts.map((attempt) => {
+      if (attempt.status === 'rejected') throw attempt.reason
+      return attempt.value.results[0]
+    })
+    const winners = outcomes.filter((result) => result?.ok).length
     expect(winners).toBe(50)
+    expect(outcomes.filter((result) => result?.code === 'DK-09')).toHaveLength(150)
 
     const rows = await prisma.enrollment.count({
       where: { sectionId: raceSectionId, status: 'REGISTERED' },
@@ -421,7 +424,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
     expect(rows).toBe(50)
     expect(section.enrolledCount).toBe(50)
     expect(winners).toBe(rows)
-  })
+  }, 20_000)
 
   it('DK-07: clash names the other class with a way out; alternating and unscheduled classes pass', async () => {
     const user = raceUsers[110]!
