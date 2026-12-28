@@ -3,35 +3,16 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
-import { Banner, Card } from '@/components/ui'
+import { TodoList } from '@/components/todo-list'
+import { Banner, Card, fieldClass, PageHeader, StatCard, StatGrid } from '@/components/ui'
 import { api } from '@/lib/auth'
 import { EMPTY_FILTERS, type FinanceFilters, type FinanceOverview } from '@/lib/finance'
 import { money } from '@/lib/tuition'
 
-function StatCard({
-  label,
-  value,
-  detail,
-  testId,
-}: {
-  label: string
-  value: string
-  detail?: string
-  testId?: string
-}) {
-  return (
-    <div
-      data-testid={testId ?? `stat-${label}`}
-      className="rounded-md border border-line bg-surface p-4"
-    >
-      <div className="text-xs font-medium text-muted">{label}</div>
-      <div className="tabular mt-1 text-2xl font-bold text-ink">{value}</div>
-      {detail ? <div className="mt-1 text-xs text-muted">{detail}</div> : null}
-    </div>
-  )
-}
-
 /** D.4.1: how much has been collected, how much is left, and what needs attention. */
+/** `2027-01-06` → `06/01/2027` */
+const shortDate = (date: string) => date.split('-').reverse().join('/')
+
 export function FinanceOverview() {
   const [filters, setFilters] = useState<FinanceFilters>(EMPTY_FILTERS)
   const [termCode, setTermCode] = useState('20262')
@@ -55,19 +36,19 @@ export function FinanceOverview() {
 
   const stats = overview?.stats
   const daily = overview?.daily ?? []
+  const busiest = Math.max(...daily.map((day) => day.bankTransfer + day.counter), 1)
   const target = Math.max(stats?.mustPay ?? 0, ...daily.map((day) => day.cumulative), 1)
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-ink">Tổng quan thu học phí</h1>
-        <label className="flex items-center gap-2 text-sm text-muted">
-          Học kỳ
+    <div className="space-y-4 lg:space-y-6">
+      <PageHeader
+        title="Tổng quan thu học phí"
+        actions={
           <select
             aria-label="Chọn học kỳ tổng quan"
             value={termCode}
             onChange={(event) => setTermCode(event.target.value)}
-            className="h-11 rounded-sm border border-neutral-200 bg-surface px-2 text-ink"
+            className={`${fieldClass} md:w-72`}
           >
             {filters.terms.map((term) => (
               <option key={term.code} value={term.code}>
@@ -75,126 +56,138 @@ export function FinanceOverview() {
               </option>
             ))}
           </select>
-        </label>
-      </div>
+        }
+      />
       {error ? <Banner tone="danger">{error}</Banner> : null}
       {overview && stats ? (
         <>
-          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="Số tiền phải đóng" value={money(stats.mustPay)} />
+          <StatGrid label="Tình hình thu">
             <StatCard
+              testId="stat-Số tiền phải đóng"
+              label="Số tiền phải đóng"
+              value={money(stats.mustPay)}
+            />
+            <StatCard
+              testId="stat-Đã thu"
               label="Đã thu"
               value={money(stats.collected)}
               detail={`Chuyển khoản ${money(stats.collectedByChannel.bankTransfer)} · Tại quầy ${money(stats.collectedByChannel.counter)}`}
             />
-            <StatCard label="Số tiền còn lại" value={money(stats.remaining)} />
             <StatCard
+              testId="stat-Số tiền còn lại"
+              label="Số tiền còn lại"
+              value={money(stats.remaining)}
+            />
+            <StatCard
+              testId="stat-Tỉ lệ đã đóng đủ"
               label="Tỉ lệ đã đóng đủ"
               value={`${stats.settledRatio}%`}
               detail={`${stats.settledCount}/${stats.studentCount} sinh viên`}
             />
-          </section>
+          </StatGrid>
 
-          <Card>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-ink">
-                Tiền về theo ngày · {overview.term.name}
-              </h2>
-              <span className="tabular text-xs text-muted">Mục tiêu {money(stats.mustPay)}</span>
-            </div>
-            <div
-              data-testid="finance-daily-chart"
-              className="mt-4 flex h-48 items-end gap-1 border-b border-line"
-            >
-              {daily.map((day) => (
-                <div
-                  key={day.date}
-                  className="flex h-full flex-1 flex-col justify-end"
-                  title={`${day.date}: ${money(day.total)}`}
-                >
-                  <div
-                    className="w-full bg-brand-200"
-                    style={{ height: `${(day.bankTransfer / target) * 100}%` }}
-                  />
-                  <div
-                    className="w-full bg-brand-600"
-                    style={{ height: `${(day.counter / target) * 100}%` }}
-                  />
-                </div>
-              ))}
-              {daily.length === 0 ? (
-                <p className="pb-2 text-sm text-muted">Chưa có tiền về trong học kỳ này.</p>
-              ) : null}
-            </div>
-            <div className="mt-2 flex justify-between text-xs text-muted">
-              <span>{daily[0]?.date}</span>
-              <span>{daily.at(-1)?.date}</span>
-            </div>
-            {daily.length > 0 ? (
-              <svg
-                viewBox="0 0 100 40"
-                preserveAspectRatio="none"
-                className="mt-3 h-16 w-full"
-                aria-label="Đường luỹ kế so với số tiền phải đóng"
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <Card>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-semibold text-ink md:text-lg">
+                  Tiền về theo ngày · {overview.term.name}
+                </h2>
+                <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+                  <li className="flex items-center gap-1.5">
+                    <span className="size-2.5 rounded-xs bg-brand-300" /> Chuyển khoản
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <span className="size-2.5 rounded-xs bg-brand-600" /> Tại quầy
+                  </li>
+                </ul>
+              </div>
+              <div
+                data-testid="finance-daily-chart"
+                className="mt-4 flex h-40 items-end gap-1 border-b border-line md:h-48 md:gap-2 xl:h-64"
               >
-                <line
-                  x1="0"
-                  x2="100"
-                  y1={40 - (stats.mustPay / target) * 40}
-                  y2={40 - (stats.mustPay / target) * 40}
-                  stroke="#94a0b8"
-                  strokeDasharray="2 2"
-                  strokeWidth="0.5"
-                />
-                <polyline
-                  fill="none"
-                  stroke="#1a56e8"
-                  strokeWidth="1"
-                  points={daily
-                    .map(
-                      (day, index) =>
-                        `${((index + 0.5) / daily.length) * 100},${40 - (day.cumulative / target) * 40}`,
-                    )
-                    .join(' ')}
-                />
-              </svg>
-            ) : null}
-          </Card>
-
-          <Card>
-            <h2 className="mb-3 text-lg font-semibold text-ink">Việc cần xử lý</h2>
-            <ul data-testid="finance-todos" className="space-y-3">
-              {overview.todos.map((todo) => (
-                <li key={todo.key} className="rounded-sm border border-line p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Link
-                      href={todo.href}
-                      className="text-sm font-semibold text-brand-600 underline"
-                    >
-                      {todo.title}
-                    </Link>
-                    <span className="tabular rounded-sm bg-brand-50 px-2 py-1 text-xs font-semibold text-brand-700">
-                      {todo.count}
-                    </span>
+                {daily.map((day) => (
+                  <div
+                    key={day.date}
+                    className="flex h-full flex-1 flex-col justify-end"
+                    title={`${shortDate(day.date)}: ${money(day.total)}`}
+                  >
+                    <div
+                      className="mx-auto w-full max-w-10 rounded-t-xs bg-brand-300"
+                      style={{ height: `${(day.bankTransfer / busiest) * 100}%` }}
+                    />
+                    <div
+                      className="mx-auto w-full max-w-10 bg-brand-600"
+                      style={{ height: `${(day.counter / busiest) * 100}%` }}
+                    />
                   </div>
-                  <p className="mt-1 text-xs text-muted">{todo.detail}</p>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-3 text-xs text-muted">
-              Hạn đóng:{' '}
-              {new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short' }).format(
-                new Date(overview.term.tuitionDeadline),
-              )}{' '}
-              · Còn nợ {stats.overdueCount} sinh viên{' '}
-              <Link
-                className="text-brand-700 underline"
-                href={`/staff/bm7?termCode=${overview.term.code}`}
-              >
-                xem BM7
-              </Link>
-            </p>
-          </Card>
+                ))}
+                {daily.length === 0 ? (
+                  <p className="pb-2 text-sm text-muted">Chưa có tiền về trong học kỳ này.</p>
+                ) : null}
+              </div>
+              <div className="mt-2 flex justify-between text-xs text-muted">
+                {[...new Set([daily[0]?.date, daily.at(-1)?.date])].map((date) =>
+                  date ? <span key={date}>{shortDate(date)}</span> : null,
+                )}
+              </div>
+              {daily.length > 0 ? (
+                <>
+                  <p className="mt-5 text-sm font-medium text-ink">
+                    Luỹ kế so với mục tiêu{' '}
+                    <span className="whitespace-nowrap tabular-nums">{money(stats.mustPay)}</span>
+                  </p>
+                  <svg
+                    viewBox="0 0 100 40"
+                    preserveAspectRatio="none"
+                    role="img"
+                    className="mt-2 h-20 w-full md:h-24"
+                    aria-label="Đường luỹ kế so với số tiền phải đóng"
+                  >
+                    <line
+                      x1="0"
+                      x2="100"
+                      y1={40 - (stats.mustPay / target) * 40}
+                      y2={40 - (stats.mustPay / target) * 40}
+                      stroke="#94a0b8"
+                      strokeDasharray="2 2"
+                      strokeWidth="1"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    <polyline
+                      fill="none"
+                      stroke="#1a56e8"
+                      strokeWidth="2"
+                      vectorEffect="non-scaling-stroke"
+                      points={['0,40']
+                        .concat(
+                          daily.map(
+                            (day, index) =>
+                              `${((index + 0.5) / daily.length) * 100},${40 - (day.cumulative / target) * 40}`,
+                          ),
+                        )
+                        .join(' ')}
+                    />
+                  </svg>
+                </>
+              ) : null}
+            </Card>
+
+            <TodoList testId="finance-todos" todos={overview.todos}>
+              <p className="mt-3 text-xs text-muted">
+                Hạn đóng:{' '}
+                {new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short' }).format(
+                  new Date(overview.term.tuitionDeadline),
+                )}{' '}
+                · Còn nợ {stats.overdueCount} sinh viên{' '}
+                <Link
+                  className="inline-flex min-h-11 items-center font-medium text-brand-700 underline"
+                  href={`/staff/bm7?termCode=${overview.term.code}`}
+                >
+                  Xem BM7
+                </Link>
+              </p>
+            </TodoList>
+          </div>
         </>
       ) : null}
     </div>

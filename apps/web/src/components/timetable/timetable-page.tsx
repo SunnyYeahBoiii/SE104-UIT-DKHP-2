@@ -6,7 +6,16 @@ import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'r
 
 import { ScheduleGrid } from '@/components/timetable/schedule-grid'
 import { SectionForm } from '@/components/timetable/section-form'
-import { Banner, Button, Card } from '@/components/ui'
+import {
+  Banner,
+  Button,
+  Card,
+  cellLinkClass,
+  fieldClass,
+  PageHeader,
+  tabClass,
+  tabListClass,
+} from '@/components/ui'
 import { api } from '@/lib/auth'
 import {
   cohortLabel,
@@ -36,7 +45,7 @@ function IssueTable({ issues, tone }: { issues: ImportIssue[]; tone: 'danger' | 
   if (issues.length === 0) return null
   return (
     <div className="overflow-x-auto rounded-sm border border-line">
-      <table className="w-full min-w-[560px] border-collapse">
+      <table className="data-table w-full border-collapse md:min-w-[560px]">
         <thead className="bg-neutral-50">
           <tr>
             <th className={TH}>Dòng</th>
@@ -47,8 +56,10 @@ function IssueTable({ issues, tone }: { issues: ImportIssue[]; tone: 'danger' | 
         <tbody>
           {issues.map((issue, index) => (
             <tr key={`${issue.row}:${issue.column}:${index}`} className="border-t border-line">
-              <td className={`${TD} tabular`}>{issue.row.toLocaleString('vi-VN')}</td>
-              <td className={TD}>
+              <td data-cell="title" className={`${TD} tabular`}>
+                {issue.row.toLocaleString('vi-VN')}
+              </td>
+              <td data-label="Cột" className={TD}>
                 <span
                   className={`rounded-sm px-2 py-1 font-mono text-xs ${
                     tone === 'danger'
@@ -59,7 +70,9 @@ function IssueTable({ issues, tone }: { issues: ImportIssue[]; tone: 'danger' | 
                   {issue.column}
                 </span>
               </td>
-              <td className={TD}>{issue.message}</td>
+              <td data-label="Lý do" className={TD}>
+                {issue.message}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -338,37 +351,34 @@ export function TimetablePage() {
   )
 
   return (
-    <div className="space-y-6 p-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">Thời khoá biểu và lớp</h1>
-          <p className="mt-1 text-sm text-muted">
-            Nhập thời khoá biểu học kỳ từ tệp Excel của trường; xem môn mở và lớp học phần sau khi
-            nhập.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <label className="text-sm font-medium text-ink" htmlFor="timetable-term">
-            Học kỳ
-          </label>
-          <select
-            id="timetable-term"
-            value={code}
-            onChange={(event) => {
-              setCode(event.target.value)
-              setError('')
-              resetImport()
-            }}
-            className="h-11 rounded-sm border border-neutral-200 bg-surface px-3 text-sm text-ink"
-          >
-            {terms.map((term) => (
-              <option key={term.code} value={term.code}>
-                {term.code} · {PHASE_LABELS[term.phase]}
-              </option>
-            ))}
-          </select>
-        </div>
-      </header>
+    <div className="space-y-4 lg:space-y-6">
+      <PageHeader
+        title="Thời khoá biểu và lớp"
+        description="Nhập thời khoá biểu học kỳ từ tệp Excel của trường; xem môn mở và lớp học phần sau khi nhập."
+        actions={
+          <div className="flex w-full items-center gap-3 md:w-auto">
+            <label className="shrink-0 text-sm font-medium text-ink" htmlFor="timetable-term">
+              Học kỳ
+            </label>
+            <select
+              id="timetable-term"
+              value={code}
+              onChange={(event) => {
+                setCode(event.target.value)
+                setError('')
+                resetImport()
+              }}
+              className={fieldClass}
+            >
+              {terms.map((term) => (
+                <option key={term.code} value={term.code}>
+                  {term.code} · {PHASE_LABELS[term.phase]}
+                </option>
+              ))}
+            </select>
+          </div>
+        }
+      />
 
       {error ? <Banner tone="danger">{error}</Banner> : null}
       {!canImport && overview ? <Banner tone="warning">{lockReason}</Banner> : null}
@@ -376,7 +386,7 @@ export function TimetablePage() {
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-ink">Nhập thời khoá biểu</h2>
+            <h2 className="text-base font-semibold text-ink md:text-lg">Nhập thời khoá biểu</h2>
             <p className="mt-1 text-sm text-muted">
               {overview
                 ? `Đã có ${overview.counts.offeredCourses} môn mở · ${overview.counts.sections} lớp · ${overview.counts.meetings} buổi học.`
@@ -409,7 +419,10 @@ export function TimetablePage() {
 
         {step >= 0 ? (
           <div className="mt-6 space-y-5">
-            <ol aria-label="Các bước nhập thời khoá biểu" className="flex flex-wrap gap-2">
+            <ol
+              aria-label="Các bước nhập thời khoá biểu"
+              className="grid grid-cols-2 gap-2 md:grid-cols-4"
+            >
               {STEPS.map((label, index) => (
                 <li
                   key={label}
@@ -431,7 +444,7 @@ export function TimetablePage() {
               <div
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={onDrop}
-                className="flex flex-col items-center gap-3 rounded-md border-2 border-dashed border-brand-200 bg-brand-50/40 px-6 py-10 text-center"
+                className="flex flex-col items-center gap-3 rounded-md border-2 border-dashed border-brand-200 bg-brand-50/40 px-4 py-6 text-center md:px-6 md:py-10"
               >
                 <FileSpreadsheet size={36} className="text-brand-600" />
                 <p className="font-medium text-ink">Kéo tệp .xlsx vào đây hoặc chọn tệp</p>
@@ -442,7 +455,7 @@ export function TimetablePage() {
                   accept=".xlsx"
                   aria-label="Chọn tệp Excel thời khoá biểu"
                   onChange={onInput}
-                  className="text-sm text-ink"
+                  className="max-w-full text-sm text-ink file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-sm file:border file:border-line file:bg-surface file:px-4 file:font-medium"
                 />
                 <div className="flex gap-3">
                   <Button variant="secondary" onClick={() => setStep(-1)}>
@@ -519,9 +532,10 @@ export function TimetablePage() {
                       Thay toàn bộ {preview.existing.offeredCourses} môn mở và{' '}
                       {preview.existing.sections} lớp hiện có?
                     </p>
-                    <label className="mt-3 flex items-center gap-2 text-sm text-danger-700">
+                    <label className="mt-3 flex min-h-11 items-center gap-3 text-sm text-danger-700">
                       <input
                         type="checkbox"
+                        className="size-5 shrink-0"
                         checked={confirmed}
                         onChange={(event) => setConfirmed(event.target.checked)}
                       />
@@ -572,11 +586,7 @@ export function TimetablePage() {
 
       {overview && overview.counts.sections > 0 ? (
         <Card>
-          <div
-            role="tablist"
-            aria-label="Bảng thời khoá biểu"
-            className="flex gap-2 border-b border-line"
-          >
+          <div role="tablist" aria-label="Bảng thời khoá biểu" className={tabListClass}>
             {(
               [
                 ['offered', `Môn mở (${overview.counts.offeredCourses})`],
@@ -590,9 +600,7 @@ export function TimetablePage() {
                 role="tab"
                 aria-selected={tab === value}
                 onClick={() => setTab(value)}
-                className={`px-4 py-3 text-sm font-medium ${
-                  tab === value ? 'border-b-2 border-brand-600 text-brand-700' : 'text-muted'
-                }`}
+                className={tabClass(tab === value)}
               >
                 {label}
               </button>
@@ -601,7 +609,7 @@ export function TimetablePage() {
 
           {tab === 'offered' ? (
             <div role="tabpanel" className="overflow-x-auto pt-4">
-              <table className="w-full min-w-[720px] border-collapse">
+              <table className="data-table w-full border-collapse md:min-w-[720px]">
                 <thead className="bg-neutral-50">
                   <tr>
                     <th className={TH}>Mã môn</th>
@@ -616,10 +624,16 @@ export function TimetablePage() {
                 <tbody>
                   {(editor?.options.offerings ?? []).map((course) => (
                     <tr key={course.id} className="border-t border-line">
-                      <td className={`${TD} font-mono`}>{course.code}</td>
-                      <td className={TD}>{course.name}</td>
-                      <td className={TD}>{course.type === 'THEORY' ? 'LT' : 'TH'}</td>
-                      <td className={`${TD} tabular font-semibold`}>
+                      <td data-cell="title" className={`${TD} font-mono`}>
+                        {course.code}
+                      </td>
+                      <td data-label="Tên môn" className={TD}>
+                        {course.name}
+                      </td>
+                      <td data-label="Loại" className={TD}>
+                        {course.type === 'THEORY' ? 'LT' : 'TH'}
+                      </td>
+                      <td data-label="Tín chỉ kỳ này" className={`${TD} tabular font-semibold`}>
                         {editor?.term.canEdit ? (
                           <input
                             aria-label={`Tín chỉ ${course.code}`}
@@ -636,15 +650,19 @@ export function TimetablePage() {
                             onKeyDown={(event) => {
                               if (event.key === 'Enter') event.currentTarget.blur()
                             }}
-                            className="tabular h-10 w-20 rounded-sm border border-neutral-200 bg-surface px-2 text-sm"
+                            className="tabular h-11 w-20 rounded-sm border border-neutral-200 bg-surface px-2 text-base md:text-sm"
                           />
                         ) : (
                           course.credits
                         )}
                       </td>
-                      <td className={`${TD} tabular text-muted`}>{course.defaultCredits}</td>
-                      <td className={`${TD} tabular`}>{course.sectionCount}</td>
-                      <td className={`${TD} tabular`}>
+                      <td data-label="Mặc định" className={`${TD} tabular text-muted`}>
+                        {course.defaultCredits}
+                      </td>
+                      <td data-label="Số lớp" className={`${TD} tabular`}>
+                        {course.sectionCount}
+                      </td>
+                      <td data-label="Tổng sĩ số" className={`${TD} tabular`}>
                         {sections
                           .filter((section) => section.courseCode === course.code)
                           .reduce((sum, section) => sum + section.capacity, 0)}
@@ -656,21 +674,12 @@ export function TimetablePage() {
             </div>
           ) : tab === 'sections' ? (
             <div role="tabpanel" className="space-y-4 pt-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  onClick={openNewSection}
-                  disabled={!editor?.term.canEdit}
-                  title={editor?.term.canEdit ? undefined : lockReason}
-                >
-                  Thêm lớp
-                </Button>
-              </div>
-              <div className="flex flex-wrap gap-3">
+              <div className="grid grid-cols-2 items-center gap-3 md:grid-cols-3 xl:grid-cols-[repeat(3,minmax(0,13rem))_auto_1fr]">
                 <select
                   aria-label="Lọc theo hệ"
                   value={filters.system}
                   onChange={(e) => setFilters({ ...filters, system: e.target.value })}
-                  className="h-11 rounded-sm border border-neutral-200 bg-surface px-3 text-sm"
+                  className={fieldClass}
                 >
                   <option value="">Tất cả hệ</option>
                   {systems.map((system) => (
@@ -683,7 +692,7 @@ export function TimetablePage() {
                   aria-label="Lọc theo môn"
                   value={filters.course}
                   onChange={(e) => setFilters({ ...filters, course: e.target.value })}
-                  className="h-11 rounded-sm border border-neutral-200 bg-surface px-3 text-sm"
+                  className={fieldClass}
                 >
                   <option value="">Tất cả môn</option>
                   {courses.map((course) => (
@@ -696,7 +705,7 @@ export function TimetablePage() {
                   aria-label="Lọc theo khoá dành cho"
                   value={filters.cohort}
                   onChange={(e) => setFilters({ ...filters, cohort: e.target.value })}
-                  className="h-11 rounded-sm border border-neutral-200 bg-surface px-3 text-sm"
+                  className={fieldClass}
                 >
                   <option value="">Tất cả khoá</option>
                   {cohorts.map((year) => (
@@ -708,14 +717,23 @@ export function TimetablePage() {
                 <label className="inline-flex min-h-11 items-center gap-2 text-sm text-ink">
                   <input
                     type="checkbox"
+                    className="size-5 shrink-0"
                     checked={filters.warning}
                     onChange={(e) => setFilters({ ...filters, warning: e.target.checked })}
                   />
                   Có cảnh báo
                 </label>
+                <Button
+                  className="max-md:col-span-2 md:justify-self-end"
+                  onClick={openNewSection}
+                  disabled={!editor?.term.canEdit}
+                  title={editor?.term.canEdit ? undefined : lockReason}
+                >
+                  Thêm lớp
+                </Button>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[1100px] border-collapse">
+                <table className="data-table w-full border-collapse md:min-w-[1100px]">
                   <thead className="bg-neutral-50">
                     <tr>
                       <th className={TH}>Mã lớp</th>
@@ -735,19 +753,37 @@ export function TimetablePage() {
                   <tbody>
                     {filtered.map((section) => (
                       <tr key={section.id} className="border-t border-line">
-                        <td className={`${TD} font-mono`}>{section.code}</td>
-                        <td className={TD}>{section.courseCode}</td>
-                        <td className={TD}>{section.systemCode}</td>
-                        <td className={TD}>{section.lecturerCode ?? '—'}</td>
-                        <td className={`${TD} tabular`}>{section.capacity}</td>
-                        <td className={`${TD} tabular`}>{section.enrolledCount}</td>
-                        <td className={TD}>{cohortLabel(section.reservedAdmissionYear)}</td>
-                        <td className={TD}>{section.language ?? '—'}</td>
-                        <td className={`${TD} tabular`}>{section.meetings.length}</td>
-                        <td className={TD}>
+                        <td data-cell="title" className={`${TD} font-mono`}>
+                          {section.code}
+                        </td>
+                        <td data-label="Môn" className={TD}>
+                          {section.courseCode}
+                        </td>
+                        <td data-label="Hệ" className={TD}>
+                          {section.systemCode}
+                        </td>
+                        <td data-label="Giảng viên" className={TD}>
+                          {section.lecturerCode ?? '—'}
+                        </td>
+                        <td data-label="Sĩ số" className={`${TD} tabular`}>
+                          {section.capacity}
+                        </td>
+                        <td data-label="Đã đăng ký" className={`${TD} tabular`}>
+                          {section.enrolledCount}
+                        </td>
+                        <td data-label="Khoá dành cho" className={TD}>
+                          {cohortLabel(section.reservedAdmissionYear)}
+                        </td>
+                        <td data-label="Ngôn ngữ" className={TD}>
+                          {section.language ?? '—'}
+                        </td>
+                        <td data-label="Buổi học" className={`${TD} tabular`}>
+                          {section.meetings.length}
+                        </td>
+                        <td data-label="Hình thức" className={TD}>
                           {section.practiceMode ? MODE_LABELS[section.practiceMode] : '—'}
                         </td>
-                        <td className={TD}>
+                        <td data-label="Cảnh báo" className={TD}>
                           {section.hasWarning ? (
                             <span
                               title={section.meetings
@@ -762,14 +798,14 @@ export function TimetablePage() {
                             '—'
                           )}
                         </td>
-                        <td className={TD}>
+                        <td data-cell="actions" className={TD}>
                           <Button variant="link" onClick={() => openSection(section)}>
                             Sửa
                           </Button>
                           <Link
                             aria-label={`BB01 ${section.code}`}
                             href={`/staff/sections/${section.code}?term=${code}`}
-                            className="ml-3 text-sm text-brand-600 underline"
+                            className={`ml-3 ${cellLinkClass}`}
                           >
                             BB01
                           </Link>
@@ -822,7 +858,7 @@ export function TimetablePage() {
           }}
           onChange={changeDraft}
           onSave={() => void saveSection()}
-          onDelete={() => void deleteSection()}
+          onDelete={isNew ? undefined : () => void deleteSection()}
         />
       ) : null}
     </div>

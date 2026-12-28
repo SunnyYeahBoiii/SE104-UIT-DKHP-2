@@ -1,10 +1,10 @@
 'use client'
 
-import { AlertTriangle, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
 import { api, ApiError } from '@/lib/auth'
-import { Banner, Button, Card, Field, Input } from './ui'
+import { Banner, Button, Card, Field, Input, Modal, PageHeader, tabClass, tabListClass } from './ui'
 
 type PriorityGroup = {
   id: number
@@ -169,25 +169,23 @@ export function AcademicCatalog() {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">Đối tượng ưu tiên và khoá</h1>
-          <p className="mt-1 text-sm text-muted">
-            Phòng Đào tạo quản lý danh mục dùng để tính học phí và mở đăng ký.
-          </p>
-        </div>
-        <Button
-          onClick={() => {
-            if (tab === 'groups') openGroup()
-            else openCohort()
-          }}
-        >
-          <Plus size={18} /> {tab === 'groups' ? 'Thêm đối tượng' : 'Thêm khoá'}
-        </Button>
-      </div>
+    <div className="space-y-4 lg:space-y-6">
+      <PageHeader
+        title="Đối tượng ưu tiên và khoá"
+        description="Phòng Đào tạo quản lý danh mục dùng để tính học phí và mở đăng ký."
+        actions={
+          <Button
+            onClick={() => {
+              if (tab === 'groups') openGroup()
+              else openCohort()
+            }}
+          >
+            <Plus size={18} /> {tab === 'groups' ? 'Thêm đối tượng' : 'Thêm khoá'}
+          </Button>
+        }
+      />
 
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error && !drawer ? <Banner tone="danger">{error}</Banner> : null}
       {loading ? <p className="text-sm text-muted">Đang tải…</p> : null}
 
       {duplicates.length > 0 ? (
@@ -199,8 +197,8 @@ export function AcademicCatalog() {
         </Banner>
       ) : null}
 
-      <Card className="p-0">
-        <div role="tablist" aria-label="Danh mục" className="flex border-b border-line">
+      <Card flush>
+        <div role="tablist" aria-label="Danh mục" className={`${tabListClass} md:px-2`}>
           {(
             [
               ['groups', 'Đối tượng ưu tiên'],
@@ -216,7 +214,7 @@ export function AcademicCatalog() {
                 setTab(value)
                 setError('')
               }}
-              className={`min-h-12 px-5 text-sm font-semibold ${tab === value ? 'border-b-2 border-brand-600 text-brand-700' : 'text-muted hover:text-ink'}`}
+              className={tabClass(tab === value)}
             >
               {label}
             </button>
@@ -225,7 +223,7 @@ export function AcademicCatalog() {
 
         <div role="tabpanel" className="overflow-x-auto">
           {tab === 'groups' ? (
-            <table className="w-full">
+            <table className="data-table w-full md:min-w-[680px]">
               <thead>
                 <tr>
                   <th className={TH}>Tên đối tượng</th>
@@ -240,19 +238,23 @@ export function AcademicCatalog() {
                   const reason = groupDeletionReason(group)
                   return (
                     <tr key={group.id} className="border-t border-line">
-                      <td className={TD}>
+                      <td data-cell="title" className={TD}>
                         <span className="font-medium">{group.name}</span>
                         <span className="ml-2 text-xs text-muted">{group.code}</span>
                       </td>
-                      <td className={TD}>{group.discountRate}%</td>
-                      <td className={TD}>
+                      <td data-label="Tỉ lệ giảm" className={TD}>
+                        {group.discountRate}%
+                      </td>
+                      <td data-label="Độ ưu tiên" className={TD}>
                         {group.priority}
                         {group.duplicatePriority ? (
                           <span className="ml-2 text-xs text-warning-700">trùng</span>
                         ) : null}
                       </td>
-                      <td className={TD}>{group.studentCount}</td>
-                      <td className={TD}>
+                      <td data-label="Số sinh viên đang thuộc" className={TD}>
+                        {group.studentCount}
+                      </td>
+                      <td data-cell="actions" className={TD}>
                         <div className="flex gap-1">
                           <Button
                             variant="ghost"
@@ -278,7 +280,7 @@ export function AcademicCatalog() {
               </tbody>
             </table>
           ) : (
-            <table className="w-full">
+            <table className="data-table w-full md:min-w-[680px]">
               <thead>
                 <tr>
                   <th className={TH}>Tên khoá</th>
@@ -294,14 +296,22 @@ export function AcademicCatalog() {
                   const reason = cohortDeletionReason(cohort)
                   return (
                     <tr key={cohort.id} className="border-t border-line">
-                      <td className={TD}>
+                      <td data-cell="title" className={TD}>
                         <span className="font-medium">{cohort.code}</span>
                       </td>
-                      <td className={TD}>{cohort.admissionYear}</td>
-                      <td className={TD}>{cohort.studentCount}</td>
-                      <td className={TD}>{cohort.feeScheduleCount}</td>
-                      <td className={TD}>{cohort.registrationSlotCount}</td>
-                      <td className={TD}>
+                      <td data-label="Năm nhập học" className={TD}>
+                        {cohort.admissionYear}
+                      </td>
+                      <td data-label="Số sinh viên" className={TD}>
+                        {cohort.studentCount}
+                      </td>
+                      <td data-label="Số bảng phí" className={TD}>
+                        {cohort.feeScheduleCount}
+                      </td>
+                      <td data-label="Số khung giờ" className={TD}>
+                        {cohort.registrationSlotCount}
+                      </td>
+                      <td data-cell="actions" className={TD}>
                         <div className="flex gap-1">
                           <Button
                             variant="ghost"
@@ -331,28 +341,24 @@ export function AcademicCatalog() {
       </Card>
 
       {drawer ? (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/30" role="presentation">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={drawer.kind === 'priorityGroup' ? 'Đối tượng ưu tiên' : 'Khoá tuyển sinh'}
-            className="flex h-full w-full max-w-md flex-col gap-5 overflow-y-auto border-l border-line bg-surface p-6 shadow-xl"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-ink">
-                {drawer.id ? 'Sửa' : 'Thêm'}{' '}
-                {drawer.kind === 'priorityGroup' ? 'đối tượng ưu tiên' : 'khoá tuyển sinh'}
-              </h2>
-              <button
-                type="button"
-                aria-label="Đóng"
-                onClick={() => setDrawer(null)}
-                className="flex size-11 items-center justify-center rounded-sm text-muted hover:bg-neutral-100"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
+        <Modal
+          placement="right"
+          label={drawer.kind === 'priorityGroup' ? 'Đối tượng ưu tiên' : 'Khoá tuyển sinh'}
+          title={`${drawer.id ? 'Sửa' : 'Thêm'} ${drawer.kind === 'priorityGroup' ? 'đối tượng ưu tiên' : 'khoá tuyển sinh'}`}
+          onClose={() => setDrawer(null)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setDrawer(null)}>
+                Huỷ
+              </Button>
+              <Button loading={saving} onClick={() => void save()}>
+                Lưu
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-5">
+            {error ? <Banner tone="danger">{error}</Banner> : null}
             <Field label={drawer.kind === 'priorityGroup' ? 'Mã đối tượng' : 'Mã khoá'}>
               <Input
                 aria-label="Mã"
@@ -409,17 +415,8 @@ export function AcademicCatalog() {
                 />
               </Field>
             )}
-
-            <div className="mt-auto flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setDrawer(null)}>
-                Huỷ
-              </Button>
-              <Button loading={saving} onClick={() => void save()}>
-                Lưu
-              </Button>
-            </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </div>
   )

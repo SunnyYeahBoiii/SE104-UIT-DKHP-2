@@ -1,10 +1,10 @@
 'use client'
 
-import { AlertTriangle, Pencil, Plus, X } from 'lucide-react'
+import { AlertTriangle, Pencil, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
 import { api, ApiError } from '@/lib/auth'
-import { Banner, Button, Card, Field, Input } from './ui'
+import { Banner, Button, Card, Field, fieldClass, Input, Modal, PageHeader } from './ui'
 
 type CreditRates = { theoryCreditRate: number; practiceCreditRate: number }
 type ReceivingAccount = { gateway: string; accountNumber: string; accountName: string }
@@ -239,26 +239,25 @@ export function FinanceSettings() {
   const missing = settings?.missingFeeSchedules ?? []
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold text-ink">Bảng phí và tham số</h1>
-        <p className="mt-1 text-sm text-muted">
-          Phòng Tài vụ quản lý đơn giá, bảng phí và tài khoản nhận học phí. Mọi thay đổi đều có xác
-          nhận và được ghi vào nhật ký kiểm toán.
-        </p>
-      </div>
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+    <div className="space-y-4 lg:space-y-6">
+      <PageHeader
+        title="Bảng phí và tham số"
+        description="Phòng Tài vụ quản lý đơn giá, bảng phí và tài khoản nhận học phí. Mọi thay đổi đều có xác nhận và được ghi vào nhật ký kiểm toán."
+      />
+      {error && !drawer ? <Banner tone="danger">{error}</Banner> : null}
       {loading ? <p className="text-sm text-muted">Đang tải…</p> : null}
       {!loading && settings ? (
         <>
           <Card className="space-y-4">
             <div>
-              <h2 className="text-lg font-semibold text-ink">Đơn giá tín chỉ mặc định</h2>
+              <h2 className="text-base font-semibold text-ink md:text-lg">
+                Đơn giá tín chỉ mặc định
+              </h2>
               <p className="mt-1 text-sm text-muted">
                 Chỉ là giá điền sẵn khi lập bảng phí mới. Bảng phí đã có không đổi theo.
               </p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-2">
               <Field label="Đơn giá LT (đồng)">
                 <Input
                   aria-label="Đơn giá LT mặc định"
@@ -288,7 +287,9 @@ export function FinanceSettings() {
           <Card className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold text-ink">Bảng phí theo (khoá, hệ)</h2>
+                <h2 className="text-base font-semibold text-ink md:text-lg">
+                  Bảng phí theo (khoá, hệ)
+                </h2>
                 <p className="mt-1 text-sm text-muted">
                   Thay đổi không hồi tố. Dòng đăng ký đã chốt đơn giá lúc đăng ký; học phí cố định
                   đã ghi nợ không đổi.
@@ -309,7 +310,7 @@ export function FinanceSettings() {
               </Banner>
             ) : null}
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="data-table w-full md:min-w-[760px]">
                 <thead>
                   <tr>
                     <th className={TH}>Khoá</th>
@@ -324,15 +325,28 @@ export function FinanceSettings() {
                 <tbody>
                   {settings.feeSchedules.map((row) => (
                     <tr key={row.id} className="border-t border-line">
-                      <td className={TD}>
+                      <td data-cell="title" className={TD}>
                         <span className="font-medium">{row.cohortCode}</span>
                       </td>
-                      <td className={TD}>{row.trainingSystemCode}</td>
-                      <td className={TD}>{money(row.baseTuition)}</td>
-                      <td className={TD}>{money(row.theoryCreditRate)}</td>
-                      <td className={TD}>{money(row.practiceCreditRate)}</td>
-                      <td className={TD}>{row.studentCount}</td>
-                      <td className={TD}>
+                      <td data-label="Hệ đào tạo" className={TD}>
+                        {row.trainingSystemCode}
+                      </td>
+                      <td
+                        data-label="Học phí cố định / học kỳ chính"
+                        className={`${TD} tabular whitespace-nowrap`}
+                      >
+                        {money(row.baseTuition)}
+                      </td>
+                      <td data-label="Đơn giá LT" className={`${TD} tabular whitespace-nowrap`}>
+                        {money(row.theoryCreditRate)}
+                      </td>
+                      <td data-label="Đơn giá TH" className={`${TD} tabular whitespace-nowrap`}>
+                        {money(row.practiceCreditRate)}
+                      </td>
+                      <td data-label="Số sinh viên" className={TD}>
+                        {row.studentCount}
+                      </td>
+                      <td data-cell="actions" className={TD}>
                         <Button
                           variant="ghost"
                           aria-label={`Sửa bảng phí ${row.cohortCode} ${row.trainingSystemCode}`}
@@ -346,10 +360,14 @@ export function FinanceSettings() {
                   {missing.map((item) => (
                     <tr
                       key={`missing-${item.cohortId}-${item.trainingSystemId}`}
-                      className="border-danger-200 border-t bg-danger-50"
+                      className="border-t border-danger-600/30 bg-danger-50"
                     >
-                      <td className={`${TD} font-medium text-danger-700`}>{item.cohortCode}</td>
-                      <td className={`${TD} text-danger-700`}>{item.trainingSystemCode}</td>
+                      <td data-cell="title" className={`${TD} font-medium text-danger-700`}>
+                        {item.cohortCode}
+                      </td>
+                      <td data-label="Hệ đào tạo" className={`${TD} text-danger-700`}>
+                        {item.trainingSystemCode}
+                      </td>
                       <td className={TD} colSpan={4}>
                         <span className="inline-flex items-center gap-2 text-danger-700">
                           <AlertTriangle size={16} /> Chưa có bảng phí. Học kỳ chính kế tiếp sẽ
@@ -366,12 +384,14 @@ export function FinanceSettings() {
 
           <Card className="space-y-4">
             <div>
-              <h2 className="text-lg font-semibold text-ink">Tài khoản nhận học phí</h2>
+              <h2 className="text-base font-semibold text-ink md:text-lg">
+                Tài khoản nhận học phí
+              </h2>
               <p className="mt-1 text-sm text-muted">
                 Mã QR học phí và webhook SePay kiểm tra tài khoản này.
               </p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1.6fr] tablet:[&>:last-child]:col-span-2">
               <Field label="Ngân hàng">
                 <Input
                   aria-label="Ngân hàng"
@@ -399,92 +419,100 @@ export function FinanceSettings() {
             <Button onClick={askSaveAccount}>Lưu tài khoản nhận</Button>
           </Card>
 
-          <Card className="space-y-3">
-            <div>
-              <h2 className="text-lg font-semibold text-ink">Hạn đóng học phí</h2>
-              <p className="mt-1 text-sm text-muted">Do Phòng Đào tạo đặt.</p>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr>
-                    <th className={TH}>Học kỳ</th>
-                    <th className={TH}>Hạn đóng</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {settings.tuitionDeadlines.map((term) => (
-                    <tr key={term.id} className="border-t border-line">
-                      <td className={TD}>{term.termCode}</td>
-                      <td className={TD}>{datetime(term.tuitionDeadline)}</td>
+          <div className="grid grid-cols-1 items-start gap-4 lg:gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]">
+            <Card className="space-y-3">
+              <div>
+                <h2 className="text-base font-semibold text-ink md:text-lg">Hạn đóng học phí</h2>
+                <p className="mt-1 text-sm text-muted">Do Phòng Đào tạo đặt.</p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="data-table w-full">
+                  <thead>
+                    <tr>
+                      <th className={TH}>Học kỳ</th>
+                      <th className={TH}>Hạn đóng</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+                  </thead>
+                  <tbody>
+                    {settings.tuitionDeadlines.map((term) => (
+                      <tr key={term.id} className="border-t border-line">
+                        <td data-cell="title" className={TD}>
+                          {term.termCode}
+                        </td>
+                        <td data-label="Hạn đóng" className={TD}>
+                          {datetime(term.tuitionDeadline)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
 
-          <Card className="space-y-3">
-            <h2 className="text-lg font-semibold text-ink">Lịch sử thay đổi</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr>
-                    <th className={TH}>Thời điểm</th>
-                    <th className={TH}>Thay đổi</th>
-                    <th className={TH}>Người thực hiện</th>
-                    <th className={TH}>Giá trị mới</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {settings.history.map((item) => (
-                    <tr key={item.id} className="border-t border-line">
-                      <td className={TD}>{datetime(item.createdAt)}</td>
-                      <td className={TD}>{ACTION_LABELS[item.action] ?? item.action}</td>
-                      <td className={TD}>{item.actorName ?? 'Hệ thống'}</td>
-                      <td className={TD}>
-                        {item.after
-                          ? Object.entries(item.after)
-                              .map(([key, value]) => `${key}: ${value ?? '—'}`)
-                              .join(', ')
-                          : ''}
-                      </td>
+            <Card className="space-y-3">
+              <h2 className="text-base font-semibold text-ink md:text-lg">Lịch sử thay đổi</h2>
+              <div className="overflow-x-auto">
+                <table className="data-table w-full">
+                  <thead>
+                    <tr>
+                      <th className={TH}>Thời điểm</th>
+                      <th className={TH}>Thay đổi</th>
+                      <th className={TH}>Người thực hiện</th>
+                      <th className={TH}>Giá trị mới</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+                  </thead>
+                  <tbody>
+                    {settings.history.map((item) => (
+                      <tr key={item.id} className="border-t border-line">
+                        <td data-label="Thời điểm" className={TD}>
+                          {datetime(item.createdAt)}
+                        </td>
+                        <td data-cell="title" className={TD}>
+                          {ACTION_LABELS[item.action] ?? item.action}
+                        </td>
+                        <td data-label="Người thực hiện" className={TD}>
+                          {item.actorName ?? 'Hệ thống'}
+                        </td>
+                        <td data-label="Giá trị mới" className={`${TD} wrap-anywhere`}>
+                          {item.after
+                            ? Object.entries(item.after)
+                                .map(([key, value]) => `${key}: ${value ?? '—'}`)
+                                .join(', ')
+                            : ''}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </div>
         </>
       ) : null}
 
       {drawer ? (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/30" role="presentation">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Bảng phí"
-            className="flex h-full w-full max-w-md flex-col gap-5 overflow-y-auto border-l border-line bg-surface p-6 shadow-xl"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-ink">
-                {drawer.id ? 'Sửa bảng phí' : 'Thêm bảng phí'}
-              </h2>
-              <button
-                type="button"
-                aria-label="Đóng"
-                onClick={() => setDrawer(null)}
-                className="flex size-11 items-center justify-center rounded-sm text-muted hover:bg-neutral-100"
-              >
-                <X size={20} />
-              </button>
-            </div>
+        <Modal
+          placement="right"
+          label="Bảng phí"
+          title={drawer.id ? 'Sửa bảng phí' : 'Thêm bảng phí'}
+          onClose={() => setDrawer(null)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setDrawer(null)}>
+                Huỷ
+              </Button>
+              <Button onClick={askSaveFee}>Lưu</Button>
+            </>
+          }
+        >
+          <div className="space-y-5">
+            {error ? <Banner tone="danger">{error}</Banner> : null}
             <Field label="Khoá tuyển sinh">
               <select
                 aria-label="Khoá tuyển sinh"
                 value={fee.cohortId}
                 onChange={(event) => setFee({ ...fee, cohortId: event.target.value })}
-                className="h-12 w-full rounded-sm border border-neutral-200 bg-surface px-3 text-ink"
+                className={fieldClass}
               >
                 <option value="">Chọn khoá</option>
                 {settings?.feeSchedules.map((row) => (
@@ -507,7 +535,7 @@ export function FinanceSettings() {
                 aria-label="Hệ đào tạo"
                 value={fee.trainingSystemId}
                 onChange={(event) => setFee({ ...fee, trainingSystemId: event.target.value })}
-                className="h-12 w-full rounded-sm border border-neutral-200 bg-surface px-3 text-ink"
+                className={fieldClass}
               >
                 <option value="">Chọn hệ</option>
                 {settings?.feeSchedules.map((row) => (
@@ -564,30 +592,17 @@ export function FinanceSettings() {
                 onChange={(event) => setFee({ ...fee, practiceCreditRate: event.target.value })}
               />
             </Field>
-            <div className="mt-auto flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setDrawer(null)}>
-                Huỷ
-              </Button>
-              <Button onClick={askSaveFee}>Lưu</Button>
-            </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       {confirmation ? (
-        <div
-          className="fixed inset-0 z-60 flex items-center justify-center bg-black/40"
-          role="presentation"
-        >
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-label={confirmation.title}
-            className="w-full max-w-md space-y-4 rounded-md border border-line bg-surface p-6 shadow-xl"
-          >
-            <h2 className="text-lg font-semibold text-ink">{confirmation.title}</h2>
-            <p className="text-sm text-muted">{confirmation.message}</p>
-            <div className="flex justify-end gap-2">
+        <Modal
+          role="alertdialog"
+          label={confirmation.title}
+          title={confirmation.title}
+          footer={
+            <>
               <Button variant="secondary" onClick={() => setConfirmation(null)}>
                 Huỷ
               </Button>
@@ -600,9 +615,11 @@ export function FinanceSettings() {
               >
                 Xác nhận
               </Button>
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        >
+          <p className="text-sm text-muted">{confirmation.message}</p>
+        </Modal>
       ) : null}
     </div>
   )

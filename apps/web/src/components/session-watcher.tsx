@@ -4,7 +4,8 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 import { ApiError, api, withReturnTo, type AuthUser } from '@/lib/auth'
-import { Banner, Button } from './ui'
+import { LogoutButton } from './logout-button'
+import { Banner } from './ui'
 
 /** A.5: warns 5 minutes before the absolute 8-hour deadline, then returns to login keeping the path. */
 export function SessionWatcher() {
@@ -58,14 +59,7 @@ export function SessionWatcher() {
         </Banner>
       ) : null}
       {expiring ? (
-        <Banner
-          tone="warning"
-          action={
-            <Button variant="link" onClick={() => router.replace('/login')}>
-              Đăng xuất
-            </Button>
-          }
-        >
+        <Banner tone="warning" action={<LogoutButton />}>
           Phiên đăng nhập sẽ hết hạn trong chưa đầy 5 phút. Hãy lưu công việc của bạn.
         </Banner>
       ) : null}

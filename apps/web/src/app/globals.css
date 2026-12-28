@@ -3,6 +3,14 @@
 /* Class-based dark mode: only the student portal opts in (design prompt A.3.1). */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Device tiers used across the app:
+ *   mobile   < 768px        base styles, or `max-md:`
+ *   tablet   768 - 1023px   `md:`, or `tablet:` for rules that must stop at desktop
+ *   desktop  >= 1024px      `lg:`, refined at `xl:` (1280px) and `2xl:` (1536px)
+ */
+@custom-variant tablet (@media (48rem <= width < 64rem));
+
 /* A.3: every colour, font, radius and shadow is a CSS custom property exposed by Tailwind's @theme. */
 @theme {
   --color-brand-50: #eef3ff;
@@ -56,6 +64,21 @@
   --ink: #111827;
   --muted: #5b6680;
   --line: #e6ebf5;
+
+  /* Accent text, tints and edges that must flip in dark mode; solid fills keep the raw palette. */
+  --on-brand-700: #1744c2;
+  --on-brand-800: #15378f;
+  --on-success-700: #0b7a3b;
+  --on-warning-700: #93520a;
+  --on-danger-700: #b42318;
+  --tint-neutral-50: #f1f4fa;
+  --tint-brand-50: #eef3ff;
+  --tint-brand-100: #dce6ff;
+  --tint-success-50: #e8f7ee;
+  --tint-warning-50: #fff6e5;
+  --tint-danger-50: #feeeee;
+  --edge-brand-100: #dce6ff;
+  --edge-brand-200: #b9ccff;
 }
 
 .dark {
@@ -64,6 +87,20 @@
   --ink: #e6ebf5;
   --muted: #b1bbcd;
   --line: #253354;
+
+  --on-brand-700: #a9c0ff;
+  --on-brand-800: #b9ccff;
+  --on-success-700: #6fd99a;
+  --on-warning-700: #f5b95c;
+  --on-danger-700: #ff9c92;
+  --tint-neutral-50: #1a2540;
+  --tint-brand-50: #18264a;
+  --tint-brand-100: #22345f;
+  --tint-success-50: #10301f;
+  --tint-warning-50: #35260d;
+  --tint-danger-50: #3a1a1a;
+  --edge-brand-100: #253354;
+  --edge-brand-200: #3a5291;
 }
 
 @theme inline {
@@ -72,6 +109,20 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
+
+  --text-color-brand-700: var(--on-brand-700);
+  --text-color-brand-800: var(--on-brand-800);
+  --text-color-success-700: var(--on-success-700);
+  --text-color-warning-700: var(--on-warning-700);
+  --text-color-danger-700: var(--on-danger-700);
+  --background-color-neutral-50: var(--tint-neutral-50);
+  --background-color-brand-50: var(--tint-brand-50);
+  --background-color-brand-100: var(--tint-brand-100);
+  --background-color-success-50: var(--tint-success-50);
+  --background-color-warning-50: var(--tint-warning-50);
+  --background-color-danger-50: var(--tint-danger-50);
+  --border-color-brand-100: var(--edge-brand-100);
+  --border-color-brand-200: var(--edge-brand-200);
 }
 
 html {
@@ -99,6 +150,149 @@ body {
   max-width: 80mm;
   font-size: 9pt;
   background: #fff;
+}
+
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}
+
+.sheet {
+  animation: sheet-in 160ms ease-out;
+}
+
+.drawer {
+  animation: drawer-in 160ms ease-out;
+}
+
+/*
+ * One table, two shapes. From tablet up it is a real table that scrolls inside its own frame with
+ * the identifying column pinned; on mobile every row becomes a card whose labels come from
+ * `data-label`. These rules are unlayered so they win over the cell utilities, and limited to
+ * `screen` because an A4 page is narrower than 768px and must keep printing as a table.
+ */
+@media screen and (width >= 48rem) {
+  .data-table > :is(thead, tbody) > tr > [data-cell='title'] {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--surface);
+  }
+
+  .data-table > tbody > tr > [data-cell='actions'] {
+    position: sticky;
+    right: 0;
+    background: var(--surface);
+  }
+
+  .data-table > :is(tbody, tfoot) > tr > :is(td, th).text-right {
+    white-space: nowrap;
+  }
+}
+
+/*
+ * Tablet and small desktop (the sidebar takes 240px there): columns tighten to their content first;
+ * the frame scrolls only when that is not enough.
+ */
+@media screen and (48rem <= width < 80rem) {
+  .data-table {
+    min-width: 0;
+  }
+
+  .data-table > :is(thead, tbody, tfoot) > tr > :is(td, th) {
+    padding-inline: 8px;
+  }
+}
+
+@media screen and (width < 48rem) {
+  .data-table,
+  .data-table > tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .data-table > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .data-table > tbody > tr {
+    display: flex;
+    flex-direction: column;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .data-table > tbody:last-child > tr:last-child {
+    border-bottom: 0;
+  }
+
+  .data-table > tbody > tr > :is(td, th) {
+    display: flow-root;
+    width: auto;
+    max-width: none;
+    padding: 4px 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .data-table > tbody > tr > [data-label] {
+    padding-left: 36%;
+  }
+
+  .data-table > tbody > tr > [data-label]::before {
+    content: attr(data-label);
+    float: left;
+    width: 52%;
+    margin-left: -56.25%;
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 20px;
+    overflow-wrap: normal;
+  }
+
+  .data-table > tbody > tr > [data-cell='title'] {
+    order: -1;
+    padding: 0 0 4px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .data-table > tbody > tr > [data-cell='title']::before {
+    content: none;
+  }
+
+  .data-table > tbody > tr > [data-cell='actions'] {
+    padding: 8px 0 0;
+  }
+
+  .data-table > tbody > tr > [data-cell='actions']::before {
+    content: none;
+  }
+
+  .data-table > tbody > tr > td:empty {
+    display: none;
+  }
 }
 
 /* BM5 (QĐ05.2) and BB02 (NFR-12): print only the chosen sheet, never the app shell. */

@@ -3,6 +3,9 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { homeFor, ROLE_LABELS, type AuthUser, type Role } from './lib/auth'
 
 const PUBLIC_PATHS = ['/login', '/offline', '/server-error']
+// Same origin as the /api rewrite in next.config.ts. Calling the API directly avoids a hairpin through
+// request.url, which behind a tunnel can carry the public host with the internal port.
+const API_ORIGIN = process.env.API_ORIGIN ?? 'http://127.0.0.1:3001'
 
 function redirect(request: NextRequest, path: string, query: Record<string, string> = {}) {
   const url = request.nextUrl.clone()
@@ -17,7 +20,7 @@ export async function proxy(request: NextRequest) {
   if (pathname.startsWith('/api') || PUBLIC_PATHS.includes(pathname)) return NextResponse.next()
 
   const session = request.cookies.get('dkhp_session')?.value
-  const me = await fetch(new URL('/api/auth/me', request.url), {
+  const me = await fetch(`${API_ORIGIN}/api/auth/me`, {
     headers: session ? { cookie: `dkhp_session=${session}` } : {},
     cache: 'no-store',
   }).catch(() => null)

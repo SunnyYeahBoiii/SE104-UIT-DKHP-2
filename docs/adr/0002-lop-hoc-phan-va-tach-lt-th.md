@@ -1,5 +1,7 @@
 # 0002. Đăng ký theo lớp học phần; tách LT và TH thành hai môn
 
+Quy tắc đăng ký cùng nhau được thay thế bởi [ADR-0028](./0028-lt-th-dang-ky-cung-nhau.md).
+
 - Trạng thái: accepted
 - Ngày: 2026-09-30
 - Nguồn: phiên grill 2026-09-30, câu 3, 5 và 29

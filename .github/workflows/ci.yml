@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DATABASE_URL: postgresql://dkhp:dkhp@127.0.0.1:5432/dkhp?schema=public
+  REDIS_URL: redis://127.0.0.1:6379/7
+  REGISTRATION_REDIS_URL: redis://127.0.0.1:6379/14
+  PREREQUISITE_REDIS_URL: redis://127.0.0.1:6379/0
+  QUEUE_REDIS_URL: redis://127.0.0.1:6379/11
+  RECONCILIATION_REDIS_URL: redis://127.0.0.1:6379/8
+  NODE_ENV: test
+
+jobs:
+  quality:
+    name: Format, lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: dkhp
+          POSTGRES_PASSWORD: dkhp
+          POSTGRES_DB: dkhp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dkhp -d dkhp"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Cache Bun install artifacts
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: bun run --cwd apps/api db:generate
+
+      - name: Apply database migrations
+        run: bun run --cwd apps/api db:deploy
+
+      - name: Seed database fixtures
+        run: bun run --cwd apps/api db:seed
+
+      - name: Check formatting
+        run: bun run format:check
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Test
+        run: TURBO_ENV_MODE=loose bun run test
+
+      - name: Build
+        run: bun run build

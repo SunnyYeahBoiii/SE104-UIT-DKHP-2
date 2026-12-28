@@ -3,14 +3,13 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
-import { Banner, Button, Card, Input } from '@/components/ui'
+import { Banner, Button, Card, cellLinkClass, fieldClass, Input, PageHeader } from '@/components/ui'
 import { api } from '@/lib/auth'
 import { EMPTY_FILTERS, type FinanceFilters, type ReceiptList } from '@/lib/finance'
 import { money } from '@/lib/tuition'
 
 const TH = 'px-3 py-2 text-left text-xs font-semibold text-muted'
 const TD = 'px-3 py-2 text-sm text-ink'
-const FIELD = 'h-11 w-full rounded-sm border border-neutral-200 bg-surface px-2 text-sm text-ink'
 
 export function ReceiptsPage() {
   const [filters, setFilters] = useState<FinanceFilters>(EMPTY_FILTERS)
@@ -54,15 +53,15 @@ export function ReceiptsPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-ink">Phiếu thu</h1>
+      <PageHeader title="Phiếu thu" />
       {error ? <Banner tone="danger">{error}</Banner> : null}
       <Card>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 max-md:*:first:col-span-2 md:grid-cols-6 md:*:col-span-2 md:*:nth-4:col-span-3 md:*:nth-5:col-span-3 xl:grid-cols-5 xl:*:col-span-1!">
           <label className="space-y-1">
             <span className="block text-sm font-medium text-ink">Học kỳ</span>
             <select
               aria-label="Lọc theo học kỳ"
-              className={FIELD}
+              className={fieldClass}
               value={termCode}
               onChange={(event) => setTermCode(event.target.value)}
             >
@@ -78,7 +77,7 @@ export function ReceiptsPage() {
             <span className="block text-sm font-medium text-ink">Kênh thu</span>
             <select
               aria-label="Lọc theo kênh thu"
-              className={FIELD}
+              className={fieldClass}
               value={channel}
               onChange={(event) => setChannel(event.target.value)}
             >
@@ -91,7 +90,7 @@ export function ReceiptsPage() {
             <span className="block text-sm font-medium text-ink">Người thu</span>
             <select
               aria-label="Lọc theo người thu"
-              className={FIELD}
+              className={fieldClass}
               value={collectorId}
               onChange={(event) => setCollectorId(event.target.value)}
             >
@@ -108,7 +107,7 @@ export function ReceiptsPage() {
             <Input
               aria-label="Từ ngày"
               type="date"
-              className="h-11"
+              className={fieldClass}
               value={from}
               onChange={(event) => setFrom(event.target.value)}
             />
@@ -118,13 +117,13 @@ export function ReceiptsPage() {
             <Input
               aria-label="Đến ngày"
               type="date"
-              className="h-11"
+              className={fieldClass}
               value={to}
               onChange={(event) => setTo(event.target.value)}
             />
           </label>
         </div>
-        <div className="mt-3 flex items-center justify-between gap-3">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <p data-testid="receipts-total" className="tabular text-sm font-semibold text-ink">
             Tổng tiền theo bộ lọc: {money(list?.totalAmount ?? 0)} · {list?.count ?? 0} phiếu
           </p>
@@ -142,9 +141,12 @@ export function ReceiptsPage() {
           </Button>
         </div>
       </Card>
-      <Card>
-        <div className="overflow-x-auto rounded-md border border-line">
-          <table data-testid="receipts-table" className="w-full min-w-[920px] border-collapse">
+      <Card flush>
+        <div className="overflow-x-auto">
+          <table
+            data-testid="receipts-table"
+            className="data-table w-full border-collapse md:min-w-[920px]"
+          >
             <thead className="bg-neutral-50">
               <tr>
                 {[
@@ -157,7 +159,11 @@ export function ReceiptsPage() {
                   'Kênh',
                   'Người thu',
                 ].map((header) => (
-                  <th key={header} scope="col" className={TH}>
+                  <th
+                    key={header}
+                    scope="col"
+                    className={['Số tiền'].includes(header) ? `${TH} text-right` : TH}
+                  >
                     {header}
                   </th>
                 ))}
@@ -170,26 +176,38 @@ export function ReceiptsPage() {
                   data-testid={`receipt-row-${row.receiptNumber}`}
                   className={`border-t border-line ${highlight === row.receiptNumber ? 'bg-brand-50' : ''}`}
                 >
-                  <td className={`${TD} font-mono`}>
+                  <td data-cell="title" className={`${TD} font-mono`}>
                     <Link
-                      className="text-brand-700 underline"
+                      className={cellLinkClass}
                       href={`/staff/receipts?receipt=${encodeURIComponent(row.receiptNumber)}`}
                     >
                       {row.receiptNumber}
                     </Link>
                   </td>
-                  <td className={`${TD} tabular whitespace-nowrap`}>
+                  <td data-label="Ngày thu" className={`${TD} tabular whitespace-nowrap`}>
                     {new Intl.DateTimeFormat('vi-VN', {
                       dateStyle: 'short',
                       timeStyle: 'short',
                     }).format(new Date(row.paidAt))}
                   </td>
-                  <td className={`${TD} font-mono`}>{row.studentCode}</td>
-                  <td className={TD}>{row.fullName}</td>
-                  <td className={TD}>{row.termCode}</td>
-                  <td className={`${TD} tabular text-right font-semibold`}>{money(row.amount)}</td>
-                  <td className={TD}>{row.channelLabel}</td>
-                  <td className={TD}>{row.collector ?? '—'}</td>
+                  <td data-label="MSSV" className={`${TD} font-mono`}>
+                    {row.studentCode}
+                  </td>
+                  <td data-label="Họ tên" className={TD}>
+                    {row.fullName}
+                  </td>
+                  <td data-label="Học kỳ" className={TD}>
+                    {row.termCode}
+                  </td>
+                  <td data-label="Số tiền" className={`${TD} tabular text-right font-semibold`}>
+                    {money(row.amount)}
+                  </td>
+                  <td data-label="Kênh" className={TD}>
+                    {row.channelLabel}
+                  </td>
+                  <td data-label="Người thu" className={TD}>
+                    {row.collector ?? '—'}
+                  </td>
                 </tr>
               ))}
               {list?.items.length === 0 ? (
@@ -202,7 +220,7 @@ export function ReceiptsPage() {
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-xs text-muted">
+        <p className="border-t border-line p-4 text-xs text-muted">
           Mở phiếu để xem như bản in; bản in lại có dấu “Bản sao”. Không có nút huỷ phiếu thu.
         </p>
       </Card>

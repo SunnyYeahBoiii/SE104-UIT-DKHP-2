@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
-import { Banner, Card } from '@/components/ui'
+import { Banner, buttonClass, Card, cellLinkClass, PageHeader } from '@/components/ui'
 import { api } from '@/lib/auth'
 import {
   displayDay,
@@ -44,14 +44,14 @@ export function ReconciliationPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-ink">Đối soát</h1>
+      <PageHeader title="Đối soát" />
       <Banner tone="info">{reconciliationNote}</Banner>
       {error ? <Banner tone="danger">{error}</Banner> : null}
-      <Card>
-        <div className="overflow-x-auto rounded-md border border-line">
+      <Card flush>
+        <div className="overflow-x-auto">
           <table
             data-testid="reconciliation-runs-table"
-            className="w-full min-w-[800px] border-collapse"
+            className="data-table w-full border-collapse md:min-w-[800px]"
           >
             <thead className="bg-neutral-50">
               <tr>
@@ -63,7 +63,20 @@ export function ReconciliationPage() {
                   'Lệch còn lại',
                   'Trạng thái',
                 ].map((header) => (
-                  <th key={header} scope="col" className={TH}>
+                  <th
+                    key={header}
+                    scope="col"
+                    className={
+                      [
+                        'Giao dịch ngân hàng',
+                        'Giao dịch hệ thống',
+                        'Đã tự ghi bù',
+                        'Lệch còn lại',
+                      ].includes(header)
+                        ? `${TH} text-right`
+                        : TH
+                    }
+                  >
                     {header}
                   </th>
                 ))}
@@ -76,19 +89,24 @@ export function ReconciliationPage() {
                   data-testid={`reconciliation-run-${row.id}`}
                   className="border-t border-line"
                 >
-                  <td className={`${TD} font-mono`}>
-                    <Link
-                      className="text-brand-700 underline"
-                      href={`/staff/reconciliation/${row.id}`}
-                    >
+                  <td data-cell="title" className={`${TD} font-mono`}>
+                    <Link className={cellLinkClass} href={`/staff/reconciliation/${row.id}`}>
                       {displayDay(row.date)}
                     </Link>
                   </td>
-                  <td className={`${TD} tabular text-right`}>{row.bankCount}</td>
-                  <td className={`${TD} tabular text-right`}>{row.systemCount}</td>
-                  <td className={`${TD} tabular text-right`}>{row.backfilledCount}</td>
-                  <td className={`${TD} tabular text-right`}>{row.residualCount}</td>
-                  <td className={TD}>
+                  <td data-label="Giao dịch ngân hàng" className={`${TD} tabular text-right`}>
+                    {row.bankCount}
+                  </td>
+                  <td data-label="Giao dịch hệ thống" className={`${TD} tabular text-right`}>
+                    {row.systemCount}
+                  </td>
+                  <td data-label="Đã tự ghi bù" className={`${TD} tabular text-right`}>
+                    {row.backfilledCount}
+                  </td>
+                  <td data-label="Lệch còn lại" className={`${TD} tabular text-right`}>
+                    {row.residualCount}
+                  </td>
+                  <td data-label="Trạng thái" className={TD}>
                     <StatusChip row={row} />
                   </td>
                 </tr>
@@ -103,7 +121,7 @@ export function ReconciliationPage() {
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-xs text-muted">
+        <p className="border-t border-line p-4 text-xs text-muted">
           Chỉ xem. Chỗ lệch còn lại được xử lý ngoài hệ thống.
         </p>
       </Card>
@@ -126,20 +144,20 @@ export function ReconciliationDetail({ id }: { id: number }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-ink">
-          Chi tiết đối soát {run ? displayDay(run.date) : ''}
-        </h1>
-        <Link className="text-sm text-brand-700 underline" href="/staff/reconciliation">
-          ← Danh sách lần đối soát
-        </Link>
-      </div>
+      <PageHeader
+        title={<>Chi tiết đối soát {run ? displayDay(run.date) : ''}</>}
+        actions={
+          <Link className={buttonClass('secondary')} href="/staff/reconciliation">
+            ← Danh sách lần đối soát
+          </Link>
+        }
+      />
       <Banner tone="info">{reconciliationNote}</Banner>
       {error ? <Banner tone="danger">{error}</Banner> : null}
       {run ? (
         <>
           <Card>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
               {[
                 ['Ngân hàng', String(run.bankCount)],
                 ['Hệ thống', String(run.systemCount)],
@@ -160,16 +178,20 @@ export function ReconciliationDetail({ id }: { id: number }) {
             </div>
           </Card>
           <Card>
-            <h2 className="mb-3 text-lg font-semibold text-ink">Đã tự ghi bù</h2>
+            <h2 className="mb-3 text-base font-semibold text-ink md:text-lg">Đã tự ghi bù</h2>
             <div className="overflow-x-auto rounded-md border border-line">
               <table
                 data-testid="reconciliation-backfilled"
-                className="w-full min-w-[760px] border-collapse"
+                className="data-table w-full border-collapse md:min-w-[760px]"
               >
                 <thead className="bg-neutral-50">
                   <tr>
                     {['Mã giao dịch', 'MSSV', 'Họ tên', 'Số tiền', 'Phiếu thu'].map((header) => (
-                      <th key={header} scope="col" className={TH}>
+                      <th
+                        key={header}
+                        scope="col"
+                        className={['Số tiền'].includes(header) ? `${TH} text-right` : TH}
+                      >
                         {header}
                       </th>
                     ))}
@@ -178,14 +200,22 @@ export function ReconciliationDetail({ id }: { id: number }) {
                 <tbody>
                   {run.backfilled.map((row) => (
                     <tr key={row.transactionId} className="border-t border-line">
-                      <td className={`${TD} font-mono`}>{row.sepayId}</td>
-                      <td className={`${TD} font-mono`}>{row.studentCode ?? '—'}</td>
-                      <td className={TD}>{row.studentName ?? '—'}</td>
-                      <td className={`${TD} tabular text-right`}>{money(row.amount)}</td>
-                      <td className={TD}>
+                      <td data-cell="title" className={`${TD} font-mono`}>
+                        {row.sepayId}
+                      </td>
+                      <td data-label="MSSV" className={`${TD} font-mono`}>
+                        {row.studentCode ?? '—'}
+                      </td>
+                      <td data-label="Họ tên" className={TD}>
+                        {row.studentName ?? '—'}
+                      </td>
+                      <td data-label="Số tiền" className={`${TD} tabular text-right`}>
+                        {money(row.amount)}
+                      </td>
+                      <td data-label="Phiếu thu" className={TD}>
                         {row.receiptNumber ? (
                           <Link
-                            className="text-brand-700 underline"
+                            className={cellLinkClass}
                             href={`/staff/receipts?receipt=${encodeURIComponent(row.receiptNumber)}`}
                           >
                             {row.receiptNumber}
@@ -208,17 +238,23 @@ export function ReconciliationDetail({ id }: { id: number }) {
             </div>
           </Card>
           <Card>
-            <h2 className="mb-3 text-lg font-semibold text-ink">Lệch còn lại</h2>
+            <h2 className="mb-3 text-base font-semibold text-ink md:text-lg">Lệch còn lại</h2>
             <div className="overflow-x-auto rounded-md border border-line">
               <table
                 data-testid="reconciliation-discrepancies"
-                className="w-full min-w-[760px] border-collapse"
+                className="data-table w-full border-collapse md:min-w-[760px]"
               >
                 <thead className="bg-neutral-50">
                   <tr>
                     {['Loại lệch', 'Mã giao dịch', 'Ngân hàng', 'Hệ thống', 'Diễn giải'].map(
                       (header) => (
-                        <th key={header} scope="col" className={TH}>
+                        <th
+                          key={header}
+                          scope="col"
+                          className={
+                            ['Ngân hàng', 'Hệ thống'].includes(header) ? `${TH} text-right` : TH
+                          }
+                        >
                           {header}
                         </th>
                       ),
@@ -228,15 +264,21 @@ export function ReconciliationDetail({ id }: { id: number }) {
                 <tbody>
                   {run.discrepancies.map((row) => (
                     <tr key={row.id} className="border-t border-line">
-                      <td className={TD}>{row.typeLabel}</td>
-                      <td className={`${TD} font-mono`}>{row.sepayId ?? '—'}</td>
-                      <td className={`${TD} tabular text-right`}>
+                      <td data-cell="title" className={TD}>
+                        {row.typeLabel}
+                      </td>
+                      <td data-cell="title" className={`${TD} font-mono`}>
+                        {row.sepayId ?? '—'}
+                      </td>
+                      <td data-label="Ngân hàng" className={`${TD} tabular text-right`}>
                         {row.bankAmount === null ? '—' : money(row.bankAmount)}
                       </td>
-                      <td className={`${TD} tabular text-right`}>
+                      <td data-label="Hệ thống" className={`${TD} tabular text-right`}>
                         {row.systemAmount === null ? '—' : money(row.systemAmount)}
                       </td>
-                      <td className={TD}>{row.detail ?? '—'}</td>
+                      <td data-label="Diễn giải" className={TD}>
+                        {row.detail ?? '—'}
+                      </td>
                     </tr>
                   ))}
                   {run.discrepancies.length === 0 ? (

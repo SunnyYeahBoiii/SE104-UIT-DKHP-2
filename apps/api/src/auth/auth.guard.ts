@@ -71,10 +71,11 @@ export class AuthGuard implements CanActivate {
     }
     req.auth = { session, user: this.userFrom(session) }
 
-    // /auth/me must stay readable so the web proxy can route a first-login session to the change form.
+    // First-login sessions may check their status, change the password or sign out.
     if (
       session.mustChangePassword &&
       !path.endsWith('/auth/change-password') &&
+      !path.endsWith('/auth/logout') &&
       !path.endsWith('/auth/me')
     ) {
       throw new HttpException(

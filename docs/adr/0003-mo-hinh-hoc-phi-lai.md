@@ -1,6 +1,6 @@
 # 0003. Mô hình học phí lai: cố định theo khoá + phụ thu theo tín chỉ
 
-- Trạng thái: accepted
+- Trạng thái: [ADR-0020](./0020-hoc-phi-theo-tin-chi.md) thay thế quy định về học phí cố định và phụ thu theo hình thức học, loại học kỳ.
 - Ngày: 2026-09-30
 - Nguồn: phiên grill 2026-09-30, câu 6 và 19
 

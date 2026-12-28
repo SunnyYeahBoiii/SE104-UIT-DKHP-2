@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tổng quan quy trình đăng ký học phần và học phí · UIT</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f4fa;color:#111827;font:400 16px/1.65 "Be Vietnam Pro",system-ui,sans-serif}
+main{max-width:1280px;margin:0 auto}
+.diagram-container{overflow-x:auto;width:100%;background:#f7f9fd}
+svg{display:block;width:100%;min-width:1280px;height:auto;font-family:"Be Vietnam Pro",system-ui,sans-serif}
+text{fill:#111827;font-weight:600}
+.eyebrow,.code,.edge{font-family:"JetBrains Mono",monospace;font-size:13px;fill:#1744c2}
+.eyebrow{letter-spacing:1.6px}
+.lane{font-size:16px;fill:#323b52}
+.name{font-size:17px}
+.sub{font-size:14px;font-weight:400;fill:#323b52}
+.edge{font-size:12px;fill:#323b52}
+.note{font-size:14px;font-weight:500;fill:#323b52}
+.box{fill:white;stroke:#94a0b8;stroke-width:1.4}
+.wire{fill:none;stroke:#5b6680;stroke-width:2;marker-end:url(#arrow)}
+aside{padding:32px 48px 44px;background:white;border-top:1px solid #d3dae7}
+h2{font-size:24px;line-height:1.3;margin:0 0 12px}
+p{max-width:91ch;color:#323b52;margin:8px 0}
+nav{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:22px}
+a{font-size:14px;font-weight:600;color:#1744c2;text-underline-offset:4px}
+a:hover,a:focus-visible{color:#0e1c45}
+@media(max-width:720px){aside{padding:24px}}
+@page{size:1280px 720px;margin:0}
+@media print{aside{display:none}.diagram-container{overflow:visible}body,main{width:1280px}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+<div class="diagram-container" tabindex="0" aria-label="Sơ đồ tổng quan, cuộn ngang trên màn hình nhỏ">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" role="img" aria-labelledby="tong-quan-workflow-title tong-quan-workflow-desc">
+<title id="tong-quan-workflow-title">Đăng ký học phần và học phí trong một học kỳ</title>
+<desc id="tong-quan-workflow-desc">Đào tạo và Tài vụ chuẩn bị dữ liệu để hệ thống mở kỳ, sinh viên chọn lớp và đóng tiền, sau đó hai phòng theo dõi phiếu đăng ký và công nợ theo các mốc độc lập.</desc>
+<defs>
+  <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5b6680"/></marker>
+  <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1a56e8"/></marker>
+  <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1744c2"/></marker>
+</defs>
+<rect width="1280" height="720" fill="#f7f9fd"/>
+<rect x="40" y="28" width="8" height="20" fill="#1a56e8"/>
+<text x="64" y="44" class="eyebrow">UIT / SE104</text>
+<text x="1240" y="44" class="eyebrow" text-anchor="end">QUY TRÌNH MỘT HỌC KỲ</text>
+<text x="40" y="96" font-size="40" style="font-weight:700">Đăng ký học phần và học phí</text>
+<text x="40" y="132" font-size="18" style="font-weight:400;fill:#323b52">Hệ thống chốt phiếu khi hết thời gian điều chỉnh. Sinh viên có thể đóng học phí nhiều lần, trước hoặc sau khi chốt.</text>
+<g stroke="#d3dae7" stroke-width="1">
+  <path d="M40 160 H1240 M40 280 H1240 M40 400 H1240 M40 520 H1240 M40 640 H1240 M192 160 V640"/>
+</g>
+<g class="lanes">
+  <text x="40" y="226" class="lane">Sinh viên</text>
+  <text x="40" y="346" class="lane">Hệ thống</text>
+  <text x="40" y="466" class="lane">Phòng Đào tạo</text>
+  <text x="40" y="586" class="lane">Phòng Tài vụ</text>
+</g>
+<!-- Hai nguồn dữ liệu chuẩn bị độc lập. -->
+<path class="wire" d="M360 420 V380" marker-end="url(#arrow)"/>
+<path class="wire" d="M436 580 H448 Q456 580 456 572 V380" marker-end="url(#arrow)"/>
+<path class="wire" d="M416 300 V228 Q416 220 424 220 H492" marker-end="url(#arrow)"/>
+<path class="wire" d="M604 260 V332 Q604 340 612 340 H640" marker-end="url(#arrow)"/>
+<path class="wire" d="M504 380 V588 Q504 596 512 596 H948" marker-end="url(#arrow)"/>
+<!-- Chốt phiếu theo lịch và thanh toán đi theo hai nhánh riêng. -->
+<path d="M760 300 V228 Q760 220 768 220 H868" fill="none" stroke="#1a56e8" stroke-width="2" marker-end="url(#arrow-accent)"/>
+<path class="wire" d="M760 380 V420" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<path class="wire" d="M980 260 V300" marker-end="url(#arrow)"/>
+<path class="wire" d="M1060 380 V540" marker-end="url(#arrow)"/>
+<path class="wire" d="M880 340 H904 Q912 340 912 348 V556 Q912 564 920 564 H948" marker-end="url(#arrow)"/>
+<g text-anchor="middle">
+  <rect x="768" y="390" width="116" height="20" fill="#f7f9fd"/>
+  <text x="826" y="404" class="edge">HẾT ĐIỀU CHỈNH</text>
+  <rect x="792" y="184" width="56" height="20" fill="#f7f9fd"/>
+  <text x="820" y="198" class="edge">CÒN NỢ</text>
+  <rect x="1068" y="448" width="128" height="24" fill="#f7f9fd"/>
+  <text x="1132" y="464" class="edge">TIỀN ĐÃ THU</text>
+  <rect x="920" y="448" width="112" height="24" fill="#f7f9fd"/>
+  <rect x="656" y="556" width="144" height="32" fill="#f7f9fd"/>
+  <text x="728" y="580" class="edge">PHÍ CỐ ĐỊNH</text>
+  <text x="976" y="464" class="edge">PHỤ THU RÒNG</text>
+</g>
+<g text-anchor="middle">
+  <rect class="box" x="212" y="420" width="224" height="80" rx="6"/>
+  <text x="324" y="454" class="name">Chuẩn bị học kỳ</text>
+  <text x="324" y="480" class="sub">Hồ sơ, lớp và khung giờ</text>
+  <rect class="box" x="212" y="540" width="224" height="80" rx="6"/>
+  <text x="324" y="574" class="name">Lập bảng phí</text>
+  <text x="324" y="600" class="sub">Theo khoá và hệ đào tạo</text>
+  <rect x="300" y="300" width="232" height="80" rx="6" fill="#eef3ff" stroke="#1a56e8" stroke-width="2"/>
+  <text x="416" y="334" class="name" style="fill:#1744c2">Mở đăng ký</text>
+  <text x="416" y="360" class="sub">Ghi phí cố định kỳ chính</text>
+  <rect class="box" x="492" y="180" width="224" height="80" rx="6"/>
+  <text x="604" y="214" class="name">Đăng ký hoặc huỷ lớp</text>
+  <text x="604" y="240" class="sub">Theo thời gian cho phép</text>
+  <rect x="640" y="300" width="240" height="80" rx="6" fill="#1a56e8"/>
+  <text x="760" y="334" class="name" style="fill:#fff">Xét từng lớp</text>
+  <text x="760" y="360" class="sub" style="fill:#fff">Cập nhật BM5 và học phí</text>
+  <rect class="box" x="640" y="420" width="240" height="80" rx="6"/>
+  <text x="760" y="454" class="name">Rà soát sau khi chốt</text>
+  <text x="760" y="480" class="sub">Danh sách thiếu tín chỉ</text>
+  <rect class="box" x="868" y="180" width="224" height="80" rx="6"/>
+  <text x="980" y="214" class="name">Đóng học phí</text>
+  <text x="980" y="240" class="sub">Tại quầy hoặc qua SePay</text>
+  <rect class="box" x="948" y="300" width="224" height="80" rx="6"/>
+  <text x="1060" y="334" class="name">Lập phiếu thu BM6</text>
+  <text x="1060" y="360" class="sub">Ghi có theo số tiền nhận</text>
+  <rect class="box" x="948" y="540" width="224" height="80" rx="6"/>
+  <text x="1060" y="574" class="name">Lập báo cáo BM7</text>
+  <text x="1060" y="600" class="sub">Chỉ liệt kê người còn nợ</text>
+</g>
+<path d="M40 680 H80" stroke="#5b6680" stroke-width="2"/>
+<text x="92" y="685" class="note">Luồng nghiệp vụ</text>
+<path d="M264 680 H304" stroke="#5b6680" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="316" y="685" class="note">Tự động theo lịch</text>
+<text x="1240" y="685" text-anchor="end" class="note">Sổ cái ghi nhận phí, giảm trừ và thanh toán để tính số tiền còn lại.</text>
+</svg>
+</div>
+<aside>
+<h2>Gợi ý thuyết trình trong một phút</h2>
+<p>Đầu kỳ, Phòng Đào tạo chuẩn bị hồ sơ, lớp học và khung giờ. Song song đó, Phòng Tài vụ lập bảng phí. Khi mở kỳ chính, hệ thống ghi phí cố định cho từng sinh viên, kể cả người chưa chọn lớp.</p>
+<p>Sinh viên có thể gửi nhiều lớp cùng lúc. Hệ thống xét từng lớp riêng. Nếu một lớp đã đầy, sinh viên vẫn có thể đăng ký thành công các lớp khác. Lớp đăng ký thành công xuất hiện trên phiếu đăng ký BM5. Nếu có phụ thu, chẳng hạn khi học lại, hệ thống ghi thêm khoản này vào sổ cái. Huỷ lớp sẽ trả chỗ và đảo khoản phụ thu liên quan.</p>
+<p>Khi hết thời gian điều chỉnh, hệ thống chốt BM5. Sinh viên có thể đóng tiền tại quầy hoặc chuyển khoản. Mỗi lần thu tạo một phiếu BM6. Hệ thống đối soát giao dịch hằng ngày. Tài vụ kiểm tra kết quả và xử lý các khoản chuyển chưa khớp mã. Phòng Tài vụ dùng sổ cái để lập BM7, kể cả với sinh viên chưa nộp lần nào.</p>
+<nav aria-label="Xem thêm trong bộ 49 sơ đồ">
+<a href="luong-nghiep-vu.html#s03">Vòng đời học kỳ</a>
+<a href="luong-nghiep-vu.html#s21">9 điều kiện đăng ký</a>
+<a href="luong-nghiep-vu.html#s37">Ví dụ tính học phí</a>
+<a href="luong-nghiep-vu.html#s42">Khớp chuyển khoản</a>
+<a href="luong-nghiep-vu.html#s47">Đối soát</a>
+<a href="luong-nghiep-vu.html#s49">Báo cáo BM7</a>
+</nav>
+</aside>
+</main>
+</body>
+</html>

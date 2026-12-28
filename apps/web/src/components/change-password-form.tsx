@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 
 import { AuthFrame } from '@/components/auth-frame'
+import { LogoutButton } from '@/components/logout-button'
 import { Banner, Button, Card, Field, PasswordInput } from '@/components/ui'
 import { api, ApiError, homeFor, withReturnTo, type AuthUser } from '@/lib/auth'
 
@@ -55,7 +56,7 @@ export function ChangePasswordForm() {
   return (
     <AuthFrame
       title="Đặt mật khẩu mới"
-      subtitle="Bạn cần đổi mật khẩu trước khi vào ứng dụng. Không có điều hướng khác lúc này."
+      subtitle="Nhập mật khẩu hiện tại và chọn mật khẩu mới cho tài khoản của bạn."
     >
       <Card>
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
@@ -103,6 +104,7 @@ export function ChangePasswordForm() {
             Lưu mật khẩu
           </Button>
         </form>
+        <LogoutButton className="mt-2 w-full" />
       </Card>
     </AuthFrame>
   )

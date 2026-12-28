@@ -1,9 +1,9 @@
 'use client'
 
-import { Copy, X } from 'lucide-react'
+import { Copy } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 
-import { Banner, Button, Field, Input } from '@/components/ui'
+import { Banner, Button, Field, fieldClass, Input, Modal } from '@/components/ui'
 import {
   beforeAfterRows,
   formatMoney,
@@ -66,7 +66,7 @@ export function StudentForm({
     )
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="flex min-h-full flex-col gap-4">
       {error ? <Banner tone="danger">{error}</Banner> : null}
       <Field
         label="MSSV"
@@ -111,7 +111,7 @@ export function StudentForm({
         <select
           name="cohortId"
           aria-label="Khoá tuyển sinh"
-          className="h-12 w-full rounded-sm border border-neutral-200 bg-surface px-3 text-ink"
+          className={fieldClass}
           value={cohortId}
           onChange={(event) => setCohortId(event.target.value)}
           required
@@ -128,7 +128,7 @@ export function StudentForm({
         <select
           name="trainingSystemId"
           aria-label="Hệ đào tạo"
-          className="h-12 w-full rounded-sm border border-neutral-200 bg-surface px-3 text-ink"
+          className={fieldClass}
           value={systemId}
           onChange={(event) => setSystemId(event.target.value)}
           required
@@ -145,7 +145,7 @@ export function StudentForm({
         <legend className="mb-2 text-sm font-medium text-ink">Đối tượng ưu tiên</legend>
         <div className="grid gap-2">
           {catalogs.priorityGroups.map((group) => (
-            <label key={group.id} className="flex items-center gap-3 text-sm text-ink">
+            <label key={group.id} className="flex min-h-11 items-center gap-3 text-sm text-ink">
               <input
                 type="checkbox"
                 className="size-5 accent-brand-600"
@@ -162,7 +162,7 @@ export function StudentForm({
           </p>
         ) : null}
       </fieldset>
-      <div className="flex justify-end gap-2 pt-2">
+      <div className="sticky -bottom-4 -mx-4 mt-auto -mb-4 flex justify-end gap-2 border-t border-line bg-surface p-4 max-md:*:flex-1 md:-bottom-6 md:-mx-6 md:-mb-6 md:px-6 md:py-3">
         <Button type="button" variant="secondary" onClick={onCancel}>
           Huỷ
         </Button>
@@ -184,27 +184,9 @@ export function Drawer({
   children: ReactNode
 }) {
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-neutral-950/40">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="h-full w-full max-w-xl overflow-y-auto border-l border-line bg-surface p-6 shadow-lg"
-      >
-        <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-xl font-semibold text-ink">{title}</h2>
-          <button
-            type="button"
-            aria-label="Đóng"
-            onClick={onClose}
-            className="flex size-11 items-center justify-center rounded-sm text-muted hover:bg-neutral-100"
-          >
-            <X size={20} />
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
+    <Modal label={title} title={title} placement="right" onClose={onClose}>
+      {children}
+    </Modal>
   )
 }
 
@@ -217,16 +199,17 @@ export function OneTimeSecretDialog({
 }) {
   const [saved, setSaved] = useState(false)
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="one-time-title"
-        className="w-full max-w-lg space-y-4 rounded-md border border-line bg-surface p-6 shadow-lg"
-      >
-        <h2 id="one-time-title" className="text-xl font-semibold text-ink">
-          Mật khẩu ban đầu
-        </h2>
+    // No onClose: the password is shown once, so Escape must not throw it away.
+    <Modal
+      label="Mật khẩu ban đầu"
+      title="Mật khẩu ban đầu"
+      footer={
+        <Button type="button" disabled={!saved} onClick={onClose}>
+          Đóng
+        </Button>
+      }
+    >
+      <div className="space-y-4">
         <Banner tone="warning">
           Mật khẩu này chỉ hiện một lần. Đóng hộp thoại là không xem lại được; dùng “Đặt lại mật
           khẩu” nếu cần mật khẩu mới.
@@ -236,7 +219,7 @@ export function OneTimeSecretDialog({
             aria-label="Mật khẩu ban đầu"
             readOnly
             value={password}
-            className="h-12 w-full rounded-sm border border-neutral-200 bg-neutral-50 px-3 font-mono text-ink"
+            className="h-11 w-full min-w-0 rounded-sm border border-neutral-200 bg-neutral-50 px-3 font-mono text-base text-ink"
           />
           <Button
             type="button"
@@ -246,7 +229,7 @@ export function OneTimeSecretDialog({
             <Copy size={16} /> Sao chép
           </Button>
         </div>
-        <label className="flex items-center gap-3 text-sm text-ink">
+        <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
           <input
             type="checkbox"
             className="size-5 accent-brand-600"
@@ -255,13 +238,8 @@ export function OneTimeSecretDialog({
           />
           Tôi đã lưu
         </label>
-        <div className="flex justify-end">
-          <Button type="button" disabled={!saved} onClick={onClose}>
-            Đóng
-          </Button>
-        </div>
       </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -269,7 +247,7 @@ export function OneTimeSecretDialog({
 export function BeforeAfter({ term }: { term: TuitionPreviewTerm }) {
   return (
     <div className="overflow-x-auto rounded-sm border border-line">
-      <table className="w-full min-w-[420px] text-left text-sm">
+      <table className="data-table w-full text-left text-sm md:min-w-[420px]">
         <thead className="bg-neutral-50 text-xs text-muted">
           <tr>
             <th className="p-2">Khoản mục</th>
@@ -280,9 +258,13 @@ export function BeforeAfter({ term }: { term: TuitionPreviewTerm }) {
         <tbody>
           {beforeAfterRows(term).map((row) => (
             <tr key={row.key} className="border-t border-line">
-              <td className="p-2 text-ink">{row.label}</td>
-              <td className="p-2 text-right text-muted tabular-nums">{formatMoney(row.before)}</td>
-              <td className="p-2 text-right tabular-nums">
+              <td data-cell="title" className="p-2 text-ink">
+                {row.label}
+              </td>
+              <td data-label="Trước" className="p-2 text-right text-muted tabular-nums">
+                {formatMoney(row.before)}
+              </td>
+              <td data-label="Sau" className="p-2 text-right tabular-nums">
                 <span
                   className={
                     row.delta > 0
@@ -313,22 +295,18 @@ export function NoticeDialog({
   onClose: () => void
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="w-full max-w-lg space-y-4 rounded-md border border-line bg-surface p-6 shadow-lg"
-      >
-        <h2 className="text-xl font-semibold text-ink">{title}</h2>
-        <Banner tone="warning">{message}</Banner>
-        <div className="flex justify-end">
-          <Button type="button" onClick={onClose}>
-            Đã hiểu
-          </Button>
-        </div>
-      </div>
-    </div>
+    <Modal
+      label={title}
+      title={title}
+      onClose={onClose}
+      footer={
+        <Button type="button" onClick={onClose}>
+          Đã hiểu
+        </Button>
+      }
+    >
+      <Banner tone="warning">{message}</Banner>
+    </Modal>
   )
 }
 
@@ -354,14 +332,22 @@ export function ConfirmDialog({
   const [typed, setTyped] = useState('')
   const ready = !requireCode || typed === requireCode
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="w-full max-w-lg space-y-4 rounded-md border border-line bg-surface p-6 shadow-lg"
-      >
-        <h2 className="text-xl font-semibold text-ink">{title}</h2>
+    <Modal
+      label={title}
+      title={title}
+      onClose={onCancel}
+      footer={
+        <>
+          <Button type="button" variant="secondary" onClick={onCancel}>
+            Huỷ
+          </Button>
+          <Button type="button" variant={tone} disabled={!ready} loading={busy} onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
         <div className="text-sm text-ink">{message}</div>
         {requireCode ? (
           <Field label="Gõ lại MSSV để xác nhận">
@@ -374,15 +360,7 @@ export function ConfirmDialog({
             />
           </Field>
         ) : null}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onCancel}>
-            Huỷ
-          </Button>
-          <Button type="button" variant={tone} disabled={!ready} loading={busy} onClick={onConfirm}>
-            {confirmLabel}
-          </Button>
-        </div>
       </div>
-    </div>
+    </Modal>
   )
 }

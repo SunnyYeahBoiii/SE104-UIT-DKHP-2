@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 
-import { Banner, Button, Card } from '@/components/ui'
+import { Banner, Button, Card, PageHeader, tabClass, tabListClass } from '@/components/ui'
 import { api, ApiError } from '@/lib/auth'
 import {
   ACTION_LABELS,
@@ -150,47 +150,43 @@ export function StudentDetail({ code }: { code: string }) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">{student.fullName}</h1>
-          <p className="mt-1 flex flex-wrap gap-3 text-sm text-muted">
-            <span className="font-mono">{student.studentCode}</span>
-            <span>Khoá {student.cohort.code}</span>
-            <span>
-              Hệ {student.trainingSystem.code} · {student.trainingSystem.name}
-            </span>
-          </p>
-          {blocked ? (
-            <p className="mt-2 text-sm text-danger-700" title={blocked}>
-              {blocked}
+    <div className="space-y-4 lg:space-y-6">
+      <PageHeader
+        title={student.fullName}
+        description={
+          <>
+            <p className="flex flex-wrap gap-x-3 gap-y-1">
+              <span className="font-mono">{student.studentCode}</span>
+              <span>Khoá {student.cohort.code}</span>
+              <span>
+                Hệ {student.trainingSystem.code} · {student.trainingSystem.name}
+              </span>
             </p>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setEditing(true)}>
-            Sửa hồ sơ
-          </Button>
-          <Button variant="secondary" onClick={() => setResetting(true)}>
-            Đặt lại mật khẩu
-          </Button>
-          <Button
-            variant="danger"
-            disabled={Boolean(blocked)}
-            title={blocked ?? undefined}
-            onClick={() => setDeleting(true)}
-          >
-            Xoá hồ sơ
-          </Button>
-        </div>
-      </div>
+            {blocked ? <p className="mt-2 text-danger-700">{blocked}</p> : null}
+          </>
+        }
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setEditing(true)}>
+              Sửa hồ sơ
+            </Button>
+            <Button variant="secondary" onClick={() => setResetting(true)}>
+              Đặt lại mật khẩu
+            </Button>
+            <Button
+              variant="danger"
+              disabled={Boolean(blocked)}
+              title={blocked ?? undefined}
+              onClick={() => setDeleting(true)}
+            >
+              Xoá hồ sơ
+            </Button>
+          </>
+        }
+      />
       {error ? <Banner tone="danger">{error}</Banner> : null}
 
-      <div
-        role="tablist"
-        aria-label="Chi tiết sinh viên"
-        className="flex gap-2 border-b border-line"
-      >
+      <div role="tablist" aria-label="Chi tiết sinh viên" className={tabListClass}>
         {(
           [
             ['profile', 'Hồ sơ'],
@@ -204,7 +200,7 @@ export function StudentDetail({ code }: { code: string }) {
             role="tab"
             aria-selected={tab === key}
             onClick={() => setTab(key)}
-            className={`min-h-11 border-b-2 px-4 text-sm ${tab === key ? 'border-brand-600 font-semibold text-brand-700' : 'border-transparent text-muted'}`}
+            className={tabClass(tab === key)}
           >
             {label}
           </button>
@@ -213,7 +209,7 @@ export function StudentDetail({ code }: { code: string }) {
 
       {tab === 'profile' ? (
         <Card>
-          <dl className="grid gap-4 sm:grid-cols-2">
+          <dl className="grid gap-4 wrap-anywhere md:grid-cols-2 xl:grid-cols-3">
             <div>
               <dt className="text-xs text-muted">MSSV</dt>
               <dd className="font-mono text-ink">{student.studentCode}</dd>
@@ -264,14 +260,14 @@ export function StudentDetail({ code }: { code: string }) {
             <div className="space-y-4">
               {data.registrationForms.map((form) => (
                 <div key={form.id} className="rounded-sm border border-line p-4">
-                  <div className="mb-3 flex items-center justify-between">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <h2 className="font-semibold text-ink">{form.term}</h2>
                     <span className="text-xs text-muted">
                       {form.finalizedAt ? `Đã chốt ${formatDate(form.finalizedAt)}` : 'Chưa chốt'}
                     </span>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[640px] text-left text-sm">
+                    <table className="data-table w-full text-left text-sm md:min-w-[640px]">
                       <thead className="text-xs text-muted uppercase">
                         <tr>
                           <th className="p-2">Môn</th>
@@ -284,13 +280,19 @@ export function StudentDetail({ code }: { code: string }) {
                       <tbody>
                         {form.enrollments.map((line) => (
                           <tr key={line.id} className="border-t border-line">
-                            <td className="p-2 font-mono">
+                            <td data-cell="title" className="p-2 font-mono">
                               {line.code} · {line.name}
                             </td>
-                            <td className="tabular p-2">{line.credits}</td>
-                            <td className="tabular p-2">{formatMoney(line.creditRate)}</td>
-                            <td className="tabular p-2">{formatMoney(line.surcharge)}</td>
-                            <td className="p-2">
+                            <td data-label="Tín chỉ" className="tabular p-2">
+                              {line.credits}
+                            </td>
+                            <td data-label="Đơn giá" className="tabular p-2">
+                              {formatMoney(line.creditRate)}
+                            </td>
+                            <td data-label="Phụ thu" className="tabular p-2">
+                              {formatMoney(line.surcharge)}
+                            </td>
+                            <td data-label="Trạng thái" className="p-2">
                               {line.status === 'CANCELLED'
                                 ? `Đã huỷ ${formatDate(line.cancelledAt)}`
                                 : line.status === 'FINALIZED'

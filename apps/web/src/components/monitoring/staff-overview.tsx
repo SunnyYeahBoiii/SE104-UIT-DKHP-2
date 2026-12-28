@@ -4,19 +4,12 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 import { TermTimeline } from '@/components/terms/term-timeline'
-import { Banner, Card } from '@/components/ui'
+import { TodoList } from '@/components/todo-list'
+import { Banner, buttonClass, Card, PageHeader, StatCard, StatGrid } from '@/components/ui'
 import { api } from '@/lib/auth'
 import type { OverviewResponse } from '@/lib/monitor'
 import type { TermsResponse, TermView } from '@/lib/terms'
-
-function StatCard({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div data-testid={`stat-${label}`} className="rounded-md border border-line bg-surface p-4">
-      <div className="text-xs font-medium text-muted">{label}</div>
-      <div className="tabular mt-1 text-2xl font-bold text-ink">{value}</div>
-    </div>
-  )
-}
+import { PHASE_LABELS } from '@/lib/registration'
 
 function cardsFor(overview: OverviewResponse): { label: string; value: string | number }[] {
   const stats = overview.stats
@@ -66,78 +59,60 @@ export function StaffOverview() {
   }, [])
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-ink">Tổng quan</h1>
+    <div className="space-y-4 lg:space-y-6">
+      <PageHeader title="Tổng quan" />
       {error ? <Banner tone="danger">{error}</Banner> : null}
-      {term ? (
-        <Card>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold text-ink">
-              Học kỳ {term.code} · {term.phase}
-            </h2>
-            <Link href={`/staff/terms/${term.code}`} className="text-sm text-brand-600 underline">
-              Xem mốc thời gian
-            </Link>
-          </div>
-          <TermTimeline
-            now={overview?.now ?? new Date().toISOString()}
-            milestones={term.milestones}
-            editable={term.editable}
-            slots={term.slots}
-            invalidRanges={[]}
-          />
-        </Card>
-      ) : null}
-      {inProgress.map((item) => (
-        <Card key={item.code}>
-          <h2 className="mb-3 text-lg font-semibold text-ink">
-            Học kỳ đang học {item.code} · {item.phase}
-          </h2>
-          <TermTimeline
-            now={overview?.now ?? new Date().toISOString()}
-            milestones={item.milestones}
-            editable={item.editable}
-            slots={item.slots}
-            invalidRanges={[]}
-          />
-        </Card>
-      ))}
       {overview ? (
-        <>
-          <section
-            aria-label="Thống kê theo giai đoạn"
-            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            {cardsFor(overview).map((card) => (
-              <StatCard key={card.label} label={card.label} value={card.value} />
-            ))}
-          </section>
-          <Card>
-            <h2 className="mb-3 text-lg font-semibold text-ink">Việc cần xử lý</h2>
-            <ul data-testid="staff-todos" className="space-y-3">
-              {overview.todos.map((todo) => (
-                <li key={todo.key} className="rounded-sm border border-line p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Link
-                      href={todo.href}
-                      className="text-sm font-semibold text-brand-600 underline"
-                    >
-                      {todo.title}
-                    </Link>
-                    <span className="tabular rounded-sm bg-brand-50 px-2 py-1 text-xs font-semibold text-brand-700">
-                      {todo.count}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-muted">{todo.detail}</p>
-                </li>
-              ))}
-              {overview.todos.length === 0 ? (
-                <li className="text-sm text-muted">Không có việc nào tồn đọng.</li>
-              ) : null}
-            </ul>
-          </Card>
-        </>
+        <StatGrid label="Thống kê theo giai đoạn">
+          {cardsFor(overview).map((card) => (
+            <StatCard
+              key={card.label}
+              testId={`stat-${card.label}`}
+              label={card.label}
+              value={card.value}
+            />
+          ))}
+        </StatGrid>
       ) : null}
+      {/* Mobile and tablet read top to bottom, open work first; desktop puts it in a side column. */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-4 max-lg:order-2 lg:space-y-6">
+          {term ? (
+            <Card>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-semibold text-ink md:text-lg">
+                  Học kỳ {term.code} · {PHASE_LABELS[term.phase]}
+                </h2>
+                <Link href={`/staff/terms/${term.code}`} className={buttonClass('secondary')}>
+                  Xem mốc thời gian
+                </Link>
+              </div>
+              <TermTimeline
+                now={overview?.now ?? new Date().toISOString()}
+                milestones={term.milestones}
+                editable={term.editable}
+                slots={term.slots}
+                invalidRanges={[]}
+              />
+            </Card>
+          ) : null}
+          {inProgress.map((item) => (
+            <Card key={item.code}>
+              <h2 className="mb-3 text-base font-semibold text-ink md:text-lg">
+                Học kỳ {item.code} · {PHASE_LABELS[item.phase]}
+              </h2>
+              <TermTimeline
+                now={overview?.now ?? new Date().toISOString()}
+                milestones={item.milestones}
+                editable={item.editable}
+                slots={item.slots}
+                invalidRanges={[]}
+              />
+            </Card>
+          ))}
+        </div>
+        {overview ? <TodoList testId="staff-todos" todos={overview.todos} /> : null}
+      </div>
     </div>
   )
 }

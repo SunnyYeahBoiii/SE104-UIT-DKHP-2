@@ -11,7 +11,7 @@ Quy ước: **Thuật ngữ** (`TenTrongCode`): định nghĩa. _Tránh_: các t
 
 **Dữ liệu nền** (`reference data`):
 Dữ liệu hệ thống cần đọc nhưng không quản lý, nạp sẵn khi cài đặt hoặc lấy từ hệ thống khác của trường: Hệ
-đào tạo, năm học và học kỳ, danh mục môn học, môn tương đương, điều kiện tiên quyết, giảng viên, phòng học,
+đào tạo, năm học và học kỳ, khoa, ngành học, tỉnh, huyện, giảng viên, phòng học,
 môn đã học và điểm học phần của sinh viên, tài khoản của Phòng Đào tạo và Phòng Tài vụ. Hệ thống chỉ đọc, không có chức năng thêm, sửa, xoá.
 _Tránh_: master data
 
@@ -45,17 +45,29 @@ tạo **đặt lại mật khẩu** bằng cùng cơ chế đó. Xoá hồ sơ t
 _Tránh_: user, người dùng (khi nói riêng về sinh viên)
 
 **Hồ sơ sinh viên** (`StudentProfile`):
-Những thông tin của sinh viên mà việc đăng ký và tính học phí cần: mã số sinh viên, họ tên, email, khoá
-tuyển sinh, hệ đào tạo, đối tượng ưu tiên, và các môn đã học kèm kết quả. Phòng Đào tạo thêm, sửa, xoá hồ sơ trong hệ
+Những thông tin của sinh viên theo BM1: mã số sinh viên, họ tên, ngày sinh, giới tính, email, quê quán, khoa, ngành,
+khoá tuyển sinh, hệ đào tạo, đối tượng ưu tiên, và các môn đã học kèm kết quả. Phòng Đào tạo thêm, sửa, xoá hồ sơ trong hệ
 thống, trừ các môn đã học: phần này là dữ liệu nền, chỉ đọc. Mã số sinh viên không sửa được. Sửa khoá, hệ hoặc đối tượng
-ưu tiên thì học phí được **tính lại**. Sinh viên có hồ sơ được coi là đang học.
-_Tránh_: lý lịch, BM1 (hồ sơ không còn quê quán, ngày sinh, giới tính, ngành)
+ưu tiên thì học phí được **tính lại**. Sinh viên có hồ sơ được coi là đang học. Quê quán được lưu để tham khảo.
+
+**Khoa**:
+Đơn vị đào tạo phụ trách các ngành học. Mỗi khoa có thể phụ trách nhiều ngành.
+
+**Ngành học**:
+Ngành đào tạo thuộc một khoa. Mỗi sinh viên theo học một ngành theo BM1.
+
+**Chương trình học** (`Curriculum`):
+Danh sách môn học của một ngành, sắp theo học kỳ đề xuất. Mỗi ngành có một chương trình chung cho mọi khoá tuyển sinh và hệ đào tạo.
+
+**Quê quán**:
+Cặp tỉnh và huyện ghi trong hồ sơ sinh viên theo BM1. Thông tin huyện thuộc vùng sâu, vùng xa giúp Phòng Đào tạo đối chiếu khi xét diện ưu tiên.
 
 **Đối tượng ưu tiên** (`PriorityGroup`):
-Diện chính sách được giảm học phí theo một tỉ lệ (ví dụ con liệt sĩ 80%). Mỗi đối tượng có một độ ưu tiên. Sinh
-viên thuộc nhiều đối tượng thì chỉ áp dụng đối tượng có độ ưu tiên cao nhất. Phòng Đào tạo thêm, sửa, xoá danh
-mục (không xoá được đối tượng đang có sinh viên); sửa tỉ lệ không hồi tố, chỉ áp cho khoản nợ phát sinh sau đó.
+Diện chính sách có độ ưu tiên và tỉ lệ giảm học phí riêng. Hồ sơ lưu tất cả các diện do Phòng Đào tạo chọn cho sinh viên, kể cả những diện chưa được áp dụng.
 _Tránh_: diện miễn giảm, loại sinh viên
+
+**Đối tượng ưu tiên được áp dụng**:
+Diện duy nhất được chọn để giảm học phí trong số các diện có độ ưu tiên cao nhất của sinh viên. Nếu nhiều diện cùng có độ ưu tiên cao nhất, hệ thống chọn diện có tỉ lệ giảm lớn nhất trong nhóm đó và không cộng dồn các tỉ lệ.
 
 **Tỉ lệ giảm** (`discountRate`):
 Phần trăm học phí được giảm theo đối tượng ưu tiên.
@@ -71,7 +83,7 @@ _Tránh_: phòng (khi dễ nhầm với Phòng Đào tạo, Phòng Tài vụ)
 
 **Phòng Đào tạo** (vai trò `ACADEMIC_OFFICE`):
 Bộ phận quản lý hồ sơ sinh viên, đối tượng ưu tiên, khoá tuyển sinh, mốc thời gian của học kỳ, khung giờ đăng ký, giới hạn tín
-chỉ, thời khoá biểu và lớp học phần.
+chỉ, danh mục môn học, chương trình học, thời khoá biểu và lớp học phần.
 _Tránh_: PĐT (chỉ dùng khi viết tắt trong văn bản)
 
 **Phòng Tài vụ** (vai trò `FINANCE_OFFICE`):
@@ -116,7 +128,7 @@ _Tránh_: môn thay thế
 
 **Điều kiện tiên quyết** (`Prerequisite`):
 Quan hệ giữa hai môn, gồm hai loại. **Tiên quyết** (`REQUIRED_PASS`): phải Đạt môn trước. **Học trước**
-(`REQUIRED_ATTEMPT`): chỉ cần đã học môn trước và có điểm. Là dữ liệu nền.
+(`REQUIRED_ATTEMPT`): chỉ cần đã học môn trước và có điểm.
 _Tránh_: môn song hành (không hỗ trợ)
 
 ### Học kỳ
@@ -150,8 +162,19 @@ _Tránh_: đợt ĐKHP, cổng đăng ký
 Khoảng thời gian trong giai đoạn Đăng ký, chỉ dành cho một tập khoá tuyển sinh.
 
 **Hạn đóng học phí** (`tuitionDeadline`):
-Thời điểm mà sau đó sinh viên còn nợ học phí của học kỳ có tên trong báo cáo chưa đóng học phí (BM7). Việc không
-cho dự thi do bộ phận khảo thí làm ngoài hệ thống, dựa trên báo cáo này.
+Mốc cuối để sinh viên hoàn thành nghĩa vụ học phí của học kỳ, dùng để xét quá hạn trên báo cáo BM7. Bộ phận khảo thí căn cứ vào báo cáo này để xử lý quyền dự thi ngoài hệ thống.
+
+**Lịch đóng học phí**:
+Lịch của mỗi học kỳ gồm một hạn chung và từ 0 đến 3 hạn gia hạn. Phòng Đào tạo chốt số đợt và các hạn tương ứng trước khi bắt đầu đăng ký học phần.
+
+**Gia hạn đóng học phí**:
+Việc dời hạn đóng học phí cho sinh viên có tên trong danh sách được gia hạn. Hạn chung của học kỳ giữ nguyên.
+
+**Đợt gia hạn**:
+Một trong tối đa ba đợt của học kỳ, có danh sách sinh viên được gia hạn và một hạn đóng mới chung cho danh sách đó. Từ đợt 2, chỉ sinh viên đã được gia hạn ở đợt liền trước trong cùng học kỳ mới đủ điều kiện.
+
+**Mở đợt gia hạn**:
+Quyết định của Phòng Đào tạo bắt đầu một đợt gia hạn và khóa danh sách đợt liền trước, nếu có. Việc mở đợt chưa làm thay đổi hạn đóng của sinh viên.
 
 ### Môn mở và lớp
 
@@ -181,9 +204,7 @@ _Tránh_: lớp (không kèm "học phần"), class, section (trong văn bản)
 
 **Nhóm thực hành** (`PracticeSection`):
 Lớp học phần của môn TH, là con của một lớp thuộc môn LT đi kèm (ví dụ `SE104.P21.1` thuộc `SE104.P21`). Mỗi lớp LT
-có một hoặc nhiều nhóm, mã `.1`, `.2`, `.3`… Sinh viên đăng ký nhóm thực hành như một lớp học phần riêng (một dòng riêng
-trong lượt đăng ký, không gộp với lớp LT) và chỉ chọn được nhóm con của lớp LT mình đang đăng ký (trừ khi đã Đạt môn LT). Học LT
-không bắt buộc phải có nhóm thực hành.
+có một hoặc nhiều nhóm, mã `.1`, `.2`, `.3`… Sinh viên đăng ký LT và một nhóm TH như hai dòng riêng nhưng cùng một thao tác. Với học phần có cả LT và TH, phải chọn đủ cả hai; không được giữ một phần. Khi chọn một lớp LT, các lớp khác của cùng môn bị ẩn; nếu có nhiều nhóm TH thì sinh viên chọn một nhóm, còn nếu chỉ có một nhóm thì hệ thống chọn ngay.
 _Tránh_: lớp TH độc lập
 
 **Hình thức thực hành** (`PracticeMode`):
@@ -236,7 +257,7 @@ trong hệ thống cũng trở thành lần học. Lần học chưa có điểm
 _Tránh_: lượt học, attempt (trong văn bản)
 
 **Chốt phiếu** (`finalize`):
-Việc khoá phiếu đăng ký khi hết giai đoạn Điều chỉnh. Từ lúc đó các dòng đăng ký trở thành lần học.
+Việc khoá phiếu đăng ký khi hết giai đoạn Điều chỉnh. Các dòng còn hiệu lực trở thành lần học và là căn cứ ghi nhận công nợ học phí chính thức của học kỳ.
 _Tránh_: khoá sổ
 
 **Huỷ lớp** (`cancel`):
@@ -244,6 +265,9 @@ Bỏ một dòng đăng ký trong đợt đăng ký. Lớp đã huỷ không đ�
 hành con đang học; huỷ nhóm thực hành thì huỷ luôn lớp LT cha. Không có thao tác đổi lớp: muốn sang lớp khác thì
 huỷ rồi đăng ký lại.
 _Tránh_: rút môn, drop (khái niệm rút môn sau khi chốt không tồn tại), đổi lớp, chuyển lớp
+
+**Huỷ lớp do không đủ sĩ số**:
+Thao tác của Phòng Đào tạo sau khi kết thúc Đăng ký đầu và trước khi bắt đầu Điều chỉnh. Lớp bị huỷ cùng các dòng đăng ký của sinh viên, theo dõi được lý do và trả chỗ.
 
 **Đăng ký có điều kiện** (`pendingPrerequisite`):
 Dòng đăng ký được chấp nhận trong khi lần học của môn tiên quyết chưa có điểm. Khi điểm về là Không đạt: nếu còn
@@ -280,16 +304,25 @@ _Tránh_: điểm cao nhất, điểm cuối cùng
 ## Học phí
 
 **Bảng phí** (`FeeSchedule`):
-Bộ tham số học phí của một khoá tuyển sinh thuộc một hệ đào tạo: học phí cố định mỗi học kỳ chính, và đơn giá tín chỉ LT và TH.
+Bộ đơn giá tín chỉ lý thuyết (LT) và thực hành (TH) dành cho một cặp khoá tuyển sinh và hệ đào tạo.
 
-**Học phí cố định** (`BaseTuition`):
+**Chốt bảng phí**:
+Việc Phòng Tài vụ xác nhận đơn giá LT và TH cho từng cặp khoá và hệ trước khi mở đợt đăng ký. Đơn giá đã chốt được giữ nguyên cho học kỳ đó.
+
+**Học phí theo tín chỉ**:
+Tổng tiền các môn đăng ký trước giảm trừ. Tiền mỗi môn bằng số tín chỉ nhân với đơn giá áp dụng cho môn đó.
+
+**Học phí dự kiến**:
+Số tiền tạm tính theo các môn đang đăng ký trước khi chốt phiếu. Khoản này chưa phát sinh công nợ và chưa được mở thanh toán.
+
+**Học phí cố định** (mô hình cũ, `BaseTuition`):
 Khoản phí trọn gói của một học kỳ chính, không phụ thuộc vào số lớp đăng ký.
 _Tránh_: học phí niên chế, học phí khoá
 
 **Đơn giá tín chỉ** (`creditRate`):
-Số tiền cho mỗi tín chỉ, khác nhau giữa LT và TH (mặc định theo QĐ5 là 27.000đ và 37.000đ).
+Số tiền cho một tín chỉ LT hoặc TH trong một bảng phí, áp dụng như nhau cho học lần đầu, học lại và học cải thiện ở cả kỳ chính và kỳ hè. Mức tham chiếu theo QĐ5 là 27.000đ cho LT và 37.000đ cho TH.
 
-**Phụ thu** (`Surcharge`):
+**Phụ thu** (mô hình cũ, `Surcharge`):
 Khoản thu theo tín chỉ cho các dòng đăng ký học lại, cải thiện, và cho mọi dòng đăng ký của học kỳ hè.
 _Tránh_: học phí tín chỉ, phí học lại
 
@@ -298,13 +331,13 @@ Nhật ký chỉ ghi thêm của mọi khoản nợ và khoản có của một 
 _Tránh_: bảng công nợ, tài khoản học phí
 
 **Dòng sổ cái** (`LedgerEntry`):
-Một khoản **ghi nợ** (học phí cố định, phụ thu, đảo giảm trừ khi tính lại học phí) hoặc **ghi
-có** (thanh toán, giảm trừ, đảo phụ thu, đảo nợ khi tính lại học phí, chuyển số dư) trong sổ cái.
+Một khoản **ghi nợ** (học phí, đảo giảm trừ khi tính lại học phí) hoặc **ghi
+có** (thanh toán, giảm trừ, đảo nợ, chuyển số dư) trong sổ cái.
 Ngoài phiếu thu tại quầy, mọi dòng do hệ thống sinh ra theo luật; không có thao tác ghi dòng tuỳ ý hay huỷ
 phiếu thu. Sai sót (ví dụ nhập nhầm số tiền thu tại quầy) được sửa ngoài hệ thống.
 _Tránh_: khoản điều chỉnh (không có)
 
-**Tính lại học phí** (`TuitionRecalculation`):
+**Tính lại học phí** (mô hình cũ, `TuitionRecalculation`):
 Việc hệ thống ghi dòng đảo cho mọi khoản nợ và giảm trừ của học kỳ đang trong đợt đăng ký, rồi ghi lại theo hồ sơ
 mới (bảng phí, đơn giá, tỉ lệ giảm), khi Phòng Đào tạo sửa khoá, hệ hoặc đối tượng ưu tiên của sinh viên. Thanh
 toán giữ nguyên; học kỳ trước không đổi. Sửa hồ sơ ngoài đợt đăng ký chỉ áp từ học kỳ sau.
@@ -330,6 +363,9 @@ _Tránh_: tiền thừa, tiền hoàn
 **Thanh toán** (`Payment`):
 Một lần tiền về cho một sinh viên và một học kỳ, qua một kênh thu.
 
+**Đóng học phí một lần**:
+Số tiền yêu cầu tại quầy hoặc trên mã QR luôn bằng toàn bộ số tiền còn phải đóng của học kỳ. Nếu thực tế chuyển khoản thiếu, sinh viên được đóng bổ sung phần còn lại.
+
 **Email đóng đủ** (`TuitionSettledEmail`):
 Email gửi tới sinh viên khi một thanh toán làm số tiền còn lại của học kỳ về 0 hoặc thấp hơn (đóng thừa), với mọi
 kênh thu. Đây là thông báo duy nhất của hệ thống; không có thông báo trong ứng dụng.
@@ -352,6 +388,9 @@ _Tránh_: yêu cầu thanh toán, đơn hàng (không có thực thể này)
 **Giao dịch ngân hàng** (`BankTransaction`):
 Một khoản tiền vào tài khoản của trường, được SePay báo về.
 
+**Tài khoản nhận học phí**:
+Tài khoản ngân hàng được cấu hình bằng biến môi trường của hệ thống và dùng để tạo QR, kiểm tra webhook và đối soát SePay. Phòng Tài vụ không quản lý hoặc sửa tài khoản này trong ứng dụng.
+
 **Giao dịch chưa khớp** (`UnmatchedTransaction`):
 Giao dịch ngân hàng không xác định được sinh viên và học kỳ. Chờ Phòng Tài vụ gán thủ công.
 
@@ -365,5 +404,5 @@ dịch mà thông báo của SePay bị lỡ; các chỗ lệch còn lại chỉ
 - **Huỷ lớp** chỉ có trong đợt đăng ký. Sau khi chốt phiếu, không còn khái niệm rút môn.
 - **Số tiết** (thuộc môn học, dùng để tính tín chỉ) khác **tiết** (khung giờ trong lịch học).
 - **Cải thiện mà trượt** không làm mất trạng thái Đạt: kết quả hiện hành vẫn là lần Đạt gần nhất.
-- Học phí **không** tính theo tín chỉ như QĐ5. Đơn giá tín chỉ chỉ dùng cho phụ thu (xem [ADR-0003](./docs/adr/0003-mo-hinh-hoc-phi-lai.md)).
+- Học phí tính theo tín chỉ. Khoá tuyển sinh và hệ đào tạo xác định bảng phí (xem [ADR-0020](./docs/adr/0020-hoc-phi-theo-tin-chi.md)).
 - **Số tiền phải đóng** là số sau khi giảm. **Số tiền còn lại** là số sau khi đã trừ các lần thanh toán.

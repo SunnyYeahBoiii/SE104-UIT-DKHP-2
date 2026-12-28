@@ -2,6 +2,46 @@ import { expect, test } from '@playwright/test'
 
 const PASSWORD = 'Dkhp@2026'
 
+for (const [username, landing, width] of [
+  ['24520001', '/student', 360],
+  ['tv.lan', '/staff', 768],
+  ['pdt.hang', '/staff', 1280],
+  ['tv.viet', '/select-role', 360],
+  ['25520010', '/change-password', 360],
+] as const) {
+  test(`đăng xuất trực tiếp từ ${landing} ở ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/login')
+    await page.getByLabel('MSSV hoặc mã cán bộ').fill(username)
+    await page.getByLabel('Mật khẩu', { exact: true }).fill(PASSWORD)
+    await page.getByRole('button', { name: 'Đăng nhập' }).click()
+    await expect(page).toHaveURL((url) => url.pathname === landing)
+
+    const logout = page.getByRole('button', { name: 'Đăng xuất', exact: true })
+    await expect(logout).toHaveText('Đăng xuất')
+    await expect(logout).toBeInViewport()
+    await logout.click()
+    await expect(page).toHaveURL(/\/login$/)
+    expect((await page.request.get('/api/auth/me')).status()).toBe(401)
+    await page.goto(landing)
+    await expect(page).toHaveURL(/\/login\?/)
+  })
+}
+
+test('đăng xuất lỗi mạng: giữ phiên và cho phép thử lại', async ({ page }) => {
+  await page.goto('/login')
+  await page.getByLabel('MSSV hoặc mã cán bộ').fill('24520001')
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Đăng nhập' }).click()
+  await page.route('**/api/auth/logout', (route) => route.abort(), { times: 1 })
+  await page.getByRole('button', { name: 'Đăng xuất' }).click()
+  await expect(page.getByRole('alertdialog', { name: 'Chưa thể đăng xuất' })).toBeVisible()
+  expect((await page.request.get('/api/auth/me')).status()).toBe(200)
+  await page.getByRole('button', { name: 'Thử lại' }).click()
+  await expect(page).toHaveURL(/\/login$/)
+  expect((await page.request.get('/api/auth/me')).status()).toBe(401)
+})
+
 test('sinh viên mới: đăng nhập → đổi mật khẩu → thấy Trang chủ', async ({ page }) => {
   await page.goto('/login')
   await page.getByLabel('MSSV hoặc mã cán bộ').fill('25520010')

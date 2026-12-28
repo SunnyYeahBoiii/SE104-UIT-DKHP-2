@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 import { AuthFrame } from '@/components/auth-frame'
+import { LogoutButton } from '@/components/logout-button'
 import { Banner, Button, Card } from '@/components/ui'
 import { api, ApiError, homeFor, ROLE_LABELS, type AuthUser, type Role } from '@/lib/auth'
 
@@ -54,6 +55,7 @@ export function RoleSelectForm() {
             {ROLE_LABELS[role]}
           </Button>
         ))}
+        <LogoutButton className="w-full" />
       </Card>
     </AuthFrame>
   )

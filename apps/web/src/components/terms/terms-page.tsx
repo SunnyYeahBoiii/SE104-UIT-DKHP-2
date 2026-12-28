@@ -1,9 +1,10 @@
 'use client'
 
-import { AlertTriangle, Check, Lock, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Lock, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { ApiError, api } from '@/lib/auth'
+import { PHASE_LABELS } from '@/lib/registration'
 import {
   formatVn,
   isoFromVnInput,
@@ -14,7 +15,7 @@ import {
   type TermView,
   type TermsResponse,
 } from '@/lib/terms'
-import { Banner, Button, Card, Field, Input } from '@/components/ui'
+import { Banner, Button, Card, Field, Input, Modal, PageHeader } from '@/components/ui'
 import { TermTimeline } from './term-timeline'
 
 const MILESTONES: { field: MilestoneField; label: string }[] = [
@@ -24,14 +25,6 @@ const MILESTONES: { field: MilestoneField; label: string }[] = [
   { field: 'adjustmentEndAt', label: 'Kết thúc Điều chỉnh' },
   { field: 'tuitionDeadline', label: 'Hạn đóng học phí' },
 ]
-
-const PHASE_LABELS: Record<string, string> = {
-  PREPARATION: 'Chuẩn bị',
-  REGISTRATION: 'Đăng ký',
-  ADJUSTMENT: 'Điều chỉnh',
-  IN_PROGRESS: 'Đang học',
-  CLOSED: 'Kết thúc',
-}
 
 const TYPE_LABELS: Record<string, string> = { FIRST: 'HK1', SECOND: 'HK2', SUMMER: 'HK hè' }
 
@@ -277,25 +270,23 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
     data.cohorts.find((cohort) => cohort.id === id)?.code ?? String(id)
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-ink">Học kỳ và khung giờ</h1>
-          <p className="mt-1 text-sm text-muted">
-            Năm học và học kỳ là dữ liệu nền. Giai đoạn chuyển tự động theo mốc thời gian.
-          </p>
-        </div>
-        <span className="rounded-sm border border-line bg-surface px-3 py-2 text-xs text-muted">
-          Bây giờ: {formatVn(data.now)} · giờ Việt Nam
-        </span>
-      </div>
+    <div className="space-y-4 lg:space-y-6">
+      <PageHeader
+        title="Học kỳ và khung giờ"
+        description="Năm học và học kỳ là dữ liệu nền. Giai đoạn chuyển tự động theo mốc thời gian."
+        actions={
+          <span className="rounded-sm border border-line bg-surface px-3 py-2 text-xs text-muted">
+            Bây giờ: {formatVn(data.now)} · giờ Việt Nam
+          </span>
+        }
+      />
 
       {banner ? <Banner tone={banner.tone}>{banner.text}</Banner> : null}
 
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-ink">Giới hạn tín chỉ</h2>
+            <h2 className="text-base font-semibold text-ink md:text-lg">Giới hạn tín chỉ</h2>
             <p className="text-sm text-muted">
               Tối thiểu {data.creditLimits.minCredits} · tối đa học kỳ chính{' '}
               {data.creditLimits.mainTermMaxCredits} · tối đa hè{' '}
@@ -313,82 +304,89 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
           </Button>
         </div>
         {editLimits && limits ? (
-          <div
-            role="dialog"
-            aria-label="Sửa giới hạn tín chỉ"
-            className="mt-4 space-y-4 rounded-md border border-brand-200 bg-brand-50 p-4"
+          <Modal
+            label="Sửa giới hạn tín chỉ"
+            title="Sửa giới hạn tín chỉ"
+            onClose={() => setEditLimits(false)}
+            footer={
+              <>
+                <Button variant="secondary" onClick={() => setEditLimits(false)}>
+                  Huỷ
+                </Button>
+                <Button onClick={() => void saveLimits()} loading={saving}>
+                  Lưu
+                </Button>
+              </>
+            }
           >
-            <p className="text-sm text-brand-900">
-              Giá trị mới áp cho các học kỳ đang ở Chuẩn bị:{' '}
-              {data.terms
-                .filter((item) => item.phase === 'PREPARATION')
-                .map((item) => `${TYPE_LABELS[item.type]} ${item.startYear}–${item.startYear + 1}`)
-                .join(', ') || 'không có'}
-              . Học kỳ đã mở đăng ký giữ giá trị cũ.
-            </p>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Tối thiểu học kỳ chính">
-                <Input
-                  type="number"
-                  aria-label="Tín chỉ tối thiểu"
-                  value={limits.minCredits}
-                  onChange={(event) =>
-                    setLimits({ ...limits, minCredits: Number(event.target.value) })
-                  }
-                />
-              </Field>
-              <Field label="Tối đa học kỳ chính">
-                <Input
-                  type="number"
-                  aria-label="Tín chỉ tối đa học kỳ chính"
-                  value={limits.mainTermMaxCredits}
-                  onChange={(event) =>
-                    setLimits({ ...limits, mainTermMaxCredits: Number(event.target.value) })
-                  }
-                />
-              </Field>
-              <Field label="Tối đa học kỳ hè">
-                <Input
-                  type="number"
-                  aria-label="Tín chỉ tối đa học kỳ hè"
-                  value={limits.summerMaxCredits}
-                  onChange={(event) =>
-                    setLimits({ ...limits, summerMaxCredits: Number(event.target.value) })
-                  }
-                />
-              </Field>
+            <div className="space-y-4">
+              <p className="text-sm text-muted">
+                Giá trị mới áp cho các học kỳ đang ở Chuẩn bị:{' '}
+                {data.terms
+                  .filter((item) => item.phase === 'PREPARATION')
+                  .map(
+                    (item) => `${TYPE_LABELS[item.type]} ${item.startYear}–${item.startYear + 1}`,
+                  )
+                  .join(', ') || 'không có'}
+                . Học kỳ đã mở đăng ký giữ giá trị cũ.
+              </p>
+              <div className="grid gap-4">
+                <Field label="Tối thiểu học kỳ chính">
+                  <Input
+                    type="number"
+                    aria-label="Tín chỉ tối thiểu"
+                    value={limits.minCredits}
+                    onChange={(event) =>
+                      setLimits({ ...limits, minCredits: Number(event.target.value) })
+                    }
+                  />
+                </Field>
+                <Field label="Tối đa học kỳ chính">
+                  <Input
+                    type="number"
+                    aria-label="Tín chỉ tối đa học kỳ chính"
+                    value={limits.mainTermMaxCredits}
+                    onChange={(event) =>
+                      setLimits({ ...limits, mainTermMaxCredits: Number(event.target.value) })
+                    }
+                  />
+                </Field>
+                <Field label="Tối đa học kỳ hè">
+                  <Input
+                    type="number"
+                    aria-label="Tín chỉ tối đa học kỳ hè"
+                    value={limits.summerMaxCredits}
+                    onChange={(event) =>
+                      setLimits({ ...limits, summerMaxCredits: Number(event.target.value) })
+                    }
+                  />
+                </Field>
+              </div>
             </div>
-            <div className="flex gap-2">
-              <Button onClick={() => void saveLimits()} loading={saving}>
-                <Check size={16} /> Lưu
-              </Button>
-              <Button variant="ghost" onClick={() => setEditLimits(false)}>
-                <X size={16} /> Hủy
-              </Button>
-            </div>
-          </div>
+          </Modal>
         ) : null}
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
-        <Card className="h-fit">
-          <h2 className="mb-3 text-lg font-semibold text-ink">Danh sách học kỳ</h2>
-          <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[18rem_minmax(0,1fr)]">
+        <Card className="h-fit min-w-0 lg:sticky lg:top-20">
+          <h2 className="mb-3 text-base font-semibold text-ink md:text-lg">Danh sách học kỳ</h2>
+          {/* Below desktop the terms are one swipeable strip, so the form stays on the first screen. */}
+          <div className="flex gap-4 max-lg:-mx-1 max-lg:overflow-x-auto max-lg:px-1 max-lg:pb-1 lg:flex-col">
             {grouped.map(([year, items]) => (
-              <div key={year}>
+              <div key={year} className="max-lg:shrink-0">
                 <p className="mb-2 text-xs font-semibold text-muted uppercase">
                   {year}–{year + 1}
                 </p>
-                <ul className="space-y-1">
+                <ul className="flex gap-2 lg:flex-col lg:gap-1">
                   {items.map((item) => (
                     <li key={item.code}>
                       <button
                         type="button"
                         onClick={() => selectTerm(item.code)}
                         aria-current={item.code === term.code ? 'true' : undefined}
-                        className={`flex w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm ${item.code === term.code ? 'bg-brand-50 font-semibold text-brand-700' : 'text-ink hover:bg-neutral-50'}`}
+                        className={`flex min-h-11 w-full justify-between gap-x-3 rounded-sm px-3 py-2 text-left text-sm max-lg:flex-col max-lg:border max-lg:border-line lg:items-center ${item.code === term.code ? 'bg-brand-50 font-semibold text-brand-700' : 'text-ink hover:bg-neutral-50'}`}
                       >
-                        <span className="font-mono">
+                        <span className="font-mono whitespace-nowrap">
                           {item.code} · {TYPE_LABELS[item.type]}
                         </span>
                         <span className="text-xs text-muted">{PHASE_LABELS[item.phase]}</span>
@@ -401,10 +399,10 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
           </div>
         </Card>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-4 lg:space-y-6">
           <Card>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-ink">
+              <h2 className="text-base font-semibold text-ink md:text-lg">
                 {TYPE_LABELS[term.type]} {term.startYear}–{term.startYear + 1}{' '}
                 <span className="font-mono text-muted">{term.code}</span>
               </h2>
@@ -416,7 +414,7 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
               Giới hạn tín chỉ của học kỳ: {term.minCredits} / {term.maxCredits} (chỉ đọc).
             </p>
 
-            <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div className="mt-4 grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
               {MILESTONES.map(({ field, label }) => {
                 const locked = !term.editable[field]
                 const tip = locked
@@ -460,7 +458,7 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
               </div>
             ) : null}
 
-            <div className="mt-4 flex items-center gap-3">
+            <div className="mt-4 flex flex-wrap items-center gap-3">
               <Button
                 onClick={() => void saveMilestones()}
                 disabled={preview?.ok === false}
@@ -485,7 +483,7 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
           <Card>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-lg font-semibold text-ink">Khung giờ đăng ký</h2>
+                <h2 className="text-base font-semibold text-ink md:text-lg">Khung giờ đăng ký</h2>
                 <p className="text-xs text-muted">
                   Giai đoạn Điều chỉnh mở cho mọi khoá; khung giờ chỉ chia trong Đăng ký.
                 </p>
@@ -507,7 +505,7 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
             ) : null}
 
             <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="data-table w-full text-sm">
                 <thead className="text-left text-xs text-muted">
                   <tr>
                     <th className="py-2">Khoá</th>
@@ -526,27 +524,27 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
                   ) : (
                     term.slots.map((slot) => (
                       <tr key={slot.id} className="border-t border-line">
-                        <td className="py-2 font-medium">
+                        <td data-cell="title" className="py-2 font-medium">
                           {slot.cohortIds.map(cohortCode).join(', ')}
                         </td>
-                        <td className="tabular py-2">
+                        <td data-label="Thời gian (giờ VN)" className="tabular py-2">
                           {formatVn(slot.startAt)} – {formatVn(slot.endAt)}
                         </td>
-                        <td className="py-2 text-xs text-muted">
+                        <td data-label="Trạng thái" className="py-2 text-xs text-muted">
                           {slot.state === 'UPCOMING'
                             ? 'Chưa bắt đầu'
                             : slot.state === 'ONGOING'
                               ? 'Đang diễn ra'
                               : 'Đã kết thúc'}
                         </td>
-                        <td className="py-2 text-right">
+                        <td data-cell="actions" className="py-2 text-right">
                           <div className="flex justify-end gap-2">
                             <button
                               type="button"
                               aria-label={`Sửa khung ${slot.name}`}
                               disabled={slot.state === 'PAST'}
                               onClick={() => openSlot(slot)}
-                              className="text-brand-700 disabled:opacity-40"
+                              className="flex size-11 items-center justify-center rounded-sm text-brand-700 hover:bg-brand-50 disabled:opacity-40"
                             >
                               <Pencil size={16} />
                             </button>
@@ -555,7 +553,7 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
                               aria-label={`Xoá khung ${slot.name}`}
                               disabled={!slot.canDelete}
                               onClick={() => void deleteSlot(slot.id)}
-                              className="text-danger-600 disabled:opacity-40"
+                              className="flex size-11 items-center justify-center rounded-sm text-danger-600 hover:bg-danger-50 disabled:opacity-40"
                             >
                               <Trash2 size={16} />
                             </button>
@@ -569,66 +567,74 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
             </div>
 
             {slotDraft ? (
-              <div
-                role="dialog"
-                aria-label="Khung giờ đăng ký"
-                className="mt-4 space-y-4 rounded-md border border-brand-200 bg-neutral-25 p-4"
+              <Modal
+                label="Khung giờ đăng ký"
+                title={slotDraft.id ? 'Sửa khung giờ đăng ký' : 'Thêm khung giờ đăng ký'}
+                onClose={() => setSlotDraft(null)}
+                footer={
+                  <>
+                    <Button variant="secondary" onClick={() => setSlotDraft(null)}>
+                      Huỷ
+                    </Button>
+                    <Button onClick={() => void saveSlot()} loading={saving}>
+                      Lưu khung giờ
+                    </Button>
+                  </>
+                }
               >
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Bắt đầu (giờ VN)">
-                    <Input
-                      type="datetime-local"
-                      aria-label="Bắt đầu khung giờ"
-                      value={vnInputValue(slotDraft.startAt)}
-                      onChange={(event) => changeSlotTime('startAt', event.target.value)}
-                    />
-                  </Field>
-                  <Field label="Kết thúc (giờ VN)">
-                    <Input
-                      type="datetime-local"
-                      aria-label="Kết thúc khung giờ"
-                      value={vnInputValue(slotDraft.endAt)}
-                      onChange={(event) => changeSlotTime('endAt', event.target.value)}
-                    />
-                  </Field>
-                </div>
-                {errors.cohortIds || errors.startAt || errors.endAt ? (
-                  <p role="alert" className="text-xs text-danger-700">
-                    {errors.cohortIds ?? errors.startAt ?? errors.endAt}
-                  </p>
-                ) : null}
-                <fieldset className="space-y-2">
-                  <legend className="text-sm font-medium text-ink">Khoá tuyển sinh</legend>
-                  <div className="flex flex-wrap gap-3">
-                    {data.cohorts.map((cohort) => (
-                      <label key={cohort.id} className="flex items-center gap-2 text-sm text-ink">
-                        <input
-                          type="checkbox"
-                          aria-label={`Khoá ${cohort.code}`}
-                          checked={slotDraft.cohortIds.includes(cohort.id)}
-                          onChange={(event) =>
-                            setSlotDraft({
-                              ...slotDraft,
-                              cohortIds: event.target.checked
-                                ? [...slotDraft.cohortIds, cohort.id]
-                                : slotDraft.cohortIds.filter((id) => id !== cohort.id),
-                            })
-                          }
-                        />
-                        {cohort.code}
-                      </label>
-                    ))}
+                <div className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field label="Bắt đầu (giờ VN)">
+                      <Input
+                        type="datetime-local"
+                        aria-label="Bắt đầu khung giờ"
+                        value={vnInputValue(slotDraft.startAt)}
+                        onChange={(event) => changeSlotTime('startAt', event.target.value)}
+                      />
+                    </Field>
+                    <Field label="Kết thúc (giờ VN)">
+                      <Input
+                        type="datetime-local"
+                        aria-label="Kết thúc khung giờ"
+                        value={vnInputValue(slotDraft.endAt)}
+                        onChange={(event) => changeSlotTime('endAt', event.target.value)}
+                      />
+                    </Field>
                   </div>
-                </fieldset>
-                <div className="flex gap-2">
-                  <Button onClick={() => void saveSlot()} loading={saving}>
-                    Lưu khung giờ
-                  </Button>
-                  <Button variant="ghost" onClick={() => setSlotDraft(null)}>
-                    <X size={16} /> Hủy
-                  </Button>
+                  {errors.cohortIds || errors.startAt || errors.endAt ? (
+                    <p role="alert" className="text-xs text-danger-700">
+                      {errors.cohortIds ?? errors.startAt ?? errors.endAt}
+                    </p>
+                  ) : null}
+                  <fieldset className="space-y-2">
+                    <legend className="text-sm font-medium text-ink">Khoá tuyển sinh</legend>
+                    <div className="flex flex-wrap gap-x-5">
+                      {data.cohorts.map((cohort) => (
+                        <label
+                          key={cohort.id}
+                          className="flex min-h-11 items-center gap-2 text-sm text-ink"
+                        >
+                          <input
+                            className="size-5"
+                            type="checkbox"
+                            aria-label={`Khoá ${cohort.code}`}
+                            checked={slotDraft.cohortIds.includes(cohort.id)}
+                            onChange={(event) =>
+                              setSlotDraft({
+                                ...slotDraft,
+                                cohortIds: event.target.checked
+                                  ? [...slotDraft.cohortIds, cohort.id]
+                                  : slotDraft.cohortIds.filter((id) => id !== cohort.id),
+                              })
+                            }
+                          />
+                          {cohort.code}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
                 </div>
-              </div>
+              </Modal>
             ) : null}
           </Card>
         </div>

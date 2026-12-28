@@ -26,6 +26,21 @@ test.describe('mobile', () => {
   })
 })
 
+test.describe('tablet', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true })
+
+  test('hiển thị lịch cả tuần và phòng học ở chiều dọc', async ({ page }) => {
+    await login(page, '24520001')
+    await page.goto('/student/schedule?scope=registering')
+
+    await expect(page.getByTestId('week-grid')).toBeVisible()
+    await expect(page.getByTestId('grid-SE104.P21')).toContainText('B1.14')
+    await expect(page.getByRole('tablist')).toBeHidden()
+    await expect(page.getByTestId('mobile-sessions')).toBeHidden()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768)
+  })
+})
+
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
 

@@ -1,13 +1,43 @@
 'use client'
 
 import type { ButtonHTMLAttributes, ComponentProps, InputHTMLAttributes, ReactNode } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
-import { useState } from 'react'
+import { Eye, EyeOff, X } from 'lucide-react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'link'
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'link'
+  variant?: ButtonVariant
   loading?: boolean
 }
+
+const BUTTON_STYLES: Record<ButtonVariant, string> = {
+  primary: 'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800',
+  secondary:
+    'bg-surface text-brand-700 border border-brand-200 hover:bg-brand-50 dark:text-brand-300 dark:border-line dark:hover:bg-brand-950',
+  ghost: 'bg-transparent text-ink hover:bg-neutral-100 dark:hover:bg-brand-950',
+  danger: 'bg-danger-600 text-white hover:bg-danger-700',
+  link: 'bg-transparent p-0 text-brand-700 underline hover:text-brand-800 dark:text-brand-300',
+}
+
+/** Button look for links, so an `<a>` next to a `<Button>` has the same height and shape. */
+export const buttonClass = (variant: ButtonVariant = 'primary') =>
+  `inline-flex min-h-11 items-center justify-center gap-2 rounded-sm px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_STYLES[variant]}`
+
+/** Select and date controls: 16px text on mobile so iOS does not zoom in on focus. */
+export const fieldClass =
+  'h-11 w-full min-w-0 rounded-sm border border-neutral-200 bg-surface px-3 text-base text-ink disabled:opacity-60 md:text-sm dark:border-line'
+
+export const tabListClass = 'flex gap-1 overflow-x-auto border-b border-line'
+
+export const tabClass = (active: boolean) =>
+  `min-h-11 shrink-0 border-b-2 px-3 text-sm whitespace-nowrap ${active ? 'border-brand-500 font-semibold text-brand-700 dark:text-brand-300' : 'border-transparent text-muted hover:text-ink'}`
+
+export const chipClass = (active: boolean) =>
+  `min-h-11 min-w-11 shrink-0 rounded-sm border px-3 text-sm font-medium whitespace-nowrap ${active ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-200' : 'border-line bg-surface text-muted hover:text-ink'}`
+
+/** Links inside table cells: compact on desktop, a 44px target on touch tiers. */
+export const cellLinkClass =
+  'inline-flex items-center font-medium whitespace-nowrap text-brand-700 underline underline-offset-2 max-lg:min-h-11'
 
 export function Button({
   variant = 'primary',
@@ -17,18 +47,11 @@ export function Button({
   disabled,
   ...rest
 }: ButtonProps) {
-  const styles = {
-    primary: 'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800',
-    secondary: 'bg-surface text-brand-700 border border-brand-200 hover:bg-brand-50',
-    ghost: 'bg-transparent text-ink hover:bg-neutral-100',
-    danger: 'bg-danger-600 text-white hover:bg-danger-700',
-    link: 'bg-transparent p-0 text-brand-700 underline hover:text-brand-800',
-  }[variant]
   return (
     <button
       {...rest}
       disabled={disabled || loading}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-sm px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${styles} ${className}`}
+      className={`${buttonClass(variant)} ${className}`}
     >
       {loading ? (
         <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
@@ -64,11 +87,166 @@ export function PasswordInput({ ...props }: InputHTMLAttributes<HTMLInputElement
   )
 }
 
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function Card({
+  children,
+  className = '',
+  flush = false,
+}: {
+  children: ReactNode
+  className?: string
+  /** No inner padding, for tables and lists that run edge to edge. */
+  flush?: boolean
+}) {
   return (
-    <div className={`rounded-md border border-line bg-surface p-6 shadow-md ${className}`}>
+    <div
+      className={`rounded-md border border-line bg-surface shadow-sm ${flush ? 'overflow-hidden' : 'p-4 md:p-5 xl:p-6'} ${className}`}
+    >
       {children}
     </div>
+  )
+}
+
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: ReactNode
+  description?: ReactNode
+  actions?: ReactNode
+}) {
+  return (
+    <header className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-start md:justify-between md:gap-4">
+      <div className="min-w-0">
+        <h1 className="text-xl font-bold text-ink md:text-2xl">{title}</h1>
+        {description ? <div className="mt-1 text-sm text-muted">{description}</div> : null}
+      </div>
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+    </header>
+  )
+}
+
+/** Two figures per row on mobile, then as many equal columns as the tier can hold. */
+export function StatGrid({ children, label }: { children: ReactNode; label?: string }) {
+  return (
+    <section
+      aria-label={label}
+      className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] md:max-lg:has-[>:nth-child(4):last-child]:grid-cols-2 lg:gap-4 max-md:[&>:last-child:nth-child(odd)]:col-span-2"
+    >
+      {children}
+    </section>
+  )
+}
+
+export function StatCard({
+  label,
+  value,
+  detail,
+  testId,
+}: {
+  label: string
+  value: ReactNode
+  detail?: ReactNode
+  testId?: string
+}) {
+  return (
+    <div
+      data-testid={testId}
+      className="rounded-md border border-line bg-surface p-3 shadow-sm md:p-4 xl:p-5"
+    >
+      <p className="text-xs font-medium text-muted md:text-sm">{label}</p>
+      <p className="mt-1 text-[clamp(1rem,4.8vw,1.25rem)] font-semibold whitespace-nowrap text-ink tabular-nums md:text-xl xl:text-2xl">
+        {value}
+      </p>
+      {detail ? <p className="mt-1 text-xs text-muted">{detail}</p> : null}
+    </div>
+  )
+}
+
+/**
+ * Native modal dialog: focus trap, Escape and an inert page come from the browser.
+ * `center` is a bottom sheet on mobile and a centred dialog from tablet up; `right` is full screen
+ * on mobile and a side drawer from tablet up. Without `onClose` it cannot be dismissed by keyboard.
+ */
+export function Modal({
+  label,
+  title,
+  onClose,
+  placement = 'center',
+  wide = false,
+  role = 'dialog',
+  testId,
+  closeTestId,
+  footer,
+  children,
+}: {
+  label: string
+  title?: ReactNode
+  onClose?: () => void
+  placement?: 'center' | 'right'
+  wide?: boolean
+  role?: 'dialog' | 'alertdialog'
+  testId?: string
+  closeTestId?: string
+  footer?: ReactNode
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+
+  useLayoutEffect(() => {
+    const dialog = ref.current
+    dialog?.showModal()
+    return () => dialog?.close()
+  }, [])
+
+  const shape =
+    placement === 'right'
+      ? `drawer my-0 mr-0 ml-auto h-dvh ${wide ? 'md:w-[min(56rem,92vw)]' : 'md:w-[min(36rem,85vw)]'} md:border-l md:border-line`
+      : `sheet mx-0 mt-auto mb-0 max-h-[92dvh] rounded-t-lg md:m-auto md:max-h-[86dvh] md:rounded-lg ${wide ? 'md:max-w-3xl' : 'md:max-w-lg'}`
+
+  return (
+    <dialog
+      ref={ref}
+      role={role}
+      aria-modal="true"
+      aria-label={label}
+      data-testid={testId}
+      onCancel={(event) => {
+        if (event.target !== ref.current) return
+        event.preventDefault()
+        onClose?.()
+      }}
+      onClose={(event) => {
+        // The browser may force-close on a repeated Escape; keep React state and the dialog in step.
+        if (event.target !== ref.current || ref.current.open) return
+        if (onClose) onClose()
+        else ref.current.showModal()
+      }}
+      className={`w-full max-w-none flex-col overflow-hidden bg-surface p-0 text-ink shadow-lg backdrop:bg-neutral-950/50 open:flex ${placement === 'right' ? 'max-h-none' : ''} ${shape}`}
+    >
+      {title ? (
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line py-2 pr-2 pl-4 md:pl-6">
+          <h2 className="min-w-0 text-base font-semibold wrap-break-word md:text-lg">{title}</h2>
+          {onClose ? (
+            <button
+              type="button"
+              aria-label="Đóng"
+              data-testid={closeTestId}
+              onClick={onClose}
+              className="flex size-11 shrink-0 items-center justify-center rounded-sm text-muted hover:bg-brand-50 hover:text-ink dark:hover:bg-brand-950"
+            >
+              <X size={20} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 md:p-6">{children}</div>
+      {footer ? (
+        <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:*:flex-1 md:px-6">
+          {footer}
+        </div>
+      ) : null}
+    </dialog>
   )
 }
 
@@ -107,9 +285,9 @@ export function Banner({
   return (
     <div
       role="status"
-      className={`flex flex-wrap items-center justify-between gap-3 rounded-sm border px-4 py-3 text-sm ${styles}`}
+      className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-sm border px-3 py-2.5 text-sm md:px-4 md:py-3 ${styles}`}
     >
-      <span>{children}</span>
+      <span className="min-w-0">{children}</span>
       {action}
     </div>
   )

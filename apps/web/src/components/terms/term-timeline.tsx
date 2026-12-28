@@ -60,19 +60,22 @@ export function TermTimeline({ now, milestones, editable, slots, invalidRanges }
   ]
 
   return (
-    <section aria-label="TermTimeline" className="space-y-3">
+    <section aria-label="Trục thời gian học kỳ" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-ink">TermTimeline · xem trước</h3>
+        <h3 className="text-sm font-semibold text-ink">Xem trước trên trục thời gian</h3>
         <span className="text-xs text-muted">Mọi giờ theo giờ Việt Nam ({VN_TIME_ZONE}).</span>
       </div>
-      <div className="relative rounded-md border border-line bg-neutral-25 p-4">
-        <div className="mb-3 border-b border-line pb-2 text-xs text-muted">
+      <div className="rounded-md border border-line bg-neutral-25 p-3 [--label:5rem] md:p-4 md:[--label:7rem]">
+        <div className="mb-3 flex justify-between gap-4 border-b border-line pb-2 text-xs text-muted">
           <span>{formatVn(new Date(from).toISOString())}</span>
-          <span className="float-right">{formatVn(new Date(to).toISOString())}</span>
+          <span className="text-right">{formatVn(new Date(to).toISOString())}</span>
         </div>
-        <div className="space-y-2">
+        <div className="relative space-y-2">
           {rows.map((row) => (
-            <div key={row.label} className="grid grid-cols-[100px_1fr] items-center gap-3">
+            <div
+              key={row.label}
+              className="grid grid-cols-[var(--label)_minmax(0,1fr)] items-center gap-3"
+            >
               <span className="text-xs font-medium text-muted">
                 {row.label}
                 {row.tip ? (
@@ -94,7 +97,7 @@ export function TermTimeline({ now, milestones, editable, slots, invalidRanges }
               </div>
             </div>
           ))}
-          <div className="grid grid-cols-[100px_1fr] items-center gap-3">
+          <div className="grid grid-cols-[var(--label)_minmax(0,1fr)] items-center gap-3">
             <span className="text-xs font-medium text-muted">
               Hạn đóng
               {unlockTip('tuitionDeadline', editable) ? (
@@ -116,7 +119,10 @@ export function TermTimeline({ now, milestones, editable, slots, invalidRanges }
             </div>
           </div>
           {slots.map((slot) => (
-            <div key={slot.id} className="grid grid-cols-[100px_1fr] items-center gap-3">
+            <div
+              key={slot.id}
+              className="grid grid-cols-[var(--label)_minmax(0,1fr)] items-center gap-3"
+            >
               <span className="truncate text-xs text-ink" title={slot.name}>
                 {slot.name}
               </span>
@@ -128,26 +134,29 @@ export function TermTimeline({ now, milestones, editable, slots, invalidRanges }
               </div>
             </div>
           ))}
+          {/* Covers exactly the bar column, so percentages mean the same thing as in the rows. */}
+          <div className="pointer-events-none absolute inset-y-0 right-0 left-[calc(var(--label)+0.75rem)]">
+            <div
+              className="absolute inset-y-0 w-px bg-danger-600"
+              style={{ left: `${at(now)}%` }}
+              aria-label={`Bây giờ: ${formatVn(now)}`}
+            />
+            {invalidRanges.map((range, index) => (
+              <div
+                key={index}
+                role="alert"
+                aria-label="Khoảng sai"
+                className="absolute inset-y-0 border border-danger-600 bg-danger-50/60"
+                style={{
+                  left: `${at(range.startAt)}%`,
+                  width: `${Math.max(0.7, at(range.endAt) - at(range.startAt))}%`,
+                  backgroundImage:
+                    'repeating-linear-gradient(45deg, transparent, transparent 4px, rgba(217,45,32,.18) 4px, rgba(217,45,32,.18) 8px)',
+                }}
+              />
+            ))}
+          </div>
         </div>
-        <div
-          className="absolute inset-y-12 right-4 left-[100px] w-px bg-danger-600"
-          style={{ marginLeft: `${at(now)}%` }}
-          aria-label={`Bây giờ: ${formatVn(now)}`}
-        />
-        {invalidRanges.map((range, index) => (
-          <div
-            key={index}
-            role="alert"
-            aria-label="Khoảng sai"
-            className="absolute inset-y-12 right-4 left-[100px] border border-danger-600 bg-danger-50/60"
-            style={{
-              marginLeft: `${at(range.startAt)}%`,
-              width: `${Math.max(0.7, at(range.endAt) - at(range.startAt))}%`,
-              backgroundImage:
-                'repeating-linear-gradient(45deg, transparent, transparent 4px, rgba(217,45,32,.18) 4px, rgba(217,45,32,.18) 8px)',
-            }}
-          />
-        ))}
         <p className="mt-3 text-xs text-muted">
           Vạch đỏ: bây giờ · vùng gạch chéo đỏ: khoảng sai HK-02/HK-07.
         </p>

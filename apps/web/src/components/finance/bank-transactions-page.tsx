@@ -1,9 +1,19 @@
 'use client'
 
-import { ChevronRight, Search, X } from 'lucide-react'
+import { ChevronRight, Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { Banner, Button, Card, Field, Input } from '@/components/ui'
+import {
+  Banner,
+  Button,
+  Card,
+  chipClass,
+  Field,
+  fieldClass,
+  Input,
+  Modal,
+  PageHeader,
+} from '@/components/ui'
 import { api, ApiError } from '@/lib/auth'
 import {
   mergeSuggestions,
@@ -173,15 +183,13 @@ export function BankTransactionsPage() {
   }
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold text-ink">Giao dịch ngân hàng</h1>
-        <p className="mt-1 text-sm text-muted">
-          Gán giao dịch chuyển khoản chưa khớp cho sinh viên, hoặc bỏ qua kèm lý do.
-        </p>
-      </div>
+    <div className="space-y-4 lg:space-y-6">
+      <PageHeader
+        title="Giao dịch ngân hàng"
+        description="Gán giao dịch chuyển khoản chưa khớp cho sinh viên, hoặc bỏ qua kèm lý do."
+      />
 
-      <div role="tablist" aria-label="Trạng thái giao dịch" className="flex flex-wrap gap-2">
+      <div role="tablist" aria-label="Trạng thái giao dịch" className="flex gap-2 overflow-x-auto">
         {TABS.map((item) => (
           <button
             key={item.key}
@@ -190,7 +198,7 @@ export function BankTransactionsPage() {
             aria-selected={tab === item.key}
             data-testid={item.testId}
             onClick={() => setTab(item.key)}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-sm px-4 text-sm font-medium ${tab === item.key ? 'bg-brand-600 text-white' : 'border border-line bg-surface text-ink hover:bg-brand-50'}`}
+            className={`inline-flex items-center gap-2 ${chipClass(tab === item.key)}`}
           >
             {item.label}
             {item.key === 'UNMATCHED' ? (
@@ -207,9 +215,12 @@ export function BankTransactionsPage() {
 
       {error ? <Banner tone="danger">{error}</Banner> : null}
 
-      <Card className="p-0">
+      <Card flush>
         <div className="overflow-x-auto">
-          <table data-testid="tx-table" className="w-full min-w-[960px] border-collapse text-sm">
+          <table
+            data-testid="tx-table"
+            className="data-table w-full border-collapse text-sm md:min-w-[960px]"
+          >
             <thead className="sticky top-0 bg-brand-50 text-left text-xs text-muted">
               <tr>
                 <th className="px-3 py-3">Thời điểm ngân hàng</th>
@@ -231,27 +242,48 @@ export function BankTransactionsPage() {
                   onClick={() => void open(row.id)}
                   className="cursor-pointer border-b border-line last:border-0 hover:bg-brand-50"
                 >
-                  <td className="px-3 py-3 whitespace-nowrap">{dateTime(row.transactionDate)}</td>
-                  <td className="px-3 py-3 text-right font-semibold tabular-nums">
+                  <td data-label="Thời điểm ngân hàng" className="px-3 py-3 whitespace-nowrap">
+                    {dateTime(row.transactionDate)}
+                  </td>
+                  <td
+                    data-cell="title"
+                    className="px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums"
+                  >
                     {money(row.amount)}
                   </td>
-                  <td className="max-w-64 truncate px-3 py-3">{row.content}</td>
-                  <td className="px-3 py-3 font-mono text-xs">{row.code ?? '—'}</td>
-                  <td className="px-3 py-3">
+                  <td data-label="Nội dung" className="max-w-64 truncate px-3 py-3">
+                    {row.content}
+                  </td>
+                  <td data-label="Mã thanh toán" className="px-3 py-3 font-mono text-xs">
+                    {row.code ?? '—'}
+                  </td>
+                  <td data-label="Trạng thái" className="px-3 py-3">
                     <span
                       data-testid="tx-status"
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_CLASS[row.status]}`}
+                      className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${STATUS_CLASS[row.status]}`}
                     >
                       {STATUS_LABEL[row.status]}
                     </span>
                   </td>
-                  <td className="px-3 py-3">
+                  <td data-label="Sinh viên · Học kỳ" className="px-3 py-3">
                     {row.studentCode ? `${row.studentCode} · ${row.termCode ?? ''}` : '—'}
                   </td>
-                  <td className="px-3 py-3 font-mono text-xs">{row.receiptNumber ?? '—'}</td>
-                  <td className="px-3 py-3">Webhook · {row.gateway}</td>
-                  <td className="px-3 py-3">
-                    <ChevronRight size={16} className="text-muted" />
+                  <td data-label="Phiếu thu" className="px-3 py-3 font-mono text-xs">
+                    {row.receiptNumber ?? '—'}
+                  </td>
+                  <td data-label="Nguồn" className="px-3 py-3">
+                    Webhook · {row.gateway}
+                  </td>
+                  <td data-cell="actions" className="px-3 py-3">
+                    {/* No handler here: the click bubbles to the row, which gives keyboard users the same path. */}
+                    <button
+                      type="button"
+                      aria-label={`Xem giao dịch ${row.id}`}
+                      className="inline-flex min-h-11 items-center justify-center gap-1 rounded-sm text-sm font-medium text-brand-700 max-md:w-full max-md:border max-md:border-line md:size-11"
+                    >
+                      <span className="md:hidden">Xem chi tiết</span>
+                      <ChevronRight size={16} aria-hidden="true" />
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -272,29 +304,22 @@ export function BankTransactionsPage() {
       </Card>
 
       {detail ? (
-        <div className="fixed inset-0 z-40 flex justify-end bg-black/30" role="presentation">
-          <aside
-            data-testid="tx-drawer"
-            role="dialog"
-            aria-label="Chi tiết giao dịch"
-            className="h-full w-full max-w-xl space-y-5 overflow-y-auto bg-surface p-6 shadow-lg"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold text-ink">Chi tiết giao dịch</h2>
-                <p className="font-mono text-xs text-muted">SePay #{detail.sepayId}</p>
-              </div>
-              <button
-                type="button"
-                aria-label="Đóng chi tiết"
-                data-testid="tx-close"
-                onClick={() => setDetail(null)}
-                className="flex size-11 items-center justify-center rounded-sm text-muted hover:bg-neutral-100"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
+        <Modal
+          placement="right"
+          testId="tx-drawer"
+          closeTestId="tx-close"
+          label="Chi tiết giao dịch"
+          title={
+            <>
+              Chi tiết giao dịch
+              <span className="block font-mono text-xs font-normal text-muted">
+                SePay #{detail.sepayId}
+              </span>
+            </>
+          }
+          onClose={() => setDetail(null)}
+        >
+          <div className="space-y-5">
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div>
                 <dt className="text-muted">Số tiền</dt>
@@ -306,7 +331,7 @@ export function BankTransactionsPage() {
               </div>
               <div className="col-span-2">
                 <dt className="text-muted">Nội dung chuyển khoản</dt>
-                <dd>{detail.content}</dd>
+                <dd className="wrap-anywhere">{detail.content}</dd>
               </div>
               <div className="col-span-2">
                 <dt className="text-muted">Thời điểm ngân hàng ghi nhận</dt>
@@ -321,7 +346,9 @@ export function BankTransactionsPage() {
             </dl>
 
             <details className="rounded-sm border border-line p-3 text-sm">
-              <summary className="cursor-pointer font-medium">Dữ liệu gốc từ SePay</summary>
+              <summary className="-m-3 cursor-pointer p-3 font-medium">
+                Dữ liệu gốc từ SePay
+              </summary>
               <pre data-testid="tx-raw" className="mt-3 overflow-x-auto text-xs">
                 {JSON.stringify(detail.rawPayload, null, 2)}
               </pre>
@@ -392,7 +419,7 @@ export function BankTransactionsPage() {
                       setTermCode(event.target.value)
                       setPreview(null)
                     }}
-                    className="h-12 w-full rounded-sm border border-neutral-200 bg-surface px-3 text-base"
+                    className={fieldClass}
                   >
                     <option value="">Chọn học kỳ</option>
                     {terms.map((term) => (
@@ -461,7 +488,7 @@ export function BankTransactionsPage() {
                     maxLength={500}
                     onChange={(event) => setReason(event.target.value)}
                     rows={3}
-                    className="w-full rounded-sm border border-neutral-200 p-3 text-base"
+                    className="w-full rounded-sm border border-neutral-200 bg-surface p-3 text-base text-ink"
                     placeholder="Không phải học phí"
                   />
                 </Field>
@@ -476,34 +503,35 @@ export function BankTransactionsPage() {
                 </Button>
               </Card>
             ) : null}
-          </aside>
-        </div>
+          </div>
+        </Modal>
       ) : null}
 
       {confirming && detail && student ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div
-            data-testid="tx-assign-confirm"
-            role="dialog"
-            className="w-full max-w-md space-y-3 rounded-md bg-surface p-6 shadow-lg"
-          >
-            <h2 className="text-lg font-semibold">Xác nhận gán giao dịch</h2>
+        <Modal
+          testId="tx-assign-confirm"
+          label="Xác nhận gán giao dịch"
+          title="Xác nhận gán giao dịch"
+          footer={
+            <>
+              <Button variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>
+                Huỷ
+              </Button>
+              <Button data-testid="tx-assign-ok" loading={busy} onClick={() => void assign()}>
+                Xác nhận gán
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-3">
             <p className="text-sm text-muted">
               {student.studentCode} · {preview?.termName} · {money(detail.amount)}
             </p>
             <p className="text-sm font-medium text-danger-700">
               Phiếu thu và dòng ghi có sẽ được tạo trong cùng một giao dịch.
             </p>
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" disabled={busy} onClick={() => setConfirming(false)}>
-                Hủy
-              </Button>
-              <Button data-testid="tx-assign-ok" loading={busy} onClick={() => void assign()}>
-                Xác nhận gán
-              </Button>
-            </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </div>
   )

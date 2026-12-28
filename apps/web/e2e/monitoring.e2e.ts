@@ -11,7 +11,7 @@ async function loginAsStaff(page: Page) {
 test('overview shows the term timeline, phase stats and the todo list', async ({ page }) => {
   await loginAsStaff(page)
   await expect(page.getByRole('heading', { name: 'Tổng quan' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'TermTimeline' }).first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Trục thời gian học kỳ' }).first()).toBeVisible()
   await expect(page.getByTestId('stat-Lớp đầy')).toBeVisible()
   await expect(page.getByTestId('staff-todos')).toContainText('chưa có bảng phí')
   await expect(page.getByTestId('staff-todos')).toContainText(/lớp đã đầy/i)

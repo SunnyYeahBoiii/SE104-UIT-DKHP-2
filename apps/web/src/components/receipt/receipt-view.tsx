@@ -39,12 +39,15 @@ export function ReceiptView({ number, copy = false }: { number: string; copy?: b
   if (!receipt) return <p className="py-10 text-center text-sm text-muted">Đang tải phiếu thu…</p>
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-3xl space-y-4 print:max-w-none">
       <div className="print-hide">
-        <Link href="/student/tuition" className="text-sm text-brand-700 underline">
+        <Link
+          href="/student/tuition"
+          className="inline-flex min-h-11 items-center text-sm text-brand-700 underline dark:text-brand-300"
+        >
           ← Về học phí
         </Link>
-        <h1 className="mt-2 text-xl font-semibold text-ink">Chi tiết phiếu thu</h1>
+        <h1 className="mt-1 text-2xl font-bold text-ink md:text-3xl">Chi tiết phiếu thu</h1>
         <p data-testid="receipt-number" className="font-mono text-sm text-muted">
           {receipt.number}
         </p>

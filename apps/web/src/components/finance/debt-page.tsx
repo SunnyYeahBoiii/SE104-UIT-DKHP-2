@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import { useState } from 'react'
 
-import { Banner, Button, Card, Input } from '@/components/ui'
+import { Banner, Button, Card, cellLinkClass, fieldClass, Input, PageHeader } from '@/components/ui'
+import { PHASE_LABELS } from '@/lib/registration'
 import { api, ApiError } from '@/lib/auth'
 import { groupDebtLedger, longDate, type DebtOverview } from '@/lib/finance'
 import { money, signedMoney } from '@/lib/tuition'
@@ -39,16 +40,16 @@ export function DebtPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-ink">Công nợ sinh viên</h1>
+      <PageHeader title="Công nợ sinh viên" />
       <Card>
         <form
-          className="flex flex-wrap items-end gap-3"
+          className="grid gap-3 md:max-w-2xl md:grid-cols-[minmax(0,1fr)_auto] md:items-end"
           onSubmit={(event) => {
             event.preventDefault()
             load(query.trim())
           }}
         >
-          <label className="min-w-56 flex-1 space-y-1">
+          <label className="space-y-1">
             <span className="block text-sm font-medium text-ink">Mã số sinh viên</span>
             <Input
               aria-label="Mã số sinh viên"
@@ -69,7 +70,7 @@ export function DebtPage() {
           <Card>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h2 className="text-lg font-semibold text-ink">
+                <h2 className="text-base font-semibold text-ink md:text-lg">
                   {debt.student.fullName} · {debt.student.studentCode}
                 </h2>
                 <p className="text-sm text-muted">
@@ -79,7 +80,7 @@ export function DebtPage() {
                     : ''}
                 </p>
               </div>
-              <div className="flex gap-6 text-right">
+              <div className="grid grid-cols-2 gap-3 max-md:w-full md:flex md:gap-8 md:text-right">
                 <div>
                   <p className="text-xs text-muted">Tổng còn nợ mọi học kỳ</p>
                   <p data-testid="debt-total" className="tabular text-xl font-bold text-ink">
@@ -95,7 +96,7 @@ export function DebtPage() {
               </div>
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-sm text-muted">
+              <label className="flex items-center gap-2 text-sm whitespace-nowrap text-muted max-md:w-full">
                 Học kỳ
                 <select
                   aria-label="Học kỳ công nợ"
@@ -104,7 +105,7 @@ export function DebtPage() {
                     setTermCode(event.target.value)
                     load(debt.student.studentCode, event.target.value)
                   }}
-                  className="h-11 rounded-sm border border-neutral-200 bg-surface px-2 text-ink"
+                  className={`${fieldClass} md:w-96`}
                 >
                   {debt.terms.map((term) => (
                     <option key={term.code} value={term.code}>
@@ -113,15 +114,19 @@ export function DebtPage() {
                   ))}
                 </select>
               </label>
-              <span className="text-xs text-muted">Trạng thái học kỳ: {debt.selected?.phase}</span>
+              <span className="text-xs text-muted">
+                Trạng thái học kỳ: {debt.selected ? PHASE_LABELS[debt.selected.phase] : '—'}
+              </span>
             </div>
           </Card>
 
           {debt.selected ? (
             <>
               <Card>
-                <h2 className="mb-3 text-lg font-semibold text-ink">Tóm tắt BM7 theo học kỳ</h2>
-                <dl data-testid="debt-bm7" className="grid gap-3 sm:grid-cols-4">
+                <h2 className="mb-3 text-base font-semibold text-ink md:text-lg">
+                  Tóm tắt BM7 theo học kỳ
+                </h2>
+                <dl data-testid="debt-bm7" className="grid grid-cols-2 gap-3 md:grid-cols-4">
                   {[
                     ['Số tiền đăng ký', debt.selected.bm7.grossAmount],
                     ['Số tiền phải đóng', debt.selected.bm7.netAmount],
@@ -130,7 +135,7 @@ export function DebtPage() {
                   ].map(([label, value]) => (
                     <div key={String(label)} className="rounded-sm border border-line p-3">
                       <dt className="text-xs text-muted">{label}</dt>
-                      <dd className="tabular mt-1 text-lg font-bold text-ink">
+                      <dd className="tabular mt-1 text-base font-bold text-ink md:text-lg">
                         {money(Number(value))}
                       </dd>
                     </div>
@@ -139,7 +144,7 @@ export function DebtPage() {
               </Card>
 
               <Card>
-                <h2 className="text-lg font-semibold text-ink">Sổ cái công nợ</h2>
+                <h2 className="text-base font-semibold text-ink md:text-lg">Sổ cái công nợ</h2>
                 <p className="mt-1 text-xs text-muted">{debt.note}</p>
                 <div data-testid="debt-ledger-types" className="mt-3 flex flex-wrap gap-2">
                   {debt.ledgerTypes.map((item) => (
@@ -152,7 +157,10 @@ export function DebtPage() {
                   ))}
                 </div>
                 <div className="mt-3 overflow-x-auto rounded-md border border-line">
-                  <table data-testid="debt-ledger" className="w-full min-w-[980px] border-collapse">
+                  <table
+                    data-testid="debt-ledger"
+                    className="data-table w-full border-collapse md:min-w-[980px]"
+                  >
                     <thead className="bg-neutral-50">
                       <tr>
                         {[
@@ -165,7 +173,15 @@ export function DebtPage() {
                           'Người tạo',
                           'Liên quan',
                         ].map((header) => (
-                          <th key={header} scope="col" className={TH}>
+                          <th
+                            key={header}
+                            scope="col"
+                            className={
+                              ['Ghi nợ', 'Ghi có', 'Số dư luỹ kế'].includes(header)
+                                ? `${TH} text-right`
+                                : TH
+                            }
+                          >
                             {header}
                           </th>
                         ))}
@@ -190,30 +206,40 @@ export function DebtPage() {
                             data-testid={`ledger-row-${row.id}`}
                             className="border-t border-line"
                           >
-                            <td className={`${TD} tabular whitespace-nowrap`}>
+                            <td
+                              data-label="Thời điểm"
+                              className={`${TD} tabular whitespace-nowrap`}
+                            >
                               {longDate(row.at)}
                             </td>
-                            <td className={TD}>{row.typeLabel}</td>
-                            <td className={TD}>
+                            <td data-cell="title" className={TD}>
+                              {row.typeLabel}
+                            </td>
+                            <td data-label="Diễn giải" className={TD}>
                               <span>{row.description}</span>
                               {row.detail ? (
                                 <span className="block text-xs text-muted">{row.detail}</span>
                               ) : null}
                             </td>
-                            <td className={`${TD} tabular text-right`}>
+                            <td data-label="Ghi nợ" className={`${TD} tabular text-right`}>
                               {row.debit ? money(row.debit) : '—'}
                             </td>
-                            <td className={`${TD} tabular text-right`}>
+                            <td data-label="Ghi có" className={`${TD} tabular text-right`}>
                               {row.credit ? money(row.credit) : '—'}
                             </td>
-                            <td className={`${TD} tabular text-right font-semibold`}>
+                            <td
+                              data-label="Số dư luỹ kế"
+                              className={`${TD} tabular text-right font-semibold`}
+                            >
                               {signedMoney(row.balance)}
                             </td>
-                            <td className={TD}>{row.actor}</td>
-                            <td className={TD}>
+                            <td data-label="Người tạo" className={TD}>
+                              {row.actor}
+                            </td>
+                            <td data-label="Liên quan" className={TD}>
                               {row.receipt ? (
                                 <Link
-                                  className="text-brand-700 underline"
+                                  className={cellLinkClass}
                                   href={`/staff/receipts?receipt=${encodeURIComponent(row.receipt.number)}`}
                                 >
                                   {row.receipt.number}
@@ -221,7 +247,7 @@ export function DebtPage() {
                               ) : null}
                               {row.receipt?.bankTransactionId ? (
                                 <Link
-                                  className="ml-2 text-brand-700 underline"
+                                  className={`${cellLinkClass} ml-2`}
                                   href={`/staff/bank?transaction=${row.receipt.bankTransactionId}`}
                                 >
                                   Giao dịch{' '}

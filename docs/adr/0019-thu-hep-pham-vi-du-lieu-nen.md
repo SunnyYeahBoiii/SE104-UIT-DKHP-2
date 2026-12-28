@@ -1,5 +1,7 @@
 # 0019. Chốt phạm vi: ba nghiệp vụ, dữ liệu nền nạp sẵn, hồ sơ sinh viên tối giản
 
+Phần hồ sơ tối giản được thay thế bởi HS-18 và các quyết định BM1 sau này.
+
 - Trạng thái: accepted
 - Ngày: 2026-10-11
 - Nguồn: chốt phạm vi với nhóm 2026-10-11

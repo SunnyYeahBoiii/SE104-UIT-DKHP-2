@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 
-import { Banner, Button, Card } from '@/components/ui'
+import { Banner, Button, buttonClass, Card, fieldClass, PageHeader } from '@/components/ui'
 import { api } from '@/lib/auth'
 import {
   EMPTY_FILTERS,
@@ -16,7 +16,6 @@ import { money } from '@/lib/tuition'
 
 const TH = 'px-3 py-2 text-left text-xs font-semibold text-muted'
 const TD = 'px-3 py-2 text-sm text-ink'
-const FIELD = 'h-11 w-full rounded-sm border border-neutral-200 bg-surface px-2 text-sm text-ink'
 const PER_PAGE = 18
 
 export function Bm7Page() {
@@ -62,31 +61,35 @@ export function Bm7Page() {
 
   return (
     <div className="space-y-4">
-      <div className="print-hide flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-ink">Báo cáo công nợ (BM7)</h1>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setPreview((value) => !value)}>
-            {preview ? 'Đóng bản in' : 'Xem trước bản in'}
-          </Button>
-          <a
-            href={`/api/finance/bm7/export${query}`}
-            download={`BM7_${termCode}.xlsx`}
-            className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brand-200 bg-surface px-4 text-sm font-semibold text-brand-700 hover:bg-brand-50"
-          >
-            Xuất Excel
-          </a>
-          <Button onClick={exportPdf}>Xuất PDF</Button>
-        </div>
+      <div className="print-hide">
+        <PageHeader
+          title="Báo cáo công nợ (BM7)"
+          actions={
+            <>
+              <Button variant="secondary" onClick={() => setPreview((value) => !value)}>
+                {preview ? 'Đóng bản in' : 'Xem trước bản in'}
+              </Button>
+              <a
+                href={`/api/finance/bm7/export${query}`}
+                download={`BM7_${termCode}.xlsx`}
+                className={buttonClass('secondary')}
+              >
+                Xuất Excel
+              </a>
+              <Button onClick={exportPdf}>Xuất PDF</Button>
+            </>
+          }
+        />
       </div>
       {error ? <Banner tone="danger">{error}</Banner> : null}
 
       <Card className="print-hide">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <label className="space-y-1">
             <span className="block text-sm font-medium text-ink">Học kỳ</span>
             <select
               aria-label="Chọn học kỳ báo cáo"
-              className={FIELD}
+              className={fieldClass}
               value={termCode}
               onChange={(event) => setTermCode(event.target.value)}
             >
@@ -101,7 +104,7 @@ export function Bm7Page() {
             <span className="block text-sm font-medium text-ink">Khoá</span>
             <select
               aria-label="Lọc theo khoá"
-              className={FIELD}
+              className={fieldClass}
               value={cohortId}
               onChange={(event) => setCohortId(event.target.value)}
             >
@@ -117,7 +120,7 @@ export function Bm7Page() {
             <span className="block text-sm font-medium text-ink">Hệ đào tạo</span>
             <select
               aria-label="Lọc theo hệ đào tạo"
-              className={FIELD}
+              className={fieldClass}
               value={systemId}
               onChange={(event) => setSystemId(event.target.value)}
             >
@@ -133,7 +136,7 @@ export function Bm7Page() {
             <span className="block text-sm font-medium text-ink">Đối tượng ưu tiên</span>
             <select
               aria-label="Lọc theo đối tượng ưu tiên"
-              className={FIELD}
+              className={fieldClass}
               value={priorityId}
               onChange={(event) => setPriorityId(event.target.value)}
             >
@@ -170,7 +173,10 @@ export function Bm7Page() {
                   </p>
                 </div>
                 <div className="overflow-x-auto rounded-md border border-line">
-                  <table data-testid="bm7-table" className="w-full min-w-[760px] border-collapse">
+                  <table
+                    data-testid="bm7-table"
+                    className={`w-full border-collapse ${preview ? 'min-w-[760px]' : 'data-table md:min-w-[760px]'}`}
+                  >
                     <thead className="bg-neutral-50">
                       <tr>
                         {[
@@ -181,7 +187,17 @@ export function Bm7Page() {
                           'Số tiền phải đóng',
                           'Số tiền còn lại',
                         ].map((header) => (
-                          <th key={header} scope="col" className={TH}>
+                          <th
+                            key={header}
+                            scope="col"
+                            className={
+                              ['Số tiền đăng ký', 'Số tiền phải đóng', 'Số tiền còn lại'].includes(
+                                header,
+                              )
+                                ? `${TH} text-right`
+                                : TH
+                            }
+                          >
                             {header}
                           </th>
                         ))}
@@ -190,12 +206,25 @@ export function Bm7Page() {
                     <tbody>
                       {page.map((row) => (
                         <tr key={row.studentCode} className="border-t border-line">
-                          <td className={TD}>{row.stt}</td>
-                          <td className={`${TD} font-mono`}>{row.studentCode}</td>
-                          <td className={TD}>{row.fullName}</td>
-                          <td className={`${TD} tabular text-right`}>{money(row.grossAmount)}</td>
-                          <td className={`${TD} tabular text-right`}>{money(row.netAmount)}</td>
-                          <td className={`${TD} tabular text-right font-semibold`}>
+                          <td data-label="STT" className={TD}>
+                            {row.stt}
+                          </td>
+                          <td data-label="MSSV" className={`${TD} font-mono`}>
+                            {row.studentCode}
+                          </td>
+                          <td data-cell="title" className={TD}>
+                            {row.fullName}
+                          </td>
+                          <td data-label="Số tiền đăng ký" className={`${TD} tabular text-right`}>
+                            {money(row.grossAmount)}
+                          </td>
+                          <td data-label="Số tiền phải đóng" className={`${TD} tabular text-right`}>
+                            {money(row.netAmount)}
+                          </td>
+                          <td
+                            data-label="Số tiền còn lại"
+                            className={`${TD} tabular text-right font-semibold`}
+                          >
                             {money(row.outstandingAmount)}
                           </td>
                         </tr>
@@ -208,13 +237,13 @@ export function Bm7Page() {
                           <td colSpan={3} className={TD}>
                             TỔNG
                           </td>
-                          <td className={`${TD} tabular text-right`}>
+                          <td data-label="Số tiền đăng ký" className={`${TD} tabular text-right`}>
                             {money(report.totals.grossAmount)}
                           </td>
-                          <td className={`${TD} tabular text-right`}>
+                          <td data-label="Số tiền phải đóng" className={`${TD} tabular text-right`}>
                             {money(report.totals.netAmount)}
                           </td>
-                          <td className={`${TD} tabular text-right`}>
+                          <td data-label="Số tiền còn lại" className={`${TD} tabular text-right`}>
                             {money(report.totals.outstandingAmount)}
                           </td>
                         </tr>

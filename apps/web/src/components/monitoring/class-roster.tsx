@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 
-import { Banner, Card } from '@/components/ui'
+import { Banner, buttonClass, Card, PageHeader } from '@/components/ui'
 import { api } from '@/lib/auth'
 import type { RosterResponse } from '@/lib/monitor'
 
@@ -40,20 +40,24 @@ export function ClassRoster({ termCode, sectionCode }: { termCode: string; secti
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-ink">
-        Danh sách sinh viên · <span className="font-mono">{sectionCode}</span>
-      </h1>
-      {error ? <Banner tone="danger">{error}</Banner> : null}
-      <Card>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-sm text-muted">
+      <PageHeader
+        title={
+          <>
+            Danh sách sinh viên · <span className="font-mono">{sectionCode}</span>
+          </>
+        }
+        description={
+          <>
             {roster?.section.courseCode ?? '—'} · {roster?.section.courseName ?? ''} · sĩ số{' '}
             {roster?.section.capacity ?? '—'} · đã đăng ký {roster?.section.enrolledCount ?? '—'}
-          </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <label className="inline-flex min-h-11 items-center gap-2 text-sm text-ink">
+          </>
+        }
+        actions={
+          <>
+            <label className="inline-flex min-h-11 items-center gap-2 text-sm text-ink md:mr-2">
               <input
                 type="checkbox"
+                className="size-5"
                 checked={includeCancelled}
                 onChange={(event) => setIncludeCancelled(event.target.checked)}
               />
@@ -63,14 +67,17 @@ export function ClassRoster({ termCode, sectionCode }: { termCode: string; secti
               aria-label="Xuất Excel BB01"
               href={exportUrl}
               download
-              className="min-h-11 rounded-sm bg-brand-500 px-4 py-2 text-sm font-semibold text-white"
+              className={`${buttonClass()} max-md:ml-auto`}
             >
               Xuất Excel
             </a>
-          </div>
-        </div>
+          </>
+        }
+      />
+      {error ? <Banner tone="danger">{error}</Banner> : null}
+      <Card flush>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] border-collapse">
+          <table className="data-table w-full border-collapse md:min-w-[820px]">
             <thead className="bg-neutral-50">
               <tr>
                 <th className={TH}>STT</th>
@@ -85,19 +92,33 @@ export function ClassRoster({ termCode, sectionCode }: { termCode: string; secti
             <tbody>
               {(roster?.rows ?? []).map((row) => (
                 <tr key={`${row.studentCode}-${row.status}`} className="border-t border-line">
-                  <td className={`${TD} tabular`}>{row.stt}</td>
-                  <td className={`${TD} font-mono`}>{row.studentCode}</td>
-                  <td className={TD}>{row.fullName}</td>
-                  <td className={TD}>{row.cohortCode}</td>
-                  <td className={TD}>{row.systemCode}</td>
-                  <td className={TD}>{row.attemptTypeLabel}</td>
-                  <td className={TD}>{row.statusLabel}</td>
+                  <td data-label="STT" className={`${TD} tabular`}>
+                    {row.stt}
+                  </td>
+                  <td data-label="MSSV" className={`${TD} font-mono`}>
+                    {row.studentCode}
+                  </td>
+                  <td data-cell="title" className={TD}>
+                    {row.fullName}
+                  </td>
+                  <td data-label="Khoá" className={TD}>
+                    {row.cohortCode}
+                  </td>
+                  <td data-label="Hệ đào tạo" className={TD}>
+                    {row.systemCode}
+                  </td>
+                  <td data-label="Hình thức học" className={TD}>
+                    {row.attemptTypeLabel}
+                  </td>
+                  <td data-label="Trạng thái dòng" className={TD}>
+                    {row.statusLabel}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
           {(roster?.rows ?? []).length === 0 ? (
-            <p className="py-4 text-sm text-muted">Không có dòng nào để hiển thị.</p>
+            <p className="p-4 text-sm text-muted">Không có dòng nào để hiển thị.</p>
           ) : null}
         </div>
       </Card>

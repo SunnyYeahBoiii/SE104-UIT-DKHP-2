@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 
-import { Banner, Button } from '@/components/ui'
+import { Banner, Button, Card, cellLinkClass, fieldClass, PageHeader } from '@/components/ui'
 import { Drawer, OneTimeSecretDialog, StudentForm } from './student-ui'
 import { api, ApiError } from '@/lib/auth'
 import type { Catalogs, Student, StudentListResponse, StudentPayload } from '@/lib/students'
@@ -79,34 +79,36 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">Danh sách sinh viên</h1>
-          <p className="text-sm text-muted">Quản lý hồ sơ và tài khoản của Phòng Đào tạo.</p>
-        </div>
-        <Button onClick={() => setCreating(true)}>Thêm sinh viên</Button>
-      </div>
+    <div className="space-y-4 lg:space-y-6">
+      <PageHeader
+        title="Danh sách sinh viên"
+        description="Quản lý hồ sơ và tài khoản của Phòng Đào tạo."
+        actions={<Button onClick={() => setCreating(true)}>Thêm sinh viên</Button>}
+      />
       {error ? <Banner tone="danger">{error}</Banner> : null}
 
-      <form className="flex flex-wrap items-end gap-3" onSubmit={search}>
-        <label className="min-w-64 flex-1 space-y-1 text-sm">
+      {/* One field per row on mobile, search over three filters on tablet, one line on desktop. */}
+      <form
+        className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto] xl:items-end"
+        onSubmit={search}
+      >
+        <label className="col-span-2 space-y-1 text-sm md:col-span-3 xl:col-span-1">
           <span className="block font-medium text-ink">Tìm MSSV hoặc họ tên</span>
           <input
             aria-label="Tìm MSSV hoặc họ tên"
             placeholder="Nhập MSSV 8 chữ số để mở chi tiết"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="h-12 w-full rounded-sm border border-neutral-200 bg-surface px-3 text-ink"
+            className={fieldClass}
           />
         </label>
-        <label className="space-y-1 text-sm">
+        <label className="min-w-0 space-y-1 text-sm">
           <span className="block font-medium text-ink">Lọc theo khoá</span>
           <select
             aria-label="Lọc theo khoá"
             value={cohortId}
             onChange={(event) => setCohortId(event.target.value)}
-            className="h-12 rounded-sm border border-neutral-200 bg-surface px-3 text-ink"
+            className={fieldClass}
           >
             <option value="">Tất cả khoá</option>
             {catalogs.cohorts.map((cohort) => (
@@ -116,13 +118,13 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-sm">
+        <label className="min-w-0 space-y-1 text-sm">
           <span className="block font-medium text-ink">Lọc theo hệ đào tạo</span>
           <select
             aria-label="Lọc theo hệ đào tạo"
             value={systemId}
             onChange={(event) => setSystemId(event.target.value)}
-            className="h-12 rounded-sm border border-neutral-200 bg-surface px-3 text-ink"
+            className={fieldClass}
           >
             <option value="">Tất cả hệ</option>
             {catalogs.trainingSystems.map((system) => (
@@ -132,13 +134,13 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-sm">
+        <label className="min-w-0 space-y-1 text-sm">
           <span className="block font-medium text-ink">Lọc theo đối tượng ưu tiên</span>
           <select
             aria-label="Lọc theo đối tượng ưu tiên"
             value={groupId}
             onChange={(event) => setGroupId(event.target.value)}
-            className="h-12 rounded-sm border border-neutral-200 bg-surface px-3 text-ink"
+            className={fieldClass}
           >
             <option value="">Tất cả đối tượng</option>
             {catalogs.priorityGroups.map((group) => (
@@ -148,61 +150,75 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
             ))}
           </select>
         </label>
-        <Button type="submit" variant="secondary">
+        <Button
+          type="submit"
+          variant="secondary"
+          className="self-end md:col-span-3 md:justify-self-start xl:col-span-1"
+        >
           Tìm
         </Button>
       </form>
 
-      <div className="overflow-x-auto rounded-md border border-line bg-surface">
-        <table className="w-full min-w-[880px] border-collapse text-left text-sm">
-          <thead className="bg-neutral-50 text-xs text-muted uppercase">
-            <tr>
-              <th className="p-3">MSSV</th>
-              <th className="p-3">Họ tên</th>
-              <th className="p-3">Email</th>
-              <th className="p-3">Khoá</th>
-              <th className="p-3">Hệ đào tạo</th>
-              <th className="p-3">Đối tượng đang áp dụng</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.length === 0 ? (
+      <Card flush>
+        <div className="overflow-x-auto">
+          <table className="data-table w-full border-collapse text-left text-sm md:min-w-[880px]">
+            <thead className="bg-neutral-50 text-xs text-muted uppercase">
               <tr>
-                <td colSpan={6} className="p-6 text-center text-muted">
-                  Không có sinh viên phù hợp.
-                </td>
+                <th className="p-3">MSSV</th>
+                <th className="p-3">Họ tên</th>
+                <th className="p-3">Email</th>
+                <th className="p-3">Khoá</th>
+                <th className="p-3">Hệ đào tạo</th>
+                <th className="p-3">Đối tượng đang áp dụng</th>
               </tr>
-            ) : (
-              items.map((student) => (
-                <tr key={student.id} className="border-t border-line">
-                  <td className="p-3 font-mono">
-                    <Link
-                      href={`/staff/students/${student.studentCode}`}
-                      className="text-brand-700 hover:underline"
-                    >
-                      {student.studentCode}
-                    </Link>
-                  </td>
-                  <td className="p-3">{student.fullName}</td>
-                  <td className="p-3 text-muted">{student.email ?? '—'}</td>
-                  <td className="p-3">{student.cohort.code}</td>
-                  <td className="p-3">{student.trainingSystem.code}</td>
-                  <td className="p-3">
-                    {student.appliedPriorityGroup ? (
-                      <span className="rounded-sm bg-brand-50 px-2 py-1 text-brand-800">
-                        {student.appliedPriorityGroup.name} ·{' '}
-                        {student.appliedPriorityGroup.discountRate}%
-                      </span>
-                    ) : (
-                      <span className="text-muted">Không có</span>
-                    )}
+            </thead>
+            <tbody>
+              {items.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="p-6 text-center text-muted">
+                    Không có sinh viên phù hợp.
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              ) : (
+                items.map((student) => (
+                  <tr key={student.id} className="border-t border-line">
+                    <td data-label="MSSV" className="p-3 font-mono">
+                      <Link
+                        href={`/staff/students/${student.studentCode}`}
+                        className={cellLinkClass}
+                      >
+                        {student.studentCode}
+                      </Link>
+                    </td>
+                    <td data-cell="title" className="p-3">
+                      {student.fullName}
+                    </td>
+                    <td data-label="Email" className="p-3 text-muted">
+                      {student.email ?? '—'}
+                    </td>
+                    <td data-label="Khoá" className="p-3">
+                      {student.cohort.code}
+                    </td>
+                    <td data-label="Hệ đào tạo" className="p-3">
+                      {student.trainingSystem.code}
+                    </td>
+                    <td data-label="Đối tượng đang áp dụng" className="p-3">
+                      {student.appliedPriorityGroup ? (
+                        <span className="rounded-sm bg-brand-50 px-2 py-1 text-brand-800">
+                          {student.appliedPriorityGroup.name} ·{' '}
+                          {student.appliedPriorityGroup.discountRate}%
+                        </span>
+                      ) : (
+                        <span className="text-muted">Không có</span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
 
       {creating ? (
         <Drawer title="Thêm sinh viên" onClose={() => setCreating(false)}>

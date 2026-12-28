@@ -14,7 +14,18 @@ import {
   type UnderCreditResponse,
 } from '@/lib/monitor'
 import type { TermView } from '@/lib/terms'
-import { Banner, Card } from '@/components/ui'
+import {
+  Banner,
+  buttonClass,
+  Card,
+  cellLinkClass,
+  chipClass,
+  fieldClass,
+  PageHeader,
+  tabClass,
+  tabListClass,
+} from '@/components/ui'
+import { PHASE_LABELS } from '@/lib/registration'
 
 const TH = 'px-3 py-2 text-left text-xs font-semibold tracking-wide text-muted uppercase'
 const TD = 'px-3 py-2 text-sm text-ink'
@@ -155,39 +166,37 @@ export function RegistrationMonitor() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-ink">Theo dõi đăng ký</h1>
-        <div className="flex items-center gap-3">
+      <PageHeader
+        title="Theo dõi đăng ký"
+        description={
+          <span data-testid="updated-ago" role="status">
+            {updatedLabel(secondsSince(fetchedAt, tick))}
+          </span>
+        }
+        actions={
           <select
             aria-label="Học kỳ"
             value={termCode}
             onChange={(event) => setTermCode(event.target.value)}
-            className="h-11 rounded-sm border border-line bg-surface px-3 text-sm"
+            className={`${fieldClass} md:w-56`}
           >
             {terms.map((term) => (
               <option key={term.code} value={term.code}>
-                {term.code} · {term.phase}
+                {term.code} · {PHASE_LABELS[term.phase]}
               </option>
             ))}
           </select>
-          <span data-testid="updated-ago" role="status" className="text-xs text-muted">
-            {updatedLabel(secondsSince(fetchedAt, tick))}
-          </span>
-        </div>
-      </div>
+        }
+      />
       {error ? <Banner tone="danger">{error}</Banner> : null}
-      <Card>
-        <div role="tablist" aria-label="Chế độ xem" className="flex gap-4 border-b border-line">
+      <Card flush>
+        <div role="tablist" aria-label="Chế độ xem" className={`${tabListClass} md:px-2`}>
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'sections'}
             onClick={() => setTab('sections')}
-            className={`min-h-11 border-b-2 px-1 text-sm ${
-              tab === 'sections'
-                ? 'border-brand-500 font-semibold text-brand-600'
-                : 'border-transparent text-muted'
-            }`}
+            className={tabClass(tab === 'sections')}
           >
             Lớp học phần
           </button>
@@ -196,11 +205,7 @@ export function RegistrationMonitor() {
             role="tab"
             aria-selected={tab === 'under'}
             onClick={() => setTab('under')}
-            className={`min-h-11 border-b-2 px-1 text-sm ${
-              tab === 'under'
-                ? 'border-brand-500 font-semibold text-brand-600'
-                : 'border-transparent text-muted'
-            }`}
+            className={tabClass(tab === 'under')}
           >
             Dưới tín chỉ tối thiểu
           </button>
@@ -208,51 +213,51 @@ export function RegistrationMonitor() {
 
         {tab === 'sections' ? (
           <div role="tabpanel" className="space-y-4 pt-4">
-            <div className="flex flex-wrap items-center gap-2">
-              {FILTERS.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  aria-pressed={filter === item.value}
-                  onClick={() => setFilter(item.value)}
-                  className={`min-h-11 rounded-sm border px-3 text-sm ${
-                    filter === item.value
-                      ? 'border-brand-500 bg-brand-50 text-brand-700'
-                      : 'border-line text-muted'
-                  }`}
+            <div className="grid gap-2 px-4 md:px-5 xl:flex xl:items-center">
+              <div className="flex gap-2 max-md:flex-wrap">
+                {FILTERS.map((item) => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    aria-pressed={filter === item.value}
+                    onClick={() => setFilter(item.value)}
+                    className={chipClass(filter === item.value)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2 xl:ml-auto xl:w-96">
+                <select
+                  aria-label="Lọc theo môn"
+                  value={course}
+                  onChange={(event) => setCourse(event.target.value)}
+                  className={fieldClass}
                 >
-                  {item.label}
-                </button>
-              ))}
-              <select
-                aria-label="Lọc theo môn"
-                value={course}
-                onChange={(event) => setCourse(event.target.value)}
-                className="h-11 rounded-sm border border-line bg-surface px-3 text-sm"
-              >
-                <option value="">Tất cả môn</option>
-                {courses.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Lọc theo hệ"
-                value={system}
-                onChange={(event) => setSystem(event.target.value)}
-                className="h-11 rounded-sm border border-line bg-surface px-3 text-sm"
-              >
-                <option value="">Tất cả hệ</option>
-                {systems.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </select>
+                  <option value="">Tất cả môn</option>
+                  {courses.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Lọc theo hệ"
+                  value={system}
+                  onChange={(event) => setSystem(event.target.value)}
+                  className={fieldClass}
+                >
+                  <option value="">Tất cả hệ</option>
+                  {systems.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div role="region" aria-label="Bảng theo dõi đăng ký" className="overflow-x-auto">
-              <table className="w-full min-w-[900px] border-collapse">
+              <table className="data-table w-full border-collapse md:min-w-[780px]">
                 <thead className="bg-neutral-50">
                   <tr>
                     <th className={TH}>Mã lớp</th>
@@ -267,17 +272,25 @@ export function RegistrationMonitor() {
                 <tbody>
                   {rows.map((section) => (
                     <tr key={section.id} className="border-t border-line">
-                      <td className={`${TD} font-mono`}>{section.code}</td>
-                      <td className={TD}>{section.courseCode}</td>
-                      <td className={TD}>{section.systemCode}</td>
-                      <td className={TD}>{section.lecturerName ?? '—'}</td>
-                      <td className={TD}>
+                      <td data-cell="title" className={`${TD} font-mono`}>
+                        {section.code}
+                      </td>
+                      <td data-label="Môn" className={TD}>
+                        {section.courseCode}
+                      </td>
+                      <td data-label="Hệ" className={TD}>
+                        {section.systemCode}
+                      </td>
+                      <td data-label="Giảng viên" className={TD}>
+                        {section.lecturerName ?? '—'}
+                      </td>
+                      <td data-label="Đã đăng ký / Sĩ số" className={TD}>
                         <div className="tabular">
                           {section.enrolledCount} / {section.capacity}
                         </div>
                         <div
                           aria-label={`Độ đầy ${section.code}`}
-                          className="mt-1 h-1.5 w-28 rounded-sm bg-neutral-100"
+                          className="mt-1 h-1.5 w-full max-w-40 rounded-sm bg-neutral-100"
                         >
                           <div
                             className={`h-1.5 rounded-sm ${
@@ -287,7 +300,7 @@ export function RegistrationMonitor() {
                           />
                         </div>
                       </td>
-                      <td className={TD}>
+                      <td data-label="Sửa sĩ số" className={TD}>
                         <input
                           aria-label={`Sĩ số ${section.code}`}
                           type="number"
@@ -303,7 +316,7 @@ export function RegistrationMonitor() {
                           onKeyDown={(event) => {
                             if (event.key === 'Enter') void commit(section)
                           }}
-                          className="tabular h-9 w-20 rounded-sm border border-line bg-surface px-2 text-sm"
+                          className="tabular h-11 w-24 rounded-sm border border-neutral-200 bg-surface px-2 text-base text-ink md:text-sm lg:h-9 lg:w-20"
                         />
                         {cellError?.id === section.id ? (
                           <span role="alert" className="ml-2 text-xs text-danger-600">
@@ -311,11 +324,11 @@ export function RegistrationMonitor() {
                           </span>
                         ) : null}
                       </td>
-                      <td className={TD}>
+                      <td data-label="BB01" className={TD}>
                         <Link
                           aria-label={`BB01 ${section.code}`}
                           href={`/staff/sections/${section.code}?term=${termCode}`}
-                          className="text-brand-600 underline"
+                          className={cellLinkClass}
                         >
                           BB01
                         </Link>
@@ -328,7 +341,7 @@ export function RegistrationMonitor() {
           </div>
         ) : (
           <div role="tabpanel" className="space-y-4 pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 md:px-5">
               <p className="text-sm text-muted">
                 Cảnh báo sau khi chốt phiếu · tối thiểu {under?.term.minCredits ?? 14} tín chỉ.
               </p>
@@ -336,13 +349,13 @@ export function RegistrationMonitor() {
                 aria-label="Xuất Excel danh sách dưới tín chỉ tối thiểu"
                 href={`/api/monitor/${termCode}/under-credits/export`}
                 download
-                className="min-h-11 rounded-sm bg-brand-500 px-4 py-2 text-sm font-semibold text-white"
+                className={buttonClass()}
               >
                 Xuất Excel
               </a>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] border-collapse">
+              <table className="data-table w-full border-collapse md:min-w-[640px]">
                 <thead className="bg-neutral-50">
                   <tr>
                     <th className={TH}>STT</th>
@@ -355,19 +368,27 @@ export function RegistrationMonitor() {
                 <tbody>
                   {(under?.rows ?? []).map((row) => (
                     <tr key={row.studentCode} className="border-t border-line">
-                      <td className={`${TD} tabular`}>{row.stt}</td>
-                      <td className={`${TD} font-mono`}>{row.studentCode}</td>
-                      <td className={TD}>{row.fullName}</td>
-                      <td className={TD}>{row.cohortCode}</td>
-                      <td className={`${TD} tabular`}>{row.credits}</td>
+                      <td data-label="STT" className={`${TD} tabular`}>
+                        {row.stt}
+                      </td>
+                      <td data-label="MSSV" className={`${TD} font-mono`}>
+                        {row.studentCode}
+                      </td>
+                      <td data-cell="title" className={TD}>
+                        {row.fullName}
+                      </td>
+                      <td data-label="Khoá" className={TD}>
+                        {row.cohortCode}
+                      </td>
+                      <td data-label="Tổng tín chỉ" className={`${TD} tabular`}>
+                        {row.credits}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               {(under?.rows ?? []).length === 0 ? (
-                <p className="py-4 text-sm text-muted">
-                  Không có sinh viên dưới tín chỉ tối thiểu.
-                </p>
+                <p className="p-4 text-sm text-muted">Không có sinh viên dưới tín chỉ tối thiểu.</p>
               ) : null}
             </div>
           </div>

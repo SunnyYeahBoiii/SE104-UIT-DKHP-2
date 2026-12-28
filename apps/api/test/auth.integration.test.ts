@@ -175,7 +175,17 @@ describe('auth (integration: Postgres + Redis)', () => {
     expect(body.message).toMatch(/phút/)
   })
 
-  it('NFR-08: must-change-password blocks all routes; changing it revokes other sessions', async () => {
+  it('a first-login user can sign out without changing the temporary password', async () => {
+    const { cookie } = await login(NEW_ACCOUNT)
+    expect((await get('/probe/academic', cookie)).status).toBe(403)
+    const logout = await post('/auth/logout', {}, cookie)
+    expect(logout.status).toBe(200)
+    expect(logout.headers.get('set-cookie')).toContain('Max-Age=0')
+    expect((await get('/auth/me', cookie)).status).toBe(401)
+    expect((await login(NEW_ACCOUNT)).body.status).toBe('MUST_CHANGE_PASSWORD')
+  })
+
+  it('NFR-08: must-change-password blocks business routes; changing it revokes other sessions', async () => {
     const first = await login(NEW_ACCOUNT)
     const second = await login(NEW_ACCOUNT)
     expect(first.body.status).toBe('MUST_CHANGE_PASSWORD')

@@ -2,14 +2,12 @@
 
 import { useState } from 'react'
 
-import { Card } from '@/components/ui'
+import { fieldClass } from '@/components/ui'
 import { occursInWeek, type EditorSection } from '@/lib/timetable'
 
 const DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
-const SELECT = 'h-11 rounded-sm border border-neutral-200 bg-surface px-3 text-sm text-ink'
 const TH = 'px-2 py-2 text-center text-xs font-semibold tracking-wide text-muted uppercase'
-const TD =
-  'h-14 min-w-[90px] border border-line px-1 py-1 text-center text-xs text-ink align-middle'
+const TD = 'h-14  border border-line px-1 py-1 text-center text-xs text-ink align-middle'
 
 type Cell = { code: string; clash: boolean }
 
@@ -55,13 +53,13 @@ export function ScheduleGrid({
     )
 
   return (
-    <Card>
-      <div className="flex flex-wrap items-end gap-3">
+    <div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-[10rem_minmax(0,20rem)_10rem]">
         <label className="text-sm font-medium text-ink">
           Xem theo
           <select
             aria-label="Xem lịch tổng theo"
-            className={`${SELECT} ml-2`}
+            className={`${fieldClass} mt-1`}
             value={by}
             onChange={(event) => {
               setBy(event.target.value as 'room' | 'lecturer')
@@ -72,11 +70,11 @@ export function ScheduleGrid({
             <option value="lecturer">Giảng viên</option>
           </select>
         </label>
-        <label className="text-sm font-medium text-ink">
+        <label className="text-sm font-medium text-ink max-md:order-last max-md:col-span-2">
           {by === 'room' ? 'Phòng' : 'Giảng viên'}
           <select
             aria-label={by === 'room' ? 'Chọn phòng' : 'Chọn giảng viên'}
-            className={`${SELECT} ml-2`}
+            className={`${fieldClass} mt-1`}
             value={current}
             onChange={(event) => setFilter(event.target.value)}
           >
@@ -93,7 +91,7 @@ export function ScheduleGrid({
           Tuần
           <select
             aria-label="Chọn tuần"
-            className={`${SELECT} ml-2`}
+            className={`${fieldClass} mt-1`}
             value={week}
             onChange={(event) => setWeek(Number(event.target.value))}
           >
@@ -107,10 +105,10 @@ export function ScheduleGrid({
       </div>
 
       <div className="mt-5 overflow-x-auto">
-        <table className="w-full min-w-[760px] border-collapse">
+        <table className="w-full min-w-[760px] table-fixed border-collapse">
           <thead>
             <tr>
-              <th className={TH}>Tiết</th>
+              <th className={`${TH} sticky left-0 z-10 w-14 bg-surface`}>Tiết</th>
               {DAYS.map((day) => (
                 <th key={day} className={TH}>
                   {day}
@@ -121,7 +119,7 @@ export function ScheduleGrid({
           <tbody>
             {Array.from({ length: 10 }, (_, index) => index + 1).map((slot) => (
               <tr key={slot}>
-                <th className={`${TD} font-mono`}>{slot}</th>
+                <th className={`${TD} sticky left-0 z-10 bg-surface font-mono`}>{slot}</th>
                 {[2, 3, 4, 5, 6, 7, 8].map((day) => {
                   const items = cells(slot, day)
                   return (
@@ -151,6 +149,6 @@ export function ScheduleGrid({
         Ô gạch chéo đỏ là buổi trùng phòng hoặc trùng giảng viên; hệ thống chỉ cảnh báo, không chặn
         lưu.
       </p>
-    </Card>
+    </div>
   )
 }
