@@ -19,7 +19,15 @@ import { TuitionService } from '../src/tuition/tuition.service'
 import { clearRegistrationRateLimits } from './fixtures/rate-limit'
 
 const PASSWORD = 'Dkhp@2026'
-const BATCH_STUDENTS = 3
+const scenarios = [
+  'batch',
+  'first',
+  'replay',
+  'schedule',
+  'overCap',
+  'creditRace',
+  'clashRace',
+] as const
 const suffix = randomUUID().slice(0, 6)
 const codeBase = 40000000 + (parseInt(suffix, 16) % 1000000)
 
@@ -82,6 +90,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
   const extraOfferedIds: number[] = []
   const extraSectionIds: number[] = []
   const raceUsers: number[] = []
+  const fixture = {} as Record<(typeof scenarios)[number], { id: number; userId: number }>
   const createdUserIds: number[] = []
   const createdStudentIds: number[] = []
   let keySequence = 0
@@ -219,7 +228,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
       await redis.del(`dkhp:rate:registration:${userId}`)
 
     const users = await prisma.user.createManyAndReturn({
-      data: Array.from({ length: BATCH_STUDENTS + 200 }, (_, index) => ({
+      data: Array.from({ length: scenarios.length + 200 }, (_, index) => ({
         username: `w${suffix}${index}`,
         passwordHash: 'not-used',
         fullName: `Thí sinh ${index}`,
@@ -236,7 +245,9 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
         trainingSystemId: cquiId,
       })),
     })
-    raceUsers.push(...students.map((student) => student.userId))
+    // Keep all other scenarios independent of which 50 students win the seat race.
+    for (const [index, scenario] of scenarios.entries()) fixture[scenario] = students[index]!
+    raceUsers.push(...students.slice(scenarios.length).map((student) => student.userId))
     createdUserIds.push(...users.map((user) => user.id))
     createdStudentIds.push(...students.map((student) => student.id))
   })
@@ -324,11 +335,11 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
 
   it('DK-01/DK-18: the form appears on the first success and failing siblings do not roll it back', async () => {
     const before = await prisma.registrationForm.count({
-      where: { studentId: { in: raceUsers.slice(0, 1) }, termId },
+      where: { studentId: fixture.batch.id, termId },
     })
     expect(before).toBe(0)
     const full = await section(termId, 'CS106.P21')
-    const result = await service.register(raceUsers[0]!, key(), {
+    const result = await service.register(fixture.batch.userId, key(), {
       sectionIds: [batchSectionId, full.id],
     })
     expect(result.results.map((item) => item.code)).toEqual([undefined, 'DK-09'])
@@ -341,12 +352,14 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
   })
 
   it('NFR-04: replaying a key returns the same result; NFR-05 limits writes per student', async () => {
-    const first = await service.register(raceUsers[1]!, key(), { sectionIds: [batchSectionId] })
-    const replayKey = key()
-    const original = await service.register(raceUsers[2]!, replayKey, {
+    const first = await service.register(fixture.first.userId, key(), {
       sectionIds: [batchSectionId],
     })
-    const replay = await service.register(raceUsers[2]!, replayKey, {
+    const replayKey = key()
+    const original = await service.register(fixture.replay.userId, replayKey, {
+      sectionIds: [batchSectionId],
+    })
+    const replay = await service.register(fixture.replay.userId, replayKey, {
       sectionIds: [batchSectionId],
     })
     expect(replay).toEqual(original)
@@ -364,17 +377,17 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
       where: {
         sectionId: batchSectionId,
         status: 'REGISTERED',
-        form: { studentId: createdStudentIds[0] },
+        form: { studentId: fixture.batch.id },
       },
     })
     const cancelKey = key()
-    const cancelled = await service.cancel(raceUsers[0]!, cancelKey, row.id)
+    const cancelled = await service.cancel(fixture.batch.userId, cancelKey, row.id)
     expect(cancelled.status).toBe('CANCELLED')
-    expect(await service.cancel(raceUsers[0]!, cancelKey, row.id)).toEqual(cancelled)
-    expect((await failureOf(service.cancel(raceUsers[0]!, key(), row.id))).response?.code).toBe(
-      'ENROLLMENT_NOT_ACTIVE',
-    )
-    const view = await service.overview(raceUsers[0]!, {})
+    expect(await service.cancel(fixture.batch.userId, cancelKey, row.id)).toEqual(cancelled)
+    expect(
+      (await failureOf(service.cancel(fixture.batch.userId, key(), row.id))).response?.code,
+    ).toBe('ENROLLMENT_NOT_ACTIVE')
+    const view = await service.overview(fixture.batch.userId, {})
     expect(view.form.cancelled.some((item) => item.id === row.id)).toBe(true)
     expect(view.form.rows.some((item) => item.id === row.id)).toBe(false)
     const section = await prisma.courseSection.findUniqueOrThrow({ where: { id: batchSectionId } })
@@ -401,10 +414,9 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
     const raceDb = new PrismaService(10_000)
     const tuition = new TuitionService(raceDb, new ReceivingAccountService(raceDb))
     const race = new RegistrationService(raceDb, new FakeClock(), idempotency, tuition)
-    // Earlier tests register the first students in a different section of this course.
-    const participants = raceUsers.slice(BATCH_STUDENTS)
+    expect(raceUsers).toHaveLength(200)
     const attempts = await Promise.allSettled(
-      participants.map((userId, index) =>
+      raceUsers.map((userId, index) =>
         race.register(userId, `race-${suffix}-${index}`, { sectionIds: [raceSectionId] }),
       ),
     ).finally(() => raceDb.onModuleDestroy())
@@ -427,7 +439,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
   }, 20_000)
 
   it('DK-07: clash names the other class with a way out; alternating and unscheduled classes pass', async () => {
-    const user = raceUsers[110]!
+    const user = fixture.schedule.userId
     const first = await service.register(user, key(), { sectionIds: [clashA.id] })
     expect(first.results[0]?.ok).toBe(true)
     const aCode = clashA.code
@@ -454,14 +466,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
   })
 
   it('DK-08: a class above the term cap is refused with the remaining credits', async () => {
-    // The 200-seat race above picks winners at random, so take a student it left with 0 credits.
-    const idle = await prisma.student.findFirstOrThrow({
-      where: {
-        userId: { in: raceUsers.slice(100, 110) },
-        registrationForms: { none: { enrollments: { some: { status: { not: 'CANCELLED' } } } } },
-      },
-    })
-    const result = await service.register(idle.userId, key(), {
+    const result = await service.register(fixture.overCap.userId, key(), {
       sectionIds: [overCreditSectionId],
     })
     expect(result.results[0]?.code).toBe('DK-08')
@@ -470,7 +475,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
   })
 
   it('NFR-03: parallel requests from one student break neither the credit cap nor the clash rule', async () => {
-    const creditUser = raceUsers[112]!
+    const creditUser = fixture.creditRace.userId
     const credits = await Promise.all([
       service.register(creditUser, key(), { sectionIds: [creditX.id] }),
       service.register(creditUser, key(), { sectionIds: [creditY.id] }),
@@ -482,7 +487,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
     const creditView = await service.overview(creditUser, {})
     expect(creditView.form.totalCredits).toBeLessThanOrEqual(creditView.form.maxCredits)
 
-    const clashUser = raceUsers[113]!
+    const clashUser = fixture.clashRace.userId
     const clashes = await Promise.all([
       service.register(clashUser, key(), { sectionIds: [clashRaceP.id] }),
       service.register(clashUser, key(), { sectionIds: [clashRaceQ.id] }),
@@ -493,7 +498,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
     expect(clashes.map((item) => item.results[0]?.code)).toContain('DK-07')
     const rows = await prisma.enrollment.count({
       where: {
-        form: { studentId: createdStudentIds[113] },
+        form: { studentId: fixture.clashRace.id },
         sectionId: { in: [clashRaceP.id, clashRaceQ.id] },
       },
     })
@@ -501,7 +506,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
   })
 
   it('QĐ05.3/B.4.3: the timetable API returns dated meetings and a separate unscheduled section', async () => {
-    const preview = await service.timetable(raceUsers[110]!, 'registering')
+    const preview = await service.timetable(fixture.schedule.userId, 'registering')
     expect(preview.term?.code).toBe('20262')
     expect(preview.term?.weekCount).toBeGreaterThanOrEqual(5)
     const a = preview.meetings.find((item) => item.sectionCode === clashA.code)
