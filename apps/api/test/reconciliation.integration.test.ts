@@ -26,9 +26,11 @@ import { SEPAY_QUEUE, SepayService, sepayQueueConnection } from '../src/payments
 import { SepayProcessor } from '../src/payments/sepay.worker'
 import { SEPAY_API_KEY } from '../src/payments/sepay.validation'
 import { PrismaService } from '../src/prisma/prisma.service'
+import { clearPaymentLedger } from './fixtures/payment-ledger'
 
 const stamp = Number(String(Date.now()).slice(-8))
-const year = 9100 + (stamp % 1000)
+// Term codes require a four-digit year followed by a single semester digit.
+const year = 9100 + (stamp % 900)
 const termCode = `${year}2`
 const serial = stamp % 1_000_000
 const codes = [
@@ -209,16 +211,7 @@ describe('daily reconciliation (integration: Postgres dkhp_w56 + fake SePay API)
       await server?.stop(true)
       return
     }
-    await prisma.$executeRawUnsafe(
-      'ALTER TABLE ledger_entry DISABLE TRIGGER ledger_entry_append_only',
-    )
-    try {
-      await prisma.ledgerEntry.deleteMany({ where: { termId } })
-    } finally {
-      await prisma.$executeRawUnsafe(
-        'ALTER TABLE ledger_entry ENABLE TRIGGER ledger_entry_append_only',
-      )
-    }
+    await clearPaymentLedger(prisma, termId)
     await prisma.outboxEvent.deleteMany({
       where: {
         type: 'TUITION_SETTLED',

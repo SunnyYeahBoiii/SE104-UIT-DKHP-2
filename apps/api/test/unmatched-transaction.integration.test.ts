@@ -17,6 +17,7 @@ import {
 } from '../src/generated/prisma/client'
 import { TUITION_SETTLED, type SettledPayload } from '../src/payments/settled-email'
 import { PrismaService } from '../src/prisma/prisma.service'
+import { clearPaymentLedger } from './fixtures/payment-ledger'
 
 const PASSWORD = 'Dkhp@2026'
 const stamp = Number(String(Date.now()).slice(-8))
@@ -180,19 +181,13 @@ describe('unmatched bank transactions (integration: Postgres dkhp_w55 + Redis DB
   })
 
   afterAll(async () => {
-    await prisma.$executeRawUnsafe(
-      'ALTER TABLE ledger_entry DISABLE TRIGGER ledger_entry_append_only',
-    )
+    await clearPaymentLedger(prisma, termId)
     await prisma.$executeRawUnsafe('ALTER TABLE audit_log DISABLE TRIGGER audit_log_append_only')
     try {
       await prisma.auditLog.deleteMany({
         where: { entityType: 'BankTransaction', entityId: { in: transactionIds.map(String) } },
       })
-      await prisma.ledgerEntry.deleteMany({ where: { termId } })
     } finally {
-      await prisma.$executeRawUnsafe(
-        'ALTER TABLE ledger_entry ENABLE TRIGGER ledger_entry_append_only',
-      )
       await prisma.$executeRawUnsafe('ALTER TABLE audit_log ENABLE TRIGGER audit_log_append_only')
     }
     await prisma.outboxEvent.deleteMany({
