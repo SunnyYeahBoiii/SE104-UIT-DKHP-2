@@ -71,7 +71,7 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
     const k19 = await prisma.cohort.findUniqueOrThrow({ where: { code: 'K19' } })
 
     const users = await prisma.user.createManyAndReturn({
-      data: Array.from({ length: 5 }, (_, index) => ({
+      data: Array.from({ length: 6 }, (_, index) => ({
         username: `ps${suffix}${index}`,
         passwordHash: 'not-used',
         fullName: `Sinh viên thử nghiệm ${index}`,
@@ -208,8 +208,10 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
       ],
     })
     seedSectionIds = await Promise.all([
+      sectionId('SE104.P21'),
       sectionId('SE104.P21.2'),
       sectionId('IT002.P21'),
+      sectionId('IT002.P21.1'),
       sectionId('CE119.P21.1'),
     ])
   })
@@ -264,10 +266,43 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
     await prisma.onModuleDestroy()
   })
 
-  it('DK-11: a group outside the form and the batch is refused, before the full-seat rule', async () => {
+  it('DK-11: LT alone is refused even when there is exactly one linked TH', async () => {
+    const result = await service.register(userIds[0]!, key(), { sectionIds: [freeParentId] })
+    expect(result.results[0]).toMatchObject({ sectionId: freeParentId, ok: false, code: 'DK-11' })
+    expect(result.results[0]?.message).toContain('cần đúng một nhóm TH')
+    expect(result.form.id).toBeNull()
+    expect(await seats(freeParentId)).toBe(0)
+    expect(await seats(freeChildId)).toBe(0)
+  })
+
+  it('DK-11: a TH cannot be paired with a different LT of the same course', async () => {
+    const result = await service.register(userIds[0]!, key(), {
+      sectionIds: [freeParentId, fullChildId],
+    })
+    expect(result.results).toMatchObject([
+      { sectionId: freeParentId, ok: false, code: 'DK-11' },
+      { sectionId: fullChildId, ok: false, code: 'DK-11' },
+    ])
+    expect(result.form.id).toBeNull()
+    expect(await seats(freeParentId)).toBe(0)
+    expect(await seats(fullChildId)).toBe(0)
+  })
+
+  it('DK-11: submitting two linked groups rejects the entire cluster before the seat rule', async () => {
+    const sectionIds = [fullChildId, fullChildId2, fullParentId]
+    const result = await service.register(userIds[0]!, key(), { sectionIds })
+    expect(result.results).toMatchObject(
+      sectionIds.map((sectionId) => ({ sectionId, ok: false, code: 'DK-11' })),
+    )
+    for (const row of result.results) expect(row.message).toContain('nhiều nhóm TH')
+    expect(result.form.id).toBeNull()
+    expect(await Promise.all(sectionIds.map(seats))).toEqual([0, 1, 1])
+  })
+
+  it('DK-11: a group without its parent in the request is refused before the full-seat rule', async () => {
     const result = await service.register(userIds[0]!, key(), { sectionIds: [fullChildId] })
     expect(result.results[0]?.code).toBe('DK-11')
-    expect(result.results[0]?.exit).toBe('Chọn nhóm của lớp LT trong phiếu')
+    expect(result.results[0]?.exit).toBe('Chọn lớp LT và một nhóm TH cùng lượt')
     expect(result.form.rows).toHaveLength(0)
 
     const full = await service.register(userIds[0]!, key(), { sectionIds: [fullChildId2] })
@@ -281,10 +316,47 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
     })
     expect(result.results[0]?.code).toBe('DK-11')
     expect(result.results[0]?.message).toContain('Lớp LT cha không đăng ký được')
-    expect(result.results[0]?.exit).toBe('Đăng ký lại lớp LT cha')
+    expect(result.results[0]?.exit).toBe('Chọn lớp LT và một nhóm TH cùng lượt')
     expect(result.results[1]?.code).toBe('DK-09')
     expect(result.form.rows).toHaveLength(0)
     expect(await seats(fullChildId)).toBe(0)
+  })
+
+  it('DK-09/DK-11/DK-18: a full TH rolls back its LT but an independent section commits', async () => {
+    const standalone = await sectionId('CE119.P21.1')
+    const standaloneBefore = await seats(standalone)
+    // Give the LT one spare seat while its chosen TH remains full from the filler form.
+    const { capacity } = await prisma.courseSection.findUniqueOrThrow({
+      where: { id: fullParentId },
+      select: { capacity: true },
+    })
+    await prisma.courseSection.update({ where: { id: fullParentId }, data: { capacity: 2 } })
+    try {
+      expect(await Promise.all([fullParentId, fullChildId2].map(seats))).toEqual([1, 1])
+      const result = await service.register(userIds[5]!, key(), {
+        sectionIds: [fullParentId, fullChildId2, standalone],
+      })
+      expect(result.results).toMatchObject([
+        { sectionId: fullParentId, ok: false, code: 'DK-11' },
+        { sectionId: fullChildId2, ok: false, code: 'DK-09' },
+        { sectionId: standalone, ok: true },
+      ])
+      expect(result.results[0]?.message).toContain(`${code}.P.2`)
+      expect(result.form.rows.map((row) => row.sectionCode)).toEqual(['CE119.P21.1'])
+      expect(
+        await prisma.enrollment.findMany({
+          where: { form: { studentId: studentIds[5]!, termId } },
+          select: { sectionId: true, status: true },
+        }),
+      ).toEqual([{ sectionId: standalone, status: 'REGISTERED' }])
+      expect(await Promise.all([fullParentId, fullChildId2, standalone].map(seats))).toEqual([
+        1,
+        1,
+        standaloneBefore + 1,
+      ])
+    } finally {
+      await prisma.courseSection.update({ where: { id: fullParentId }, data: { capacity } })
+    }
   })
 
   it('DK-11/DK-18: the same-batch group succeeds child-first and takes one seat per row', async () => {
@@ -335,19 +407,34 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
     ).toBe(0)
   })
 
-  it('DK-12: a passed equivalent theory course allows any theory section’s group', async () => {
+  it('DK-11/DK-16: a passed equivalent LT still requires pairing, but keeps its improvement type', async () => {
+    const theory = await sectionId('SE104.P21')
     const group = await sectionId('SE104.P21.2')
-    const result = await service.register(userIds[1]!, key(), { sectionIds: [group] })
-    expect(result.results[0]?.ok).toBe(true)
-    expect(result.form.rows.map((row) => row.sectionCode)).toEqual(['SE104.P21.2'])
+    const groupOnly = await service.register(userIds[1]!, key(), { sectionIds: [group] })
+    expect(groupOnly.results).toMatchObject([{ sectionId: group, ok: false, code: 'DK-11' }])
+    expect(groupOnly.form.id).toBeNull()
+
+    const pair = await service.register(userIds[1]!, key(), { sectionIds: [theory, group] })
+    expect(pair.results).toMatchObject([
+      { sectionId: theory, ok: true, attemptType: AttemptType.IMPROVEMENT },
+      { sectionId: group, ok: true, attemptType: AttemptType.FIRST },
+    ])
+    expect(pair.form.rows.map((row) => row.sectionCode)).toEqual(['SE104.P21', 'SE104.P21.2'])
   })
 
-  it('DK-12: a passed practice part leaves the theory registration independent', async () => {
+  it('DK-11/DK-16: a passed TH still requires pairing with the retaken LT', async () => {
     const theory = await sectionId('IT002.P21')
-    const result = await service.register(userIds[2]!, key(), { sectionIds: [theory] })
-    expect(result.results[0]?.ok).toBe(true)
-    expect(result.results[0]?.attemptType).toBe(AttemptType.RETAKE)
-    expect(result.form.rows.map((row) => row.sectionCode)).toEqual(['IT002.P21'])
+    const group = await sectionId('IT002.P21.1')
+    const theoryOnly = await service.register(userIds[2]!, key(), { sectionIds: [theory] })
+    expect(theoryOnly.results).toMatchObject([{ sectionId: theory, ok: false, code: 'DK-11' }])
+    expect(theoryOnly.form.id).toBeNull()
+
+    const pair = await service.register(userIds[2]!, key(), { sectionIds: [theory, group] })
+    expect(pair.results).toMatchObject([
+      { sectionId: theory, ok: true, attemptType: AttemptType.RETAKE },
+      { sectionId: group, ok: true, attemptType: AttemptType.IMPROVEMENT },
+    ])
+    expect(pair.form.rows.map((row) => row.sectionCode)).toEqual(['IT002.P21', 'IT002.P21.1'])
   })
 
   it('DK-11: a standalone practice course registers as an ordinary section', async () => {
