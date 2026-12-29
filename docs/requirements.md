@@ -70,7 +70,7 @@ Có ba vai trò. Tài khoản Phòng Đào tạo và Phòng Tài vụ là dữ l
 
 | Mã | Quy tắc | Nguồn |
 |---|---|---|
-| QV-01 | Chỉ Phòng Đào tạo được tạo, sửa, xoá hồ sơ sinh viên, đối tượng ưu tiên và khoá tuyển sinh. | Mở rộng |
+| QV-01 | Chỉ Phòng Đào tạo được tạo, sửa hồ sơ sinh viên, đối tượng ưu tiên và khoá tuyển sinh; đối tượng ưu tiên có thể xóa khi chưa được sử dụng. | Mở rộng |
 | QV-02 | Sinh viên chỉ đọc và thao tác trên dữ liệu của chính mình. | Mở rộng |
 | QV-03 | Mọi command (thao tác ghi) đều được ghi vào nhật ký kiểm toán chỉ ghi thêm: người làm, vai trò, thời điểm, dữ liệu vào, kết quả. | Mở rộng |
 | QV-04 | Khi tài khoản đã đăng nhập nhưng không có quyền truy cập URL hoặc thao tác, API trả 403 và không ghi dữ liệu. Web chuyển người dùng về trang chính của vai trò hiện tại. | ADR-0032 |
@@ -81,12 +81,12 @@ Có ba vai trò. Tài khoản Phòng Đào tạo và Phòng Tài vụ là dữ l
 |---|---|---|
 | HS-02 | Phòng Đào tạo chọn và lưu tất cả các diện ưu tiên của sinh viên. Hồ sơ, tính học phí và BM7 chỉ áp dụng một diện có độ ưu tiên cao nhất. Nếu nhiều diện cùng có độ ưu tiên cao nhất, chọn diện có tỉ lệ giảm lớn nhất trong nhóm đó. Không cộng dồn. Phòng Đào tạo thêm, sửa, xoá đối tượng ưu tiên nhưng không xoá được đối tượng đang có sinh viên. Thay đổi tỉ lệ chỉ áp dụng cho khoản nợ phát sinh sau đó (HP-06). | QĐ1, ADR-0024 |
 | HS-09 | Dữ liệu nền chỉ đọc được nạp sẵn gồm hệ đào tạo (`CQUI`, `CTTT`, `CLC`, `CNTN`, `BCU`, `VB2CQ`, `LTĐH`…), năm học và học kỳ, khoa, ngành học, tỉnh, huyện, giảng viên, phòng học, môn đã học và điểm học phần của sinh viên, tài khoản Phòng Đào tạo và Phòng Tài vụ. | Mở rộng, ADR-0019, ADR-0026 |
-| HS-11 | Hồ sơ sinh viên gồm các trường BM1 theo HS-18. Phòng Đào tạo thêm, sửa, xoá hồ sơ từng cái một. Sinh viên có hồ sơ được coi là đang học. | QĐ1, Mở rộng |
+| HS-11 | Hồ sơ sinh viên gồm các trường BM1 theo HS-18. Phòng Đào tạo thêm, sửa hồ sơ từng cái một. Sinh viên có hồ sơ được coi là đang học. | QĐ1, Mở rộng |
 | HS-12 | Mã số sinh viên là duy nhất và không sửa được sau khi tạo. Hồ sơ sinh viên không có thao tác Xóa trên giao diện và API để bảo toàn tài khoản, đăng ký, công nợ và lịch sử. | Mở rộng, ADR-0033 |
 | HS-13 | Tạo hồ sơ thì tạo luôn tài khoản sinh viên trong cùng giao dịch, tên đăng nhập là mã số sinh viên, mật khẩu ban đầu ngẫu nhiên hiện một lần duy nhất cho Phòng Đào tạo. Phòng Đào tạo đặt lại mật khẩu bằng cùng cơ chế sinh mật khẩu tạm thời. Sinh viên bắt buộc đổi mật khẩu ở lần đăng nhập kế tiếp. Hồ sơ không bị xóa nên tài khoản cũng được giữ nguyên. | Mở rộng, ADR-0033 |
 | HS-14 | Sửa khoá, hệ đào tạo hoặc đối tượng ưu tiên của sinh viên thì tính lại học phí (HP-12). Các dòng đăng ký đã có giữ nguyên, kể cả khi khác hệ mới: DK-19 chỉ xét lúc đăng ký. | Mở rộng |
 | HS-15 | Phòng Đào tạo thêm và sửa khóa tuyển sinh. Không có thao tác Xóa khóa. | Mở rộng, ADR-0033 |
-| HS-16 | Danh mục tỉnh, huyện được nạp sẵn bằng seed và chỉ đọc. Mỗi huyện thuộc một tỉnh và có thông tin về diện vùng sâu, vùng xa. Khi lập hoặc sửa hồ sơ, Phòng Đào tạo chọn tỉnh rồi chọn huyện thuộc tỉnh đó. Hệ thống chỉ chấp nhận cặp tỉnh, huyện hợp lệ. Đổi quê quán không tự thay đổi đối tượng ưu tiên. | BM1, QĐ1, ADR-0024 |
+| HS-16 | Danh mục tỉnh, huyện là dữ liệu mẫu tĩnh trong repo, dùng chung cho seed và API, chỉ đọc. Mỗi huyện thuộc một tỉnh và có thông tin về diện vùng sâu, vùng xa. Khi lập hoặc sửa hồ sơ, Phòng Đào tạo chọn tỉnh rồi chọn huyện thuộc tỉnh đó. Hệ thống chỉ chấp nhận cặp tỉnh, huyện hợp lệ. Đổi quê quán không tự thay đổi đối tượng ưu tiên. | BM1, QĐ1, ADR-0024 |
 | HS-17 | Danh mục khoa và ngành học được nạp sẵn và chỉ đọc. Mỗi khoa có thể có nhiều ngành, mỗi ngành thuộc một khoa. Khi lập hồ sơ, Phòng Đào tạo chọn khoa rồi chọn một ngành thuộc khoa đó cho sinh viên. | BM1, QĐ1 |
 | HS-18 | Hồ sơ sinh viên BM1 gồm MSSV, họ tên, ngày sinh, giới tính, email, quê quán (tỉnh, huyện), khoa, ngành, khóa tuyển sinh, hệ đào tạo và các đối tượng ưu tiên được chọn. Bộ dữ liệu mẫu được nạp như dữ liệu nhận từ hệ thống khác. Phòng Đào tạo thêm và sửa các trường này, trừ MSSV. | BM1, QĐ1, ADR-0030 |
 | HS-19 | Bấm vào một dòng trong danh sách sinh viên để mở trang chi tiết theo MSSV. Bên dưới hồ sơ BM1, hiển thị toàn bộ phiếu đăng ký theo từng học kỳ. Mỗi nhóm có tên học kỳ, trạng thái chốt phiếu, danh sách môn, tín chỉ và trạng thái từng dòng đăng ký. Bỏ tab Nhật ký trên trang chi tiết và giữ nguyên nhật ký kiểm toán của hệ thống. | Biên bản họp, ADR-0031 |

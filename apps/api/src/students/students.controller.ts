@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   HttpCode,
   HttpException,
@@ -51,7 +50,7 @@ function queryInt(value: unknown, name: string): number | undefined {
   return parsed
 }
 
-function studentInput(body: unknown): StudentInput {
+function studentInput(body: unknown, creating = false): StudentInput {
   const studentCode = stringField(body, 'studentCode')!
   if (!/^\d{8}$/.test(studentCode))
     throw new HttpException(
@@ -59,7 +58,21 @@ function studentInput(body: unknown): StudentInput {
       400,
     )
   const email = stringField(body, 'email', false) || null
+  const profile: Record<string, string> = {}
+  for (const field of [
+    'dateOfBirth',
+    'gender',
+    'hometownDistrictCode',
+    'majorCode',
+    'provinceCode',
+    'facultyCode',
+  ]) {
+    const value = (body as Record<string, unknown> | null)?.[field]
+    if (value === undefined && !creating) continue
+    profile[field] = stringField(body, field)!
+  }
   return {
+    ...profile,
     studentCode,
     fullName: stringField(body, 'fullName')!,
     email,
@@ -112,7 +125,7 @@ export class StudentsController {
   @Post()
   @HttpCode(200)
   create(@Body() body: unknown, @Req() req: AuthRequest) {
-    return this.students.create(studentInput(body), this.audit(req))
+    return this.students.create(studentInput(body, true), this.audit(req))
   }
 
   @Patch(':code')
@@ -123,7 +136,7 @@ export class StudentsController {
       throw new HttpException(
         {
           code: 'STUDENT_CODE_IMMUTABLE',
-          message: 'MSSV không sửa được. Xoá hồ sơ rồi tạo lại nếu nhập sai.',
+          message: 'MSSV không sửa được sau khi tạo.',
         },
         400,
       )
@@ -140,11 +153,5 @@ export class StudentsController {
   @HttpCode(200)
   resetPassword(@Param('code') code: string, @Req() req: AuthRequest) {
     return this.students.resetPassword(code, this.audit(req))
-  }
-
-  @Delete(':code')
-  @HttpCode(200)
-  remove(@Param('code') code: string, @Body() body: unknown, @Req() req: AuthRequest) {
-    return this.students.remove(code, stringField(body, 'studentCode') ?? '', this.audit(req))
   }
 }

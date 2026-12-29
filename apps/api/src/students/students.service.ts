@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 
 import { PasswordHasher } from '../auth/password.hasher'
 import { SessionStore } from '../auth/session.store'
+import { profileCatalog } from './profile-catalog'
 import { Role } from '../generated/prisma/enums'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -10,6 +11,12 @@ import { recalculationReason } from '../tuition/recalculation'
 import { TuitionService, type TuitionPreview } from '../tuition/tuition.service'
 
 export type StudentInput = {
+  dateOfBirth?: string
+  gender?: 'MALE' | 'FEMALE'
+  hometownDistrictCode?: string
+  majorCode?: string
+  provinceCode?: string
+  facultyCode?: string
   studentCode: string
   fullName: string
   email: string | null
@@ -104,6 +111,7 @@ export class StudentsService {
       this.prisma.priorityGroup.findMany({ orderBy: [{ priority: 'desc' }, { code: 'asc' }] }),
     ])
     return {
+      ...profileCatalog,
       items: students.map((student) => this.toItem(student)),
       cohorts: cohorts.map(({ id, code, admissionYear }) => ({ id, code, admissionYear })),
       trainingSystems: trainingSystems.map(({ id, code, name }) => ({ id, code, name })),
@@ -136,37 +144,21 @@ export class StudentsService {
               orderBy: { id: 'asc' },
             },
           },
-          orderBy: { id: 'desc' },
+          orderBy: { term: { registrationStartAt: 'desc' } },
         },
       },
     })
     if (!student)
       throw new NotFoundException({ code: 'STUDENT_NOT_FOUND', message: 'Không tìm thấy hồ sơ.' })
 
-    const [formCount, ledgerCount, auditLogs, cohorts, trainingSystems, priorityGroups] =
-      await Promise.all([
-        this.prisma.registrationForm.count({ where: { studentId: student.id } }),
-        this.prisma.ledgerEntry.count({ where: { studentId: student.id } }),
-        this.prisma.auditLog.findMany({
-          where: { entityType: 'Student', entityId: studentCode },
-          include: { actor: { select: { fullName: true } } },
-          orderBy: { id: 'desc' },
-          take: 50,
-        }),
-        this.prisma.cohort.findMany({ orderBy: { admissionYear: 'desc' } }),
-        this.prisma.trainingSystem.findMany({ orderBy: { code: 'asc' } }),
-        this.prisma.priorityGroup.findMany({ orderBy: [{ priority: 'desc' }, { code: 'asc' }] }),
-      ])
-
-    const firstForm = student.registrationForms[0]
-    const reason =
-      formCount > 0 && firstForm
-        ? `Đã có phiếu đăng ký ${termLabel(firstForm.term)}.`
-        : ledgerCount > 0
-          ? `Đã có ${ledgerCount} dòng sổ cái.`
-          : null
+    const [cohorts, trainingSystems, priorityGroups] = await Promise.all([
+      this.prisma.cohort.findMany({ orderBy: { admissionYear: 'desc' } }),
+      this.prisma.trainingSystem.findMany({ orderBy: { code: 'asc' } }),
+      this.prisma.priorityGroup.findMany({ orderBy: [{ priority: 'desc' }, { code: 'asc' }] }),
+    ])
 
     return {
+      ...profileCatalog,
       item: this.toItem(student),
       cohorts: cohorts.map(({ id, code, admissionYear }) => ({ id, code, admissionYear })),
       trainingSystems: trainingSystems.map(({ id, code, name }) => ({ id, code, name })),
@@ -174,6 +166,9 @@ export class StudentsService {
       registrationForms: student.registrationForms.map((form) => ({
         id: form.id,
         term: termLabel(form.term),
+        totalCredits: form.enrollments
+          .filter((line) => line.status !== 'CANCELLED')
+          .reduce((sum, line) => sum + line.credits, 0),
         finalizedAt: form.finalizedAt?.toISOString() ?? null,
         enrollments: form.enrollments.map((enrollment) => ({
           id: enrollment.id,
@@ -187,14 +182,6 @@ export class StudentsService {
           cancelledAt: enrollment.cancelledAt?.toISOString() ?? null,
         })),
       })),
-      auditLogs: auditLogs.map((log) => ({
-        id: log.id,
-        action: log.action,
-        actorName: log.actor?.fullName ?? 'Hệ thống',
-        createdAt: log.createdAt.toISOString(),
-        payload: log.payload,
-      })),
-      deleteBlocked: { reason, registrationForms: formCount, ledgerEntries: ledgerCount },
     }
   }
 
@@ -216,6 +203,7 @@ export class StudentsService {
       })
       const student = await tx.student.create({
         data: {
+          ...this.profileData(input),
           studentCode: input.studentCode,
           userId: user.id,
           fullName: input.fullName,
@@ -301,6 +289,7 @@ export class StudentsService {
     await tx.student.update({
       where: { id: student.id },
       data: {
+        ...this.profileData(input),
         fullName: input.fullName,
         email: input.email,
         cohortId: input.cohortId,
@@ -348,50 +337,6 @@ export class StudentsService {
     return { temporaryPassword: temporary }
   }
 
-  async remove(code: string, confirmation: string, audit: AuditContext) {
-    if (confirmation !== code) {
-      throw new HttpException(
-        { code: 'CONFIRM_MISMATCH', message: `Gõ lại đúng MSSV ${code} để xác nhận.` },
-        400,
-      )
-    }
-    const student = await this.prisma.$transaction(async (tx) => {
-      const found = await tx.student.findUnique({ where: { studentCode: code } })
-      if (!found)
-        throw new NotFoundException({ code: 'STUDENT_NOT_FOUND', message: 'Không tìm thấy hồ sơ.' })
-      const [formCount, ledgerCount, firstForm] = await Promise.all([
-        tx.registrationForm.count({ where: { studentId: found.id } }),
-        tx.ledgerEntry.count({ where: { studentId: found.id } }),
-        tx.registrationForm.findFirst({
-          where: { studentId: found.id },
-          include: { term: { include: { academicYear: true } } },
-          orderBy: { id: 'asc' },
-        }),
-      ])
-      if (formCount > 0 || ledgerCount > 0) {
-        const reason =
-          formCount > 0 && firstForm
-            ? `Đã có phiếu đăng ký ${termLabel(firstForm.term)}.`
-            : `Đã có ${ledgerCount} dòng sổ cái.`
-        throw new HttpException(
-          {
-            code: 'DELETE_BLOCKED',
-            message: `Không xoá được hồ sơ. ${reason}`,
-            registrationForms: formCount,
-            ledgerEntries: ledgerCount,
-          },
-          409,
-        )
-      }
-      await tx.student.delete({ where: { id: found.id } })
-      await tx.user.delete({ where: { id: found.userId } })
-      await this.writeAudit(tx, 'STUDENT_DELETED', code, { studentCode: code }, audit)
-      return found
-    })
-    await this.sessions.deleteAll(student.userId)
-    return { ok: true }
-  }
-
   private toGroup(group: {
     id: number
     code: string
@@ -409,6 +354,10 @@ export class StudentsService {
   }
 
   private toItem(student: {
+    dateOfBirth: Date | null
+    gender: string | null
+    hometownDistrictCode: string | null
+    majorCode: string | null
     id: number
     studentCode: string
     fullName: string
@@ -432,6 +381,10 @@ export class StudentsService {
       [...groups].sort((a, b) => b.priority - a.priority || b.discountRate - a.discountRate)[0] ??
       null
     return {
+      dateOfBirth: student.dateOfBirth?.toISOString().slice(0, 10) ?? null,
+      gender: student.gender,
+      hometownDistrictCode: student.hometownDistrictCode,
+      majorCode: student.majorCode,
       id: student.id,
       studentCode: student.studentCode,
       fullName: student.fullName,
@@ -455,6 +408,40 @@ export class StudentsService {
         { code: 'STUDENT_CODE_EXISTS', message: `MSSV ${studentCode} đã tồn tại.` },
         409,
       )
+    }
+  }
+
+  private profileData(input: StudentInput) {
+    if (
+      input.dateOfBirth !== undefined &&
+      (!/^\d{4}-\d{2}-\d{2}$/.test(input.dateOfBirth) ||
+        Number.isNaN(Date.parse(input.dateOfBirth)) ||
+        new Date(input.dateOfBirth).toISOString().slice(0, 10) !== input.dateOfBirth ||
+        input.dateOfBirth > new Date().toISOString().slice(0, 10))
+    )
+      throw new HttpException(
+        { code: 'INVALID_DATE_OF_BIRTH', message: 'Ngày sinh không hợp lệ.' },
+        400,
+      )
+    if (input.gender !== undefined && !['MALE', 'FEMALE'].includes(input.gender))
+      throw new HttpException({ code: 'INVALID_GENDER', message: 'Giới tính không hợp lệ.' }, 400)
+    const district = profileCatalog.districts.find((row) => row.code === input.hometownDistrictCode)
+    const major = profileCatalog.majors.find((row) => row.code === input.majorCode)
+    if (
+      (input.hometownDistrictCode !== undefined && !district) ||
+      (input.majorCode !== undefined && !major) ||
+      (input.provinceCode !== undefined && district?.provinceCode !== input.provinceCode) ||
+      (input.facultyCode !== undefined && major?.facultyCode !== input.facultyCode)
+    )
+      throw new HttpException(
+        { code: 'INVALID_REFERENCE', message: 'Tỉnh, huyện, khoa hoặc ngành không hợp lệ.' },
+        400,
+      )
+    return {
+      dateOfBirth: input.dateOfBirth === undefined ? undefined : new Date(input.dateOfBirth),
+      gender: input.gender,
+      hometownDistrictCode: input.hometownDistrictCode,
+      majorCode: input.majorCode,
     }
   }
 

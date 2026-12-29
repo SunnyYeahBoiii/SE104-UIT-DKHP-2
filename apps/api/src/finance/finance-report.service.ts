@@ -267,7 +267,10 @@ export class FinanceReportService {
         trainingSystem: true,
         priorityGroups: {
           include: { priorityGroup: true },
-          orderBy: { priorityGroup: { priority: 'desc' } },
+          orderBy: [
+            { priorityGroup: { priority: 'desc' } },
+            { priorityGroup: { discountRate: 'desc' } },
+          ],
         },
       },
     })
@@ -403,7 +406,10 @@ export class FinanceReportService {
         trainingSystem: true,
         priorityGroups: {
           include: { priorityGroup: true },
-          orderBy: { priorityGroup: { priority: 'desc' } },
+          orderBy: [
+            { priorityGroup: { priority: 'desc' } },
+            { priorityGroup: { discountRate: 'desc' } },
+          ],
         },
       },
       orderBy: { studentCode: 'asc' },

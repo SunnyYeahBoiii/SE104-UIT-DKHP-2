@@ -12,6 +12,10 @@ import type { Catalogs, Student, StudentListResponse, StudentPayload } from '@/l
 export function StudentList({ initialQuery }: { initialQuery: string }) {
   const [items, setItems] = useState<Student[]>([])
   const [catalogs, setCatalogs] = useState<Catalogs>({
+    provinces: [],
+    districts: [],
+    faculties: [],
+    majors: [],
     cohorts: [],
     trainingSystems: [],
     priorityGroups: [],
@@ -36,6 +40,10 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
       const data = await api<StudentListResponse>(`/students?${params.toString()}`)
       setItems(data.items)
       setCatalogs({
+        provinces: data.provinces,
+        districts: data.districts,
+        faculties: data.faculties,
+        majors: data.majors,
         cohorts: data.cohorts,
         trainingSystems: data.trainingSystems,
         priorityGroups: data.priorityGroups,
@@ -181,7 +189,14 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
                 </tr>
               ) : (
                 items.map((student) => (
-                  <tr key={student.id} className="border-t border-line">
+                  <tr
+                    key={student.id}
+                    className="cursor-pointer border-t border-line hover:bg-brand-50"
+                    onClick={(event) => {
+                      if (!(event.target as HTMLElement).closest('a'))
+                        router.push(`/staff/students/${student.studentCode}`)
+                    }}
+                  >
                     <td data-label="MSSV" className="p-3 font-mono">
                       <Link
                         href={`/staff/students/${student.studentCode}`}

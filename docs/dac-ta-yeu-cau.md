@@ -157,8 +157,7 @@ còn lại được lưu thẳng trong hệ thống, không tạo phiếu riêng
 | Email _(bổ sung)_:           |     | Đối tượng:                   |     |
 | Khoá tuyển sinh _(bổ sung)_: |     | Hệ đào tạo _(bổ sung)_:      |     |
 
-Các trường Ngày sinh, Giới tính, Quê quán, Ngành học của BM1 gốc không được lưu, vì không qui định đăng ký hay học
-phí nào dùng tới (ADR-0019).
+BM1 bổ sung ngày sinh, giới tính, quê quán (tỉnh/huyện), khoa và ngành theo HS-18, ADR-0024 và ADR-0030. Quê quán dùng để tham khảo.
 
 ### 3.2. BM2 – Danh sách môn học (dữ liệu nền)
 
@@ -432,7 +431,7 @@ Biểu mẫu liên quan: BM1 – Hồ sơ sinh viên.
 
 **Lập hồ sơ.**
 
-- **QĐ08.1** Chỉ Phòng Đào tạo được thêm, sửa, xoá hồ sơ, từng hồ sơ một (QV-01). Không có nhập hàng loạt.
+- **QĐ08.1** Chỉ Phòng Đào tạo được thêm, sửa hồ sơ, từng hồ sơ một (QV-01). Không có nhập hàng loạt.
 - **QĐ08.2** Hồ sơ gồm mã số sinh viên, họ tên, email, khoá tuyển sinh, hệ đào tạo và đối tượng ưu tiên, có thể
   không có đối tượng (QĐ1 đề, HS-11). Khoá chọn từ danh mục của YC09; hệ đào tạo chọn từ dữ liệu nền; đối tượng
   chọn từ danh mục đối tượng ưu tiên (mục 6).
@@ -449,7 +448,7 @@ Biểu mẫu liên quan: BM1 – Hồ sơ sinh viên.
 
 **Cập nhật hồ sơ.**
 
-- **QĐ08.6** Mã số sinh viên không sửa được. Nhập sai mã thì xoá hồ sơ rồi tạo lại (HS-12).
+- **QĐ08.6** Mã số sinh viên không sửa được sau khi tạo (HS-12).
 - **QĐ08.7** Sửa khoá, hệ đào tạo hoặc đối tượng ưu tiên thì **tính lại học phí** (HS-14, HP-12):
   - Nếu có học kỳ đang trong đợt đăng ký (giai đoạn Đăng ký hoặc Điều chỉnh): ghi dòng đảo cho mọi khoản nợ và
     giảm trừ của sinh viên trong học kỳ đó, rồi ghi lại học phí cố định, phụ thu và giảm trừ theo hồ sơ mới.
@@ -460,8 +459,7 @@ Biểu mẫu liên quan: BM1 – Hồ sơ sinh viên.
 
 **Xoá hồ sơ.**
 
-- **QĐ08.9** Chỉ xoá được hồ sơ khi sinh viên chưa có phiếu đăng ký và chưa có dòng sổ cái nào. Xoá hồ sơ thì xoá
-  luôn tài khoản (HS-12, HS-13).
+- **QĐ08.9** UI và API không cung cấp thao tác xóa hồ sơ, bảo toàn tài khoản và lịch sử (HS-12, ADR-0033).
 
 **Đặt lại mật khẩu.**
 
