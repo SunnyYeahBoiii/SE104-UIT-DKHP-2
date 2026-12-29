@@ -15,6 +15,7 @@ describe('staff monitoring policy', () => {
       missingTimetable: [{ code: '20263' }],
       missingFeeSchedules: [{ cohortCode: 'K20', systemCode: 'CLC', count: 2 }],
       fullSectionCount: 1,
+      underfilledClusterCount: 2,
       clashCount: 3,
       underCreditCount: 1,
     })
@@ -22,6 +23,7 @@ describe('staff monitoring policy', () => {
       'MISSING_TIMETABLE',
       'MISSING_FEE_SCHEDULE',
       'FULL_SECTION',
+      'UNDERFILLED_CLUSTER',
       'SCHEDULE_CLASH',
       'UNDER_CREDIT',
     ])
@@ -29,8 +31,9 @@ describe('staff monitoring policy', () => {
     expect(todos[1]!.title).toContain('Khoá 20 · CLC')
     expect(todos[1]!.detail).toContain('Liên hệ Phòng Tài vụ')
     expect(todos[2]!.href).toBe('/staff/registration')
-    expect(todos[3]!.count).toBe(3)
-    expect(todos[4]!.href).toBe('/staff/registration?tab=under-credits')
+    expect(todos[3]).toMatchObject({ count: 2, href: '/staff/registration?tab=underfilled' })
+    expect(todos[4]!.count).toBe(3)
+    expect(todos[5]!.href).toBe('/staff/registration?tab=under-credits')
   })
 
   it('keeps the todo list empty when nothing is pending', () => {
@@ -40,6 +43,7 @@ describe('staff monitoring policy', () => {
         missingTimetable: [],
         missingFeeSchedules: [],
         fullSectionCount: 0,
+        underfilledClusterCount: 0,
         clashCount: 0,
         underCreditCount: 0,
       }),

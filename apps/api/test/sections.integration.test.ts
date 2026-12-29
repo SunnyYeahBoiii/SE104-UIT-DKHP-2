@@ -204,6 +204,55 @@ describe('section editing (integration: Postgres dkhp_w45, phase rules LHP-01/LH
     expect((await auditCount('section.create')) - auditBaseline['section.create']!).toBe(1)
   })
 
+  it('LHP-04: the cluster minimum is set on the LT while the term is in PREPARATION', async () => {
+    const created = await service.create(
+      TERM,
+      sectionBody({ code: 'ZZ.P89', practiceMode: 'SCHEDULED', minEnrollment: 20, meetings: [] }),
+      actor,
+    )
+    remember(created.id)
+    expect((await section('ZZ.P89')).minEnrollment).toBe(20)
+    const editor = await service.editor(TERM)
+    expect(editor.sections.find((item) => item.code === 'ZZ.P89')?.minEnrollment).toBe(20)
+
+    const body = (override: Record<string, unknown>) =>
+      sectionBody({ code: 'ZZ.P89', practiceMode: 'SCHEDULED', meetings: [], ...override })
+    for (const minEnrollment of [0, -1, 1.5, '20'])
+      expect(
+        (await failureOf(service.update(TERM, created.id, body({ minEnrollment }), actor))).response
+          ?.code,
+      ).toBe('MIN_ENROLLMENT_INVALID')
+    expect(
+      (await failureOf(service.update(TERM, created.id, body({ minEnrollment: 51 }), actor)))
+        .response?.fieldErrors?.minEnrollment,
+    ).toContain('50')
+    const group = sectionBody({
+      code: 'ZZ.P89.1',
+      courseCode: 'SE104TH',
+      parentCode: 'ZZ.P89',
+      practiceMode: 'SCHEDULED',
+      minEnrollment: 5,
+    })
+    expect((await failureOf(service.create(TERM, group, actor))).response?.code).toBe(
+      'MIN_ENROLLMENT_ON_GROUP',
+    )
+    await service.update(TERM, created.id, body({ minEnrollment: null }), actor)
+    expect((await section('ZZ.P89')).minEnrollment).toBeNull()
+
+    // Registration has opened on 20262: the threshold is frozen (ADR-0027).
+    const open = await section('ZZ.P96')
+    const locked = await failureOf(
+      service.update(
+        OPEN_TERM,
+        open.id,
+        sectionBody({ code: 'ZZ.P96', note: null, minEnrollment: 10 }),
+        actor,
+      ),
+    )
+    expect(locked.response?.code).toBe('PHASE_LOCKED')
+    expect(locked.response?.fieldErrors).toHaveProperty('minEnrollment')
+  })
+
   it('LHP-01: supports unlimited HT1 groups, each with its own meetings, and HT2 groups without any', async () => {
     const parent = await service.create(
       TERM,

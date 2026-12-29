@@ -6,6 +6,7 @@ import { AttemptType, EnrollmentStatus, TermPhase } from '../generated/prisma/en
 import { PrismaService } from '../prisma/prisma.service'
 import { findClashes, type ClashItem } from '../timetable/timetable-validate'
 import { rosterExcel, underCreditExcel } from './excel'
+import { ClusterCancellationService } from './cluster-cancellation.service'
 import { buildTodos, fillPercent } from './monitoring.policy'
 
 const ATTEMPT_LABELS: Record<AttemptType, string> = {
@@ -35,6 +36,7 @@ export class MonitoringService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
+    private readonly clusters: ClusterCancellationService,
   ) {}
 
   private async term(code: string) {
@@ -80,6 +82,8 @@ export class MonitoringService {
         capacity: section.capacity,
         enrolledCount: section.enrolledCount,
         fillPercent: fillPercent(section.enrolledCount, section.capacity),
+        cancelledAt: section.cancelledAt?.toISOString() ?? null,
+        cancellationReason: section.cancellationReason,
       })),
     }
   }
@@ -101,13 +105,21 @@ export class MonitoringService {
         throw new NotFoundException({ code: 'TERM_NOT_FOUND', message: 'Không tìm thấy học kỳ.' })
       const section = await tx.courseSection.findFirst({
         where: { id: sectionId, offeredCourse: { termId: term.id } },
-        select: { id: true, code: true, capacity: true, enrolledCount: true },
+        select: {
+          id: true,
+          code: true,
+          capacity: true,
+          enrolledCount: true,
+          cancelledAt: true,
+        },
       })
       if (!section)
         throw new NotFoundException({
           code: 'SECTION_NOT_FOUND',
           message: 'Không tìm thấy lớp học phần.',
         })
+      if (section.cancelledAt)
+        fail('SECTION_CANCELLED', `Lớp ${section.code} đã bị huỷ, không sửa sĩ số được.`, 409)
       if (capacity < section.enrolledCount)
         fail(
           'CAPACITY_BELOW_ENROLLED',
@@ -311,10 +323,11 @@ export class MonitoringService {
     let sections: { capacity: number; enrolledCount: number }[] = []
     let offeringCount = 0
     let formCount = 0
+    let underfilledClusterCount = 0
     if (focus) {
-      const [meetings, rows, offerings, forms] = await Promise.all([
+      const [meetings, rows, offerings, forms, underfilled] = await Promise.all([
         this.prisma.meeting.findMany({
-          where: { section: { offeredCourse: { termId: focus.id } } },
+          where: { section: { cancelledAt: null, offeredCourse: { termId: focus.id } } },
           select: {
             id: true,
             dayOfWeek: true,
@@ -327,11 +340,12 @@ export class MonitoringService {
           orderBy: { id: 'asc' },
         }),
         this.prisma.courseSection.findMany({
-          where: { offeredCourse: { termId: focus.id } },
+          where: { cancelledAt: null, offeredCourse: { termId: focus.id } },
           select: { capacity: true, enrolledCount: true },
         }),
         this.prisma.offeredCourse.count({ where: { termId: focus.id } }),
         this.prisma.registrationForm.count({ where: { termId: focus.id } }),
+        this.clusters.underfilled(focus.termCode),
       ])
       const clashItems: ClashItem[] = meetings.map((meeting, index) => ({
         sourceRow: index + 1,
@@ -347,6 +361,7 @@ export class MonitoringService {
       sections = rows
       offeringCount = offerings
       formCount = forms
+      underfilledClusterCount = underfilled.clusters.length
     }
 
     const fullSections = sections.filter(
@@ -362,6 +377,7 @@ export class MonitoringService {
         .map((term) => ({ code: term.termCode })),
       missingFeeSchedules: [...missingFees.values()],
       fullSectionCount: registrationOpen ? fullSections : 0,
+      underfilledClusterCount,
       clashCount,
       underCreditCount: underCredits.length,
     })

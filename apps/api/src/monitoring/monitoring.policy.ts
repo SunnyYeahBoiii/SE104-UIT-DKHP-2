@@ -1,7 +1,12 @@
 /** C.4.1/C.4.8: pure read-model rules shared by the staff overview and monitoring table. */
 
 export type TodoType =
-  'MISSING_TIMETABLE' | 'MISSING_FEE_SCHEDULE' | 'FULL_SECTION' | 'SCHEDULE_CLASH' | 'UNDER_CREDIT'
+  | 'MISSING_TIMETABLE'
+  | 'MISSING_FEE_SCHEDULE'
+  | 'FULL_SECTION'
+  | 'UNDERFILLED_CLUSTER'
+  | 'SCHEDULE_CLASH'
+  | 'UNDER_CREDIT'
 
 export type TodoItem = {
   type: TodoType
@@ -17,6 +22,8 @@ export type TodoInput = {
   missingTimetable: { code: string }[]
   missingFeeSchedules: { cohortCode: string; systemCode: string; count: number }[]
   fullSectionCount: number
+  /** LHP-04: zero outside the cancellation window. */
+  underfilledClusterCount: number
   clashCount: number
   underCreditCount: number
 }
@@ -56,6 +63,15 @@ export function buildTodos(input: TodoInput): TodoItem[] {
       detail: `HK ${input.termCode} · kiểm tra sĩ số trên trang theo dõi đăng ký.`,
       count: input.fullSectionCount,
       href: '/staff/registration',
+    })
+  if (input.underfilledClusterCount > 0)
+    todos.push({
+      type: 'UNDERFILLED_CLUSTER',
+      key: 'underfilled-clusters',
+      title: `${input.underfilledClusterCount} cụm lớp chưa đủ sĩ số tối thiểu`,
+      detail: `HK ${input.termCode} · rà soát và huỷ trước khi bắt đầu Điều chỉnh.`,
+      count: input.underfilledClusterCount,
+      href: '/staff/registration?tab=underfilled',
     })
   if (input.clashCount > 0)
     todos.push({

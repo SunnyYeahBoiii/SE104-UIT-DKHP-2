@@ -325,7 +325,8 @@ export class TimetableService {
     ])
     const lecturerById = new Map(lecturers.map((item) => [item.id, item.lecturerCode]))
 
-    const clashItems = sections.flatMap((section) =>
+    const running = sections.filter((section) => section.cancelledAt === null)
+    const clashItems = running.flatMap((section) =>
       section.meetings.map((meeting) => ({
         sourceRow: section.id,
         classCode: section.code,
@@ -350,7 +351,7 @@ export class TimetableService {
         offeredCourses: offered.length,
         sections: sections.length,
         practiceGroups: sections.filter((section) => section.parentSectionId !== null).length,
-        meetings: clashItems.length,
+        meetings: sections.reduce((sum, section) => sum + section.meetings.length, 0),
       },
       warnings,
       offeredCourses: offered.map((item) => ({

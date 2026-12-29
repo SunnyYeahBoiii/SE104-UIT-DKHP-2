@@ -833,7 +833,7 @@ export class RegistrationService {
           failedId = section.id
           const won = await tx.$executeRaw`
             UPDATE course_section SET enrolled_count = enrolled_count + 1, updated_at = now()
-            WHERE id = ${section.id} AND enrolled_count < capacity`
+            WHERE id = ${section.id} AND enrolled_count < capacity AND cancelled_at IS NULL`
           if (won !== 1) throw new RuleFailure('DK-09', { code: section.code })
         }
         const results: RegistrationResult[] = []
@@ -873,6 +873,7 @@ export class RegistrationService {
   ): Promise<CheckedSection> {
     const detail = { code: section?.code ?? String(sectionId) }
     if (!section || section.offeredCourse.termId !== term.id) throw new RuleFailure('DK-03', detail)
+    if (section.cancelledAt) throw new RuleFailure('DK-03', { ...detail, cancelled: 'true' })
     if (section.trainingSystemId !== student.trainingSystem.id)
       throw new RuleFailure('DK-19', {
         ...detail,
@@ -1012,6 +1013,7 @@ export class RegistrationService {
       where: {
         trainingSystemId: student.trainingSystem.id,
         offeredCourse: { termId: term.id },
+        cancelledAt: null,
       },
       include: {
         lecturer: { select: { fullName: true } },

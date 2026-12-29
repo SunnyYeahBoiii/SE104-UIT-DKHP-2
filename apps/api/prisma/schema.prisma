@@ -347,6 +347,11 @@ model CourseSection {
   enrolledCount         Int           @default(0) @map("enrolled_count")
   parentSectionId       Int?          @map("parent_section_id")
   practiceMode          PracticeMode? @map("practice_mode")
+  /// LHP-04: fewest distinct students the LT–TH cluster needs. Only on the cluster's root; null = not set.
+  minEnrollment         Int?          @map("min_enrollment")
+  /// LHP-02/ADR-0027: set together when the academic office cancels the whole cluster.
+  cancelledAt           DateTime?     @map("cancelled_at") @db.Timestamptz(3)
+  cancellationReason    String?       @map("cancellation_reason")
   createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 

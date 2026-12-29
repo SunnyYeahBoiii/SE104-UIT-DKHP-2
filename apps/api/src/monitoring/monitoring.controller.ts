@@ -2,9 +2,11 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseIntPipe,
   Patch,
+  Post,
   Query,
   Req,
   StreamableFile,
@@ -13,6 +15,7 @@ import {
 import type { Actor } from '../academics/academics.service'
 import { Role } from '../generated/prisma/enums'
 import { Roles, type AuthRequest } from '../auth/auth.guard'
+import { ClusterCancellationService } from './cluster-cancellation.service'
 import { MonitoringService } from './monitoring.service'
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -20,7 +23,10 @@ const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 @Roles(Role.ACADEMIC_OFFICE)
 @Controller('monitor')
 export class MonitoringController {
-  constructor(private readonly monitoring: MonitoringService) {}
+  constructor(
+    private readonly monitoring: MonitoringService,
+    private readonly clusters: ClusterCancellationService,
+  ) {}
 
   private actor(req: AuthRequest): Actor {
     const forwarded = req.headers['x-forwarded-for']
@@ -56,6 +62,23 @@ export class MonitoringController {
     @Req() req: AuthRequest,
   ) {
     return this.monitoring.setCapacity(code, id, body, this.actor(req))
+  }
+
+  @Get(':code/underfilled-clusters')
+  underfilledClusters(@Param('code') code: string) {
+    return this.clusters.underfilled(code)
+  }
+
+  /** LHP-02: `id` may be the LT or any TH group; the whole cluster is cancelled. */
+  @Post(':code/sections/:id/cancel-cluster')
+  @HttpCode(200)
+  cancelCluster(
+    @Param('code') code: string,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: unknown,
+    @Req() req: AuthRequest,
+  ) {
+    return this.clusters.cancel(code, id, body, this.actor(req))
   }
 
   @Get(':code/roster/:sectionCode')

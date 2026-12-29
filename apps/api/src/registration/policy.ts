@@ -26,6 +26,8 @@ export function ruleMessage(rule: RegistrationRule, detail: RuleDetail = {}): st
     case 'DK-02':
       return 'Ngoài khung giờ đăng ký của khoá bạn, hoặc học kỳ không mở đăng ký. Xem thời điểm mở kế tiếp.'
     case 'DK-03':
+      if (detail.cancelled)
+        return `Lớp ${detail.code ?? ''} đã bị huỷ do không đủ sĩ số. Chọn lớp khác còn mở.`
       return `Môn của lớp ${detail.code ?? ''} không mở trong học kỳ này. Quay lại danh sách môn mở.`
     case 'DK-19':
       return `Lớp ${detail.code ?? ''} thuộc hệ ${detail.system ?? ''}, bạn thuộc hệ ${detail.studentSystem ?? ''}. Chọn lớp cùng hệ đào tạo của môn này.`
