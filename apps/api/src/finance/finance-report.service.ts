@@ -1,5 +1,6 @@
 import { HttpException, Injectable } from '@nestjs/common'
 
+import { studentDeadlines, termDeadlines } from '../academics/effective-deadline'
 import { Clock } from '../academics/clock'
 import {
   AttemptType,
@@ -172,6 +173,7 @@ export type ReceiptList = {
 }
 
 export type Bm7Row = {
+  tuitionDeadline: string
   stt: number
   studentCode: string
   fullName: string
@@ -314,7 +316,10 @@ export class FinanceReportService {
             code: chosen.term.termCode,
             name: this.termView(chosen.term).name,
             phase: chosen.term.phase,
-            tuitionDeadline: chosen.term.tuitionDeadline.toISOString(),
+            tuitionDeadline: (
+              (await studentDeadlines(this.prisma, student.id)).get(chosen.term.id) ??
+              chosen.term.tuitionDeadline
+            ).toISOString(),
             bm7: chosen.bm7,
             ledger: await this.ledger(student.id, chosen.term.id),
           }
@@ -421,6 +426,7 @@ export class FinanceReportService {
     })
     const frozenNames = new Map(billing.map((f) => [f.studentId, f.billingDiscountName]))
     const figures = await this.bm7ForTerm(term.id)
+    const deadlines = await termDeadlines(this.prisma, term.id)
     const rows: Bm7Row[] = []
     for (const student of students) {
       const bm7 = figures.get(student.id)
@@ -428,6 +434,7 @@ export class FinanceReportService {
       const priority = student.priorityGroups[0]?.priorityGroup
       rows.push({
         stt: rows.length + 1,
+        tuitionDeadline: (deadlines.get(student.id) ?? term.tuitionDeadline).toISOString(),
         studentCode: student.studentCode,
         fullName: student.fullName,
         cohortCode: student.cohort.code,
@@ -502,8 +509,9 @@ export class FinanceReportService {
     const missing = pairs.filter(
       (pair) => !covered.has(`${pair.cohortId}:${pair.trainingSystemId}`),
     )
-    const overdueCount = values.filter(
-      (bm7) => bm7.outstandingAmount > 0 && now > term.tuitionDeadline,
+    const deadlines = await termDeadlines(this.prisma, term.id)
+    const overdueCount = [...figures].filter(
+      ([id, bm7]) => bm7.outstandingAmount > 0 && now > (deadlines.get(id) ?? term.tuitionDeadline),
     ).length
 
     return {

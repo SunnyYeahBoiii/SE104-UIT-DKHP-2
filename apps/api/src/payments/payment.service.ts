@@ -1,5 +1,6 @@
 import { HttpException, Injectable } from '@nestjs/common'
 
+import { studentDeadlines } from '../academics/effective-deadline'
 import {
   LedgerDirection,
   LedgerEntryType,
@@ -141,6 +142,7 @@ export class PaymentService {
       include: { academicYear: true },
       orderBy: { startDate: 'asc' },
     })
+    const deadlines = await studentDeadlines(this.prisma, student.id)
     const debts: TermDebt[] = []
     for (const term of terms) {
       const bm7 = await this.tuition.bm7(this.prisma, student.id, term.id)
@@ -152,7 +154,7 @@ export class PaymentService {
         outstandingAmount: bm7.outstandingAmount,
         netAmount: bm7.netAmount,
         paidAmount: bm7.paidAmount,
-        tuitionDeadline: term.tuitionDeadline.toISOString(),
+        tuitionDeadline: (deadlines.get(term.id) ?? term.tuitionDeadline).toISOString(),
         phase: term.phase,
       })
     }

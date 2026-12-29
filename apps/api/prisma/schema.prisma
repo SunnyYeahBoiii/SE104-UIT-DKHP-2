@@ -119,6 +119,8 @@ model Student {
   bankTransactions  BankTransaction[]
   takenCourses      TakenCourse[]
 
+  extensionMemberships TuitionExtensionMember[]
+
   @@index([cohortId, trainingSystemId])
   @@map("student")
 }
@@ -244,6 +246,31 @@ enum TermPhase {
   CLOSED
 }
 
+model TuitionExtensionRound {
+  termId   Int                      @map("term_id")
+  roundNo  Int                      @map("round_no")
+  deadline DateTime                 @db.Timestamptz(3)
+  openedAt DateTime?                @map("opened_at") @db.Timestamptz(3)
+  revision Int                      @default(0)
+  term     Term                     @relation(fields: [termId], references: [id], onDelete: Cascade)
+  members  TuitionExtensionMember[]
+
+  @@id([termId, roundNo])
+  @@map("tuition_extension_round")
+}
+
+model TuitionExtensionMember {
+  termId    Int                   @map("term_id")
+  roundNo   Int                   @map("round_no")
+  studentId Int                   @map("student_id")
+  round     TuitionExtensionRound @relation(fields: [termId, roundNo], references: [termId, roundNo], onDelete: Cascade)
+  student   Student               @relation(fields: [studentId], references: [id])
+
+  @@id([termId, roundNo, studentId])
+  @@index([studentId, termId])
+  @@map("tuition_extension_member")
+}
+
 /// HK-02 milestone order is enforced by a CHECK constraint; HK-04 (one term open for registration at a
 /// time) by a unique expression index. Credit limits are copied from system parameters when the term is
 /// created so later parameter changes are not retroactive.
@@ -279,6 +306,9 @@ model Term {
   receipts          Receipt[]
   bankTransactions  BankTransaction[]
   takenCourses      TakenCourse[]
+
+  deadlinesConfirmedAt DateTime? @map("deadlines_confirmed_at") @db.Timestamptz(3)
+  extensionRounds TuitionExtensionRound[]
 
   @@unique([academicYearId, type])
   @@map("term")

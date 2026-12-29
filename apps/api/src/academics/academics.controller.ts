@@ -1,5 +1,7 @@
 import {
   Body,
+  UploadedFile,
+  UseInterceptors,
   Controller,
   Delete,
   Get,
@@ -11,6 +13,9 @@ import {
   Req,
 } from '@nestjs/common'
 
+import { FileInterceptor } from '@nestjs/platform-express'
+import type { ExtensionFile } from './extension-workbook'
+import { TuitionExtensionsService } from './tuition-extensions.service'
 import { Role } from '../generated/prisma/enums'
 import { Roles, type AuthRequest } from '../auth/auth.guard'
 import { AcademicsService, type Actor } from './academics.service'
@@ -18,7 +23,10 @@ import { AcademicsService, type Actor } from './academics.service'
 @Roles(Role.ACADEMIC_OFFICE)
 @Controller('academics')
 export class AcademicsController {
-  constructor(private readonly academics: AcademicsService) {}
+  constructor(
+    private readonly academics: AcademicsService,
+    private readonly extensions: TuitionExtensionsService,
+  ) {}
 
   private actor(req: AuthRequest): Actor {
     const forwarded = req.headers['x-forwarded-for']
@@ -40,6 +48,32 @@ export class AcademicsController {
         400,
       )
     return id
+  }
+
+  @Put('terms/:code/extensions')
+  configure(@Param('code') code: string, @Body() body: unknown, @Req() req: AuthRequest) {
+    return this.extensions.configure(code, body, this.actor(req))
+  }
+
+  @Post('terms/:code/extensions/:round/open')
+  open(@Param('code') code: string, @Param('round') round: string, @Req() req: AuthRequest) {
+    return this.extensions.open(code, Number(round), this.actor(req))
+  }
+
+  @Post('terms/:code/extensions/:round/upload')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 1, fieldSize: 128 },
+    }),
+  )
+  upload(
+    @Param('code') code: string,
+    @Param('round') round: string,
+    @UploadedFile() file: ExtensionFile | undefined,
+    @Body('confirmation') confirmation: string | undefined,
+    @Req() req: AuthRequest,
+  ) {
+    return this.extensions.upload(code, Number(round), file, this.actor(req), confirmation)
   }
 
   @Get('terms')

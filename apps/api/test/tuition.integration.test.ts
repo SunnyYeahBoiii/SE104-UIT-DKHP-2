@@ -257,6 +257,7 @@ describe('tuition writes (integration: Postgres dkhp_w51, isolated fixtures)', (
           termCode: spec.code,
           type: spec.type,
           phase: spec.phase,
+          deadlinesConfirmedAt: new Date(),
           startDate: vn('2026-09-07'),
           ...spec.m,
           minCredits: 0,
