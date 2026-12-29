@@ -103,14 +103,14 @@ describe('BM7 from the ledger — A.7 sample students', () => {
       paid: 500_000,
       due: 14_500_000,
     },
-    // Cancelled IT002.P21's 81k surcharge is reversed, so it is neither a charge nor a payment.
+    // The cancelled IT002.P21 pair (81k + 37k) is reversed, so it is neither a charge nor a payment.
     {
       code: '24520009',
       term: '20262',
-      gross: 15_081_000,
-      net: 15_081_000,
+      gross: 15_118_000,
+      net: 15_118_000,
       paid: 0,
-      due: 15_081_000,
+      due: 15_118_000,
     },
     { code: '24520010', term: '20263', gross: 81_000, net: 81_000, paid: 0, due: 81_000 },
     {
@@ -158,14 +158,18 @@ describe('BM7 from the ledger — A.7 sample students', () => {
     const term = await prisma.term.findUniqueOrThrow({ where: { termCode: '20262' } })
     const rows = await prisma.ledgerEntry.findMany({
       where: { studentId: student.id, termId: term.id },
+      orderBy: { id: 'asc' },
     })
     const surcharges = rows.filter((row) => row.type === LedgerEntryType.SURCHARGE)
     const reversals = rows.filter((row) => row.type === LedgerEntryType.SURCHARGE_REVERSAL)
-    expect(surcharges).toHaveLength(2)
-    expect(reversals).toHaveLength(1)
-    expect(reversals[0]!.relatedEntryId).toBe(surcharges[0]!.id)
-    expect(reversals[0]!.amount).toBe(surcharges[0]!.amount)
-    expect(reversals[0]!.direction).toBe(LedgerDirection.CREDIT)
+    // Two LT–TH pairs were charged; only the cancelled first pair is reversed, row by row.
+    expect(surcharges.map((row) => row.amount)).toEqual([81_000n, 37_000n, 81_000n, 37_000n])
+    expect(reversals).toHaveLength(2)
+    for (const [index, reversal] of reversals.entries()) {
+      expect(reversal.relatedEntryId).toBe(surcharges[index]!.id)
+      expect(reversal.amount).toBe(surcharges[index]!.amount)
+      expect(reversal.direction).toBe(LedgerDirection.CREDIT)
+    }
   })
 
   it('B.4.4: the read model defaults to the nearest unpaid term and orders the ledger newest first', async () => {
