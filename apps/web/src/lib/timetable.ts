@@ -122,6 +122,8 @@ export type EditorSection = Omit<SectionDraft, 'meetings'> & {
   practiceGroupCount: number
   hasWarning: boolean
   canEdit: boolean
+  /** ADR-0035: set once the class is closed; it then takes no edits and no registrations. */
+  closedAt: string | null
 }
 
 export type EditorOffering = {
@@ -148,6 +150,7 @@ export type EditorResponse = {
     phase: TermOption['phase']
     startDate: string
     canEdit: boolean
+    canClose: boolean
     reason: string | null
   }
   options: EditorOptions

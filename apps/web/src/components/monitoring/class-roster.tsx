@@ -72,7 +72,7 @@ export function ClassRoster({ termCode, sectionCode }: { termCode: string; secti
               Hiện dòng đã huỷ
             </label>
             <a
-              aria-label="Xuất Excel BB01"
+              aria-label="Xuất Excel danh sách sinh viên"
               href={exportUrl}
               download
               className={`${buttonClass()} max-md:ml-auto`}

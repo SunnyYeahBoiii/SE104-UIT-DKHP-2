@@ -8,13 +8,13 @@ import { ScheduleGrid } from '@/components/timetable/schedule-grid'
 import { SectionForm } from '@/components/timetable/section-form'
 import { Line } from '@/components/skeletons/primitives'
 import { TimetableBody } from '@/components/skeletons/staff'
+import { CustomDropdown } from '@/components/dropdown'
 import {
   Banner,
   Button,
   Card,
   cellLinkClass,
   ConfirmDialog,
-  fieldClass,
   LoadError,
   Modal,
   PageHeader,
@@ -109,17 +109,15 @@ export function TimetablePage() {
   const [importError, setImportError] = useState('')
   const [issuesOpen, setIssuesOpen] = useState(false)
   const [formError, setFormError] = useState('')
-  const [creditsError, setCreditsError] = useState<{ id: number; message: string } | null>(null)
   const [noTerm, setNoTerm] = useState(false)
-  const [tab, setTab] = useState<'offered' | 'sections' | 'schedule'>('offered')
+  const [tab, setTab] = useState<'sections' | 'schedule'>('sections')
   const [filters, setFilters] = useState({ system: '', course: '', cohort: '', warning: false })
   const [editor, setEditor] = useState<EditorResponse | null>(null)
   const [draft, setDraft] = useState<SectionDraft | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [isNew, setIsNew] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [creditsDraft, setCreditsDraft] = useState<Record<number, string>>({})
-  const [deleteConfirm, setDeleteConfirm] = useState(false)
+  const [closeConfirm, setCloseConfirm] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [originalCode, setOriginalCode] = useState('')
 
@@ -272,7 +270,7 @@ export function TimetablePage() {
     setEditingId(section.id)
     setOriginalCode(section.code)
     setIsNew(false)
-    setDeleteConfirm(false)
+    setCloseConfirm(false)
     setFormError('')
     setDrawerOpen(true)
   }
@@ -283,7 +281,7 @@ export function TimetablePage() {
     setEditingId(null)
     setOriginalCode('')
     setIsNew(true)
-    setDeleteConfirm(false)
+    setCloseConfirm(false)
     setFormError('')
     setDrawerOpen(true)
   }
@@ -327,61 +325,55 @@ export function TimetablePage() {
     }
   }
 
-  const deleteSection = async () => {
+  const closeSection = async () => {
     if (!draft || editingId === null) return
     setSaving(true)
     setFormError('')
     try {
-      await api(`/timetable/${code}/sections/${editingId}`, { method: 'DELETE' })
-      setDeleteConfirm(false)
+      const { students } = await api<{ closed: string[]; students: number }>(
+        `/timetable/${code}/sections/${editingId}/close`,
+        { method: 'POST' },
+      )
+      setCloseConfirm(false)
       setDrawerOpen(false)
       setDraft(null)
-      notifySuccess(`Đã xoá lớp ${originalCode}.`)
-      await refreshAfterWrite(refreshEditor)
-    } catch (cause) {
-      notifyApiError(cause, () => void deleteSection(), `Chưa xoá được lớp ${originalCode}`)
-      if (!isTemporaryError(cause)) setDeleteConfirm(false)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const saveCredits = async (offering: { id: number; code: string }, value: string) => {
-    const credits = Number(value)
-    if (value.trim() === '' || !Number.isInteger(credits) || credits < 0) {
-      setCreditsError({ id: offering.id, message: 'Tín chỉ phải là số nguyên không âm.' })
-      return
-    }
-    setSaving(true)
-    setCreditsError(null)
-    try {
-      await api(`/timetable/${code}/offered-courses/${offering.id}/credits`, {
-        method: 'PATCH',
-        body: JSON.stringify({ credits }),
-      })
-      notifySuccess(`Đã lưu ${credits} tín chỉ cho ${offering.code}.`)
-      await refreshAfterWrite(refreshEditor)
-    } catch (cause) {
-      const message = notifyApiError(
-        cause,
-        () => void saveCredits(offering, value),
-        `Chưa lưu được tín chỉ của ${offering.code}`,
-        true,
+      notifySuccess(
+        students > 0
+          ? `Đã đóng lớp ${originalCode} và xoá lớp khỏi danh sách đăng ký của ${students} sinh viên.`
+          : `Đã đóng lớp ${originalCode}.`,
       )
-      if (message) setCreditsError({ id: offering.id, message })
-      // A refused value was never saved, so the cell goes back to the real one.
-      else if (!isTemporaryError(cause))
-        setCreditsDraft((current) => {
-          const next = { ...current }
-          delete next[offering.id]
-          return next
-        })
+      await refreshAfterWrite(refreshEditor)
+    } catch (cause) {
+      notifyApiError(cause, () => void closeSection(), `Chưa đóng được lớp ${originalCode}`)
+      if (!isTemporaryError(cause)) setCloseConfirm(false)
     } finally {
       setSaving(false)
     }
   }
 
   const sections = editSections
+  const openSections = sections.filter((section) => !section.closedAt)
+  // Closing an LT class closes its practice groups; closing one group closes only that group.
+  const closingGroups = openSections.filter((section) => section.parentCode === originalCode)
+  const closing = openSections.find((section) => section.code === originalCode)
+  const enrolled = [...(closing ? [closing] : []), ...closingGroups].filter(
+    (section) => section.enrolledCount > 0,
+  )
+  const closeMessage = [
+    `Đóng lớp ${originalCode} ở học kỳ ${code}? Sinh viên sẽ không đăng ký được lớp này nữa.`,
+    closingGroups.length
+      ? `Các nhóm thực hành cũng bị đóng: ${closingGroups.map((section) => section.code).join(', ')}.`
+      : '',
+    enrolled.length
+      ? `Lớp sẽ bị xoá khỏi danh sách đăng ký học phần của các sinh viên đang đăng ký: ${enrolled.map((section) => `${section.code} (${section.enrolledCount})`).join(', ')}.`
+      : 'Chưa có sinh viên nào đăng ký.',
+    enrolled.length && closing?.parentCode
+      ? `Các sinh viên này cũng mất lớp lý thuyết ${closing.parentCode}, vì phải đăng ký lý thuyết cùng thực hành.`
+      : '',
+    'Không thể hoàn tác.',
+  ]
+    .filter(Boolean)
+    .join(' ')
   const systems = [...new Set(sections.map((section) => section.systemCode))].sort()
   const courses = [...new Set(sections.map((section) => section.courseCode))].sort()
   const cohorts = [
@@ -399,25 +391,22 @@ export function TimetablePage() {
     <div className="space-y-4 lg:space-y-6">
       <PageHeader
         title="Thời khoá biểu và lớp"
-        description="Nhập thời khoá biểu học kỳ từ tệp Excel của trường; xem môn mở và lớp học phần sau khi nhập."
+        description="Nhập thời khoá biểu học kỳ từ tệp Excel của trường; xem lớp học phần và lịch tổng sau khi nhập."
         actions={
           <div className="flex w-full items-center gap-3 md:w-auto">
             <label className="shrink-0 text-sm font-medium text-ink" htmlFor="timetable-term">
               Học kỳ
             </label>
-            <select
+            <CustomDropdown
               id="timetable-term"
               value={code}
-              onChange={(event) => {
-                setCode(event.target.value)
+              onValueChange={(value) => {
+                setCode(value)
                 setOverview(null)
                 setEditor(null)
                 setError('')
-                setCreditsDraft({})
-                setCreditsError(null)
                 resetImport()
               }}
-              className={fieldClass}
             >
               {terms.length === 0 ? (
                 <option value="">{error ? 'Chưa tải được' : 'Đang tải…'}</option>
@@ -427,7 +416,7 @@ export function TimetablePage() {
                   {term.code} · {PHASE_LABELS[term.phase]}
                 </option>
               ))}
-            </select>
+            </CustomDropdown>
           </div>
         }
       />
@@ -661,7 +650,6 @@ export function TimetablePage() {
           <div role="tablist" aria-label="Bảng thời khoá biểu" className={tabListClass}>
             {(
               [
-                ['offered', `Môn mở (${overview.counts.offeredCourses})`],
                 ['sections', `Lớp học phần (${overview.counts.sections})`],
                 ['schedule', 'Lịch tổng'],
               ] as const
@@ -679,85 +667,13 @@ export function TimetablePage() {
             ))}
           </div>
 
-          {tab === 'offered' ? (
-            <div role="tabpanel" className="overflow-x-auto pt-4">
-              <table className="data-table w-full border-collapse md:min-w-[720px]">
-                <thead className="bg-neutral-50">
-                  <tr>
-                    <th className={TH}>Mã môn</th>
-                    <th className={TH}>Tên môn</th>
-                    <th className={TH}>Loại</th>
-                    <th className={TH}>Tín chỉ kỳ này</th>
-                    <th className={TH}>Mặc định</th>
-                    <th className={TH}>Số lớp</th>
-                    <th className={TH}>Tổng sĩ số</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(editor?.options.offerings ?? []).map((course) => (
-                    <tr key={course.id} className="border-t border-line">
-                      <td data-cell="title" className={`${TD} font-mono`}>
-                        {course.code}
-                      </td>
-                      <td data-label="Tên môn" className={TD}>
-                        {course.name}
-                      </td>
-                      <td data-label="Loại" className={TD}>
-                        {course.type === 'THEORY' ? 'LT' : 'TH'}
-                      </td>
-                      <td data-label="Tín chỉ kỳ này" className={`${TD} tabular font-semibold`}>
-                        {editor?.term.canEdit ? (
-                          <input
-                            aria-label={`Tín chỉ ${course.code}`}
-                            type="number"
-                            min={0}
-                            value={creditsDraft[course.id] ?? String(course.credits)}
-                            onChange={(event) =>
-                              setCreditsDraft({ ...creditsDraft, [course.id]: event.target.value })
-                            }
-                            onBlur={(event) => {
-                              if (event.target.value !== String(course.credits))
-                                void saveCredits(course, event.target.value)
-                            }}
-                            onKeyDown={(event) => {
-                              if (event.key === 'Enter') event.currentTarget.blur()
-                            }}
-                            aria-invalid={creditsError?.id === course.id || undefined}
-                            className="tabular h-11 w-20 rounded-sm border border-neutral-200 bg-surface px-2 text-base aria-invalid:border-danger-600 md:text-sm"
-                          />
-                        ) : (
-                          course.credits
-                        )}
-                        {creditsError?.id === course.id ? (
-                          <p role="alert" className="mt-1 text-xs font-normal text-danger-700">
-                            {creditsError.message}
-                          </p>
-                        ) : null}
-                      </td>
-                      <td data-label="Mặc định" className={`${TD} tabular text-muted`}>
-                        {course.defaultCredits}
-                      </td>
-                      <td data-label="Số lớp" className={`${TD} tabular`}>
-                        {course.sectionCount}
-                      </td>
-                      <td data-label="Tổng sĩ số" className={`${TD} tabular`}>
-                        {sections
-                          .filter((section) => section.courseCode === course.code)
-                          .reduce((sum, section) => sum + section.capacity, 0)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : tab === 'sections' ? (
+          {tab === 'sections' ? (
             <div role="tabpanel" className="space-y-4 pt-4">
               <div className="grid grid-cols-2 items-center gap-3 md:grid-cols-3 xl:grid-cols-[repeat(3,minmax(0,13rem))_auto_1fr]">
-                <select
+                <CustomDropdown
                   aria-label="Lọc theo hệ"
                   value={filters.system}
-                  onChange={(e) => setFilters({ ...filters, system: e.target.value })}
-                  className={fieldClass}
+                  onValueChange={(value) => setFilters({ ...filters, system: value })}
                 >
                   <option value="">Tất cả hệ</option>
                   {systems.map((system) => (
@@ -765,12 +681,11 @@ export function TimetablePage() {
                       {system}
                     </option>
                   ))}
-                </select>
-                <select
+                </CustomDropdown>
+                <CustomDropdown
                   aria-label="Lọc theo môn"
                   value={filters.course}
-                  onChange={(e) => setFilters({ ...filters, course: e.target.value })}
-                  className={fieldClass}
+                  onValueChange={(value) => setFilters({ ...filters, course: value })}
                 >
                   <option value="">Tất cả môn</option>
                   {courses.map((course) => (
@@ -778,12 +693,11 @@ export function TimetablePage() {
                       {course}
                     </option>
                   ))}
-                </select>
-                <select
+                </CustomDropdown>
+                <CustomDropdown
                   aria-label="Lọc theo khoá dành cho"
                   value={filters.cohort}
-                  onChange={(e) => setFilters({ ...filters, cohort: e.target.value })}
-                  className={fieldClass}
+                  onValueChange={(value) => setFilters({ ...filters, cohort: value })}
                 >
                   <option value="">Tất cả khoá</option>
                   {cohorts.map((year) => (
@@ -791,7 +705,7 @@ export function TimetablePage() {
                       {cohortLabel(year)}
                     </option>
                   ))}
-                </select>
+                </CustomDropdown>
                 <label className="inline-flex min-h-11 items-center gap-2 text-sm text-ink">
                   <input
                     type="checkbox"
@@ -832,7 +746,12 @@ export function TimetablePage() {
                     {filtered.map((section) => (
                       <tr key={section.id} className="border-t border-line">
                         <td data-cell="title" className={`${TD} font-mono`}>
-                          {section.code}
+                          {section.code}{' '}
+                          {section.closedAt ? (
+                            <span className="ml-1 rounded-sm bg-neutral-100 px-2 py-1 font-sans text-xs whitespace-nowrap text-muted">
+                              Đã đóng
+                            </span>
+                          ) : null}
                         </td>
                         <td data-label="Môn" className={TD}>
                           {section.courseCode}
@@ -877,16 +796,20 @@ export function TimetablePage() {
                           )}
                         </td>
                         <td data-cell="actions" className={TD}>
-                          <Button variant="link" onClick={() => openSection(section)}>
-                            Sửa
-                          </Button>
-                          <Link
-                            aria-label={`BB01 ${section.code}`}
-                            href={`/staff/sections/${section.code}?term=${code}`}
-                            className={`ml-3 ${cellLinkClass}`}
-                          >
-                            BB01
-                          </Link>
+                          <div className="flex items-center gap-4 whitespace-nowrap">
+                            {section.closedAt ? null : (
+                              <Button variant="link" onClick={() => openSection(section)}>
+                                Sửa
+                              </Button>
+                            )}
+                            <Link
+                              aria-label={`Danh sách sinh viên ${section.code}`}
+                              href={`/staff/sections/${section.code}?term=${code}`}
+                              className={cellLinkClass}
+                            >
+                              Danh sách sinh viên
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -902,7 +825,7 @@ export function TimetablePage() {
           ) : (
             <div role="tabpanel" className="pt-4">
               <ScheduleGrid
-                sections={sections}
+                sections={openSections}
                 rooms={editor?.options.rooms ?? []}
                 lecturers={editor?.options.lecturers ?? []}
               />
@@ -932,22 +855,22 @@ export function TimetablePage() {
           error={formError}
           onClose={() => {
             setDrawerOpen(false)
-            setDeleteConfirm(false)
+            setCloseConfirm(false)
           }}
           onChange={changeDraft}
           onSave={() => void saveSection()}
-          onDelete={isNew ? undefined : () => setDeleteConfirm(true)}
+          onCloseSection={!isNew && editor?.term.canClose ? () => setCloseConfirm(true) : undefined}
         />
       ) : null}
 
-      {deleteConfirm && draft ? (
+      {closeConfirm && draft ? (
         <ConfirmDialog
-          title="Xoá lớp học phần"
-          message={`Xoá lớp ${originalCode} khỏi học kỳ ${code}? Không thể hoàn tác.`}
-          confirmLabel="Xoá lớp"
+          title="Đóng lớp học phần"
+          message={closeMessage}
+          confirmLabel="Đóng lớp"
           busy={saving}
-          onConfirm={() => void deleteSection()}
-          onCancel={() => setDeleteConfirm(false)}
+          onConfirm={() => void closeSection()}
+          onCancel={() => setCloseConfirm(false)}
         />
       ) : null}
 

@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react'
 
 import { TodoList } from '@/components/todo-list'
 import { FinanceOverviewBody } from '@/components/skeletons/staff'
-import { Card, fieldClass, LoadError, PageHeader, StatCard, StatGrid } from '@/components/ui'
+import { CustomDropdown } from '@/components/dropdown'
+import { Card, LoadError, PageHeader, StatCard, StatGrid } from '@/components/ui'
 import { api } from '@/lib/auth'
 import { EMPTY_FILTERS, type FinanceFilters, type FinanceOverview } from '@/lib/finance'
 import { money } from '@/lib/tuition'
@@ -45,15 +46,15 @@ export function FinanceOverview() {
       <PageHeader
         title="Tổng quan thu học phí"
         actions={
-          <select
+          <CustomDropdown
             aria-label="Chọn học kỳ tổng quan"
             value={termCode}
-            onChange={(event) => {
-              setTermCode(event.target.value)
+            onValueChange={(value) => {
+              setTermCode(value)
               setOverview(null)
               setError('')
             }}
-            className={`${fieldClass} md:w-72`}
+            className="md:w-72"
           >
             {filters.terms.length === 0 ? <option value={termCode}>Học kỳ hiện tại</option> : null}
             {filters.terms.map((term) => (
@@ -61,7 +62,7 @@ export function FinanceOverview() {
                 {term.name} · {term.code}
               </option>
             ))}
-          </select>
+          </CustomDropdown>
         }
       />
       {error ? <LoadError>{error}</LoadError> : null}
@@ -190,7 +191,7 @@ export function FinanceOverview() {
                   className="inline-flex min-h-11 items-center font-medium text-brand-700 underline"
                   href={`/staff/bm7?termCode=${overview.term.code}`}
                 >
-                  Xem BM7
+                  Xem báo cáo công nợ
                 </Link>
               </p>
             </TodoList>

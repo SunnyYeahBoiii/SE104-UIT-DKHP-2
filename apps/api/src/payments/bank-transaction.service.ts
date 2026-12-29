@@ -15,6 +15,8 @@ export type TransactionRow = {
   gateway: string
   accountNumber: string
   transactionDate: string
+  receivedAt: string
+  source: 'WEBHOOK' | 'RECONCILIATION'
   code: string | null
   content: string
   referenceCode: string | null
@@ -61,6 +63,8 @@ export function transactionRow(row: FullRow): TransactionRow {
     gateway: row.gateway,
     accountNumber: row.accountNumber,
     transactionDate: row.transactionDate.toISOString(),
+    receivedAt: row.receivedAt.toISOString(),
+    source: row.reconciliationRunId ? 'RECONCILIATION' : 'WEBHOOK',
     code: row.code,
     content: row.content,
     referenceCode: row.referenceCode,

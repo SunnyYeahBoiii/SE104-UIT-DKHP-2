@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 
 import { Line, SkeletonRows } from '@/components/skeletons/primitives'
 import { RECEIPT_COLUMNS } from '@/components/skeletons/staff'
+import { CustomDropdown } from '@/components/dropdown'
 import {
   Button,
   Card,
@@ -69,11 +70,10 @@ export function ReceiptsPage() {
         <div className="grid grid-cols-2 gap-3 max-md:*:first:col-span-2 md:grid-cols-6 md:*:col-span-2 md:*:nth-4:col-span-3 md:*:nth-5:col-span-3 xl:grid-cols-5 xl:*:col-span-1!">
           <label className="space-y-1">
             <span className="block text-sm font-medium text-ink">Học kỳ</span>
-            <select
+            <CustomDropdown
               aria-label="Lọc theo học kỳ"
-              className={fieldClass}
               value={termCode}
-              onChange={(event) => setTermCode(event.target.value)}
+              onValueChange={(value) => setTermCode(value)}
             >
               <option value="">Tất cả</option>
               {filters.terms.map((term) => (
@@ -81,28 +81,26 @@ export function ReceiptsPage() {
                   {term.name} · {term.code}
                 </option>
               ))}
-            </select>
+            </CustomDropdown>
           </label>
           <label className="space-y-1">
             <span className="block text-sm font-medium text-ink">Kênh thu</span>
-            <select
+            <CustomDropdown
               aria-label="Lọc theo kênh thu"
-              className={fieldClass}
               value={channel}
-              onChange={(event) => setChannel(event.target.value)}
+              onValueChange={(value) => setChannel(value)}
             >
               <option value="">Tất cả</option>
               <option value="COUNTER">Tại quầy</option>
               <option value="BANK_TRANSFER">Chuyển khoản</option>
-            </select>
+            </CustomDropdown>
           </label>
           <label className="space-y-1">
             <span className="block text-sm font-medium text-ink">Người thu</span>
-            <select
+            <CustomDropdown
               aria-label="Lọc theo người thu"
-              className={fieldClass}
               value={collectorId}
-              onChange={(event) => setCollectorId(event.target.value)}
+              onValueChange={(value) => setCollectorId(value)}
             >
               <option value="">Tất cả</option>
               {filters.collectors.map((person) => (
@@ -110,7 +108,7 @@ export function ReceiptsPage() {
                   {person.fullName}
                 </option>
               ))}
-            </select>
+            </CustomDropdown>
           </label>
           <label className="space-y-1">
             <span className="block text-sm font-medium text-ink">Từ ngày</span>

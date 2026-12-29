@@ -1033,12 +1033,12 @@ giá trị cũ."
     lịch"). Mục **Nhóm thực hành** liệt kê nhóm con `.1`, `.2`… (không giới hạn số nhóm), mỗi nhóm có sĩ số và
     giảng viên riêng; HT1 thì mỗi nhóm có buổi học, HT2 thì không. Nút "Sao chép lịch nhóm trước, lùi một tuần"
     để tạo nhóm học xen kẽ;
-  - xoá lớp, xoá nhóm, xoá buổi.
+  - đóng lớp, đóng nhóm, xoá buổi.
 - Từ **Đăng ký** trở đi:
   - chỉ sửa được sĩ số tối đa (không thấp hơn số đã đăng ký) và điền giảng viên hoặc phòng **còn trống**;
   - mọi trường khác khoá, banner thông tin "Từ giai đoạn Đăng ký chỉ sửa được sĩ số và điền giảng viên, phòng
     còn trống";
-  - không có nút thêm hay xoá lớp.
+  - không có nút thêm lớp; nút Đóng lớp còn dùng được tới trước giai đoạn Điều chỉnh.
 - **Cảnh báo trùng phòng / trùng giảng viên:** viền warning inline tại buổi bị trùng, nêu lớp trùng. Không chặn
   lưu.
 

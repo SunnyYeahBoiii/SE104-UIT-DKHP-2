@@ -75,7 +75,7 @@ export const MONITOR_COLUMNS: SkeletonColumn[] = [
   { label: 'Giảng viên', width: 8 },
   { label: 'Đã đăng ký / Sĩ số', width: 10, kind: 'progress' },
   { label: 'Sửa sĩ số', width: 5, kind: 'input' },
-  { label: 'BB01', width: 2.5, kind: 'link' },
+  { label: 'Danh sách sinh viên', width: 6, kind: 'link' },
 ]
 
 export const UNDER_CREDIT_COLUMNS: SkeletonColumn[] = [
@@ -123,14 +123,19 @@ const FEE_COLUMNS: SkeletonColumn[] = [
   { label: 'Thao tác', width: 5, cell: 'actions', kind: 'button' },
 ]
 
-const OFFERED_COLUMNS: SkeletonColumn[] = [
-  { label: 'Mã môn', width: 4, cell: 'title' },
-  { label: 'Tên môn', width: 13 },
-  { label: 'Loại', width: 4 },
-  { label: 'Tín chỉ kỳ này', width: 5, kind: 'input' },
-  { label: 'Mặc định', width: 2 },
-  { label: 'Số lớp', width: 2 },
-  { label: 'Tổng sĩ số', width: 2.5 },
+const SECTION_COLUMNS: SkeletonColumn[] = [
+  { label: 'Mã lớp', width: 6, cell: 'title' },
+  { label: 'Môn', width: 4 },
+  { label: 'Hệ', width: 3 },
+  { label: 'Giảng viên', width: 5 },
+  { label: 'Sĩ số', width: 2 },
+  { label: 'Đã đăng ký', width: 2 },
+  { label: 'Khoá dành cho', width: 3 },
+  { label: 'Ngôn ngữ', width: 2 },
+  { label: 'Buổi học', width: 2 },
+  { label: 'Hình thức', width: 5 },
+  { label: 'Cảnh báo', width: 2 },
+  { label: 'Thao tác', width: 11, cell: 'actions', kind: 'link' },
 ]
 
 const BM7_COLUMNS: SkeletonColumn[] = [
@@ -416,7 +421,7 @@ function Bm7Skeleton() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Báo cáo công nợ (BM7)"
+        title="Báo cáo công nợ"
         actions={
           <>
             <ButtonSkeleton className="w-36" />
@@ -458,7 +463,7 @@ export function DebtBody() {
         <Skeleton className="mt-4 h-11 w-full rounded-sm md:w-96" />
       </Card>
       <Card>
-        <h2 className={`mb-3 ${H2}`}>Tóm tắt BM7 theo học kỳ</h2>
+        <h2 className={`mb-3 ${H2}`}>Tóm tắt công nợ theo học kỳ</h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {['Số tiền đăng ký', 'Số tiền phải đóng', 'Đã thanh toán', 'Số tiền còn lại'].map(
             (label) => (
@@ -539,19 +544,6 @@ export function FinanceSettingsBody() {
           minWidth="md:min-w-[760px]"
         />
       </Card>
-      <Card className="space-y-4">
-        <div>
-          <h2 className={H2}>Tài khoản nhận học phí</h2>
-          <p className="mt-1 text-sm text-muted">
-            Mã QR học phí và webhook SePay kiểm tra tài khoản này.
-          </p>
-        </div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1.6fr] tablet:[&>:last-child]:col-span-2">
-          <FieldSkeleton label="Ngân hàng" tall />
-          <FieldSkeleton label="Số tài khoản" tall />
-          <FieldSkeleton label="Chủ tài khoản" tall />
-        </div>
-      </Card>
     </LoadingRegion>
   )
 }
@@ -561,24 +553,11 @@ function FinanceSettingsSkeleton() {
     <div className={PAGE}>
       <PageHeader
         title="Bảng phí và tham số"
-        description="Phòng Tài vụ quản lý đơn giá, bảng phí và tài khoản nhận học phí. Mọi thay đổi đều có xác nhận và được ghi vào nhật ký kiểm toán."
+        description="Phòng Tài vụ quản lý đơn giá và bảng phí. Mọi thay đổi đều có xác nhận và được ghi vào nhật ký kiểm toán."
       />
       <FinanceSettingsBody />
     </div>
   )
-}
-
-/** Rows of "receipts in this shift"; the heading and total belong to the page. */
-export function ShiftReceiptsSkeleton() {
-  return times(4).map((row) => (
-    <div key={row} aria-hidden="true" className="flex items-center justify-between gap-3 px-4 py-3">
-      <div className="min-w-0 flex-1">
-        <Line className="w-28" />
-        <Line size="xs" className="w-4/5" />
-      </div>
-      <Line className="w-20" />
-    </div>
-  ))
 }
 
 export function CounterStudentSkeleton() {
@@ -636,15 +615,6 @@ function CounterSkeleton() {
             <Line size="xs" className="w-60" />
           </div>
         </Card>
-        <div className="min-w-0 space-y-2">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-sm font-semibold text-ink">Phiếu thu ca này</h2>
-            <Line className="w-20" />
-          </div>
-          <Card flush className="divide-y divide-line">
-            <ShiftReceiptsSkeleton />
-          </Card>
-        </div>
       </div>
     </LoadingRegion>
   )
@@ -897,7 +867,7 @@ export function TimetableBody() {
     <LoadingRegion label="Đang tải thời khoá biểu…">
       <Card>
         <div className={tabListClass}>
-          {['Môn mở', 'Lớp học phần', 'Lịch tổng'].map((label, index) => (
+          {['Lớp học phần', 'Lịch tổng'].map((label, index) => (
             <span key={label} className={`inline-flex items-center ${tabClass(index === 0)}`}>
               {label}
             </span>
@@ -905,7 +875,7 @@ export function TimetableBody() {
         </div>
         <div className="pt-4">
           <TableSkeleton
-            columns={OFFERED_COLUMNS}
+            columns={SECTION_COLUMNS}
             headClass="bg-neutral-50 uppercase tracking-wide"
             minWidth="md:min-w-[720px]"
           />
@@ -920,7 +890,7 @@ function TimetableSkeleton() {
     <div className={PAGE}>
       <PageHeader
         title="Thời khoá biểu và lớp"
-        description="Nhập thời khoá biểu học kỳ từ tệp Excel của trường; xem môn mở và lớp học phần sau khi nhập."
+        description="Nhập thời khoá biểu học kỳ từ tệp Excel của trường; xem lớp học phần và lịch tổng sau khi nhập."
         actions={<Skeleton className="h-11 w-full rounded-sm md:w-64" />}
       />
       <Card>

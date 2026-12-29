@@ -8,11 +8,14 @@ import Redis from 'ioredis'
 
 import type { Prisma } from '../src/generated/prisma/client'
 import { AttemptType } from '../src/generated/prisma/enums'
+import { Clock } from '../src/academics/clock'
+import { MonitoringService } from '../src/monitoring/monitoring.service'
 import { RegistrationIdempotency } from '../src/registration/idempotency'
 import { RegistrationClock, RegistrationService } from '../src/registration/registration.service'
 import { PrismaService } from '../src/prisma/prisma.service'
 import { DEMO_NOW } from '../prisma/seed/scenarios'
 import { ReceivingAccountService } from '../src/finance/receiving-account.service'
+import { SectionsService } from '../src/timetable/sections.service'
 import { TuitionService } from '../src/tuition/tuition.service'
 import { addCoursesToFixtureSnapshot } from './fixtures/course-catalog'
 import { clearRegistrationRateLimits } from './fixtures/rate-limit'
@@ -26,8 +29,10 @@ class FakeClock extends RegistrationClock {
 const suffix = randomUUID().slice(0, 6)
 const code = `ZY${suffix}`
 const numberBase = 42000000 + (parseInt(suffix, 16) % 10000) * 100
-/** Users 0–9 belong to single-student cases; the rest race for the pair in the last test. */
+/** Users 0–9 belong to single-student cases; the next RACERS race for the pair in the last test. */
 const RACERS = 40
+/** Two students for the closing cases, then five who register while a class closes. */
+const CLOSERS = 7
 
 describe('practice sections and retake split (integration: Postgres dkhp_w47 + Redis 15)', () => {
   let prisma: PrismaService
@@ -72,14 +77,14 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
       prisma,
       new FakeClock(),
       idempotency,
-      new TuitionService(prisma, new ReceivingAccountService(prisma)),
+      new TuitionService(prisma, new ReceivingAccountService()),
     )
     termId = (await prisma.term.findUniqueOrThrow({ where: { termCode: '20262' } })).id
     const cqui = await prisma.trainingSystem.findUniqueOrThrow({ where: { code: 'CQUI' } })
     const k19 = await prisma.cohort.findUniqueOrThrow({ where: { code: 'K19' } })
 
     const users = await prisma.user.createManyAndReturn({
-      data: Array.from({ length: 10 + RACERS }, (_, index) => ({
+      data: Array.from({ length: 10 + RACERS + CLOSERS }, (_, index) => ({
         username: `ps${suffix}${index}`,
         passwordHash: 'not-used',
         fullName: `Sinh viên thử nghiệm ${index}`,
@@ -565,7 +570,7 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
       failing,
       new FakeClock(),
       idempotency,
-      new TuitionService(prisma, new ReceivingAccountService(prisma)),
+      new TuitionService(prisma, new ReceivingAccountService()),
     )
 
     const result = await broken.register(userIds[8]!, key(), { sectionIds: [standalone, ...pair] })
@@ -587,6 +592,148 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
     expect(retried.results.map((item) => item.ok)).toEqual([true, true])
   })
 
+  describe('ADR-0035: closing a class', () => {
+    const actor = { userId: 1, requestId: `close-${suffix}`, ip: '203.0.113.45' }
+    const reason = (closed: string) => `Phòng Đào tạo đã đóng lớp ${code}.${closed}`
+    const first = 10 + RACERS
+    const second = first + 1
+    let sections: SectionsService
+    let theory: number
+    let groupOne: number
+    let groupTwo: number
+
+    const codeOf = async (promise: Promise<unknown>) => {
+      try {
+        await promise
+      } catch (error) {
+        return (error as { response?: { code?: string } }).response?.code
+      }
+      return undefined
+    }
+    const add = async (name: string, parentSectionId: number | null = null) =>
+      (
+        await prisma.courseSection.create({
+          data: {
+            offeredCourseId: parentSectionId === null ? theoryOfferedId : practiceOfferedId,
+            trainingSystemId: (
+              await prisma.trainingSystem.findUniqueOrThrow({ where: { code: 'CQUI' } })
+            ).id,
+            code: `${code}.${name}`,
+            capacity: 5,
+            parentSectionId,
+          },
+        })
+      ).id
+
+    beforeAll(async () => {
+      sections = new SectionsService(prisma, service)
+      theory = await add('X')
+      groupOne = await add('X.1', theory)
+      groupTwo = await add('X.2', theory)
+      for (const [user, group] of [
+        [first, groupOne],
+        [second, groupTwo],
+      ] as const) {
+        const result = await service.register(userIds[user]!, key(), {
+          sectionIds: [theory, group],
+        })
+        expect(result.results.map((row) => row.ok)).toEqual([true, true])
+      }
+    })
+
+    it('closing one group drops its students from the group and the LT, and leaves the others', async () => {
+      const tuition = new TuitionService(prisma, new ReceivingAccountService())
+      const preview = async () =>
+        (await tuition.overview(userIds[first]!, '20262')).selected?.preview
+      expect((await preview())?.netAmount).toBeGreaterThan(0)
+
+      expect(await sections.close('20262', groupOne, actor)).toEqual({
+        closed: [`${code}.X.1`],
+        students: 1,
+      })
+      expect(await Promise.all([theory, groupOne, groupTwo].map(seats))).toEqual([1, 0, 1])
+
+      const dropped = await service.overview(userIds[first]!, {})
+      expect(dropped.form.rows).toHaveLength(0)
+      expect(
+        dropped.form.cancelled.map((row) => [row.sectionCode, row.cancellationReason]).sort(),
+      ).toEqual([
+        [`${code}.X`, reason('X.1')],
+        [`${code}.X.1`, reason('X.1')],
+      ])
+      expect((await preview())?.netAmount ?? 0).toBe(0)
+      expect((await service.overview(userIds[second]!, {})).form.rows).toHaveLength(2)
+
+      const listed = dropped.sections.map((row) => row.id)
+      expect(listed).toContain(groupTwo)
+      expect(listed).not.toContain(groupOne)
+    })
+
+    it('a closed class refuses registration, edits, capacity changes and a second closing', async () => {
+      const refused = await service.register(userIds[first]!, key(), {
+        sectionIds: [theory, groupOne],
+      })
+      const row = refused.results.find((item) => item.sectionId === groupOne)
+      expect(row).toMatchObject({ ok: false, code: 'DK-03', exit: 'Chọn lớp khác của môn này' })
+      expect(row?.message).toContain('đã được Phòng Đào tạo đóng')
+      expect(await seats(theory)).toBe(1)
+
+      expect(await codeOf(sections.update('20262', groupOne, {}, actor))).toBe('SECTION_CLOSED')
+      expect(await codeOf(sections.close('20262', groupOne, actor))).toBe('SECTION_CLOSED')
+      const monitoring = new MonitoringService(prisma, new Clock())
+      expect(await codeOf(monitoring.setCapacity('20262', groupOne, { capacity: 9 }, actor))).toBe(
+        'SECTION_CLOSED',
+      )
+
+      // The other group is still open to the student who lost the closed one.
+      const moved = await service.register(userIds[first]!, key(), {
+        sectionIds: [theory, groupTwo],
+      })
+      expect(moved.results.map((item) => item.ok)).toEqual([true, true])
+    })
+
+    it('closing the LT closes its open groups and records who lost the class', async () => {
+      expect(await sections.close('20262', theory, actor)).toEqual({
+        closed: [`${code}.X`, `${code}.X.2`],
+        students: 2,
+      })
+      expect(await Promise.all([theory, groupOne, groupTwo].map(seats))).toEqual([0, 0, 0])
+      for (const user of [first, second]) {
+        const view = await service.overview(userIds[user]!, {})
+        expect(view.form.rows).toHaveLength(0)
+        expect(view.sections.map((row) => row.id)).not.toContain(theory)
+        expect(view.form.cancelled.at(-1)?.cancellationReason).toBe(reason('X'))
+      }
+      const audit = await prisma.auditLog.findFirstOrThrow({
+        where: { action: 'section.close', entityId: String(theory) },
+      })
+      const payload = audit.payload as { codes: string[]; studentIds: number[] }
+      expect(payload.codes).toEqual([`${code}.X`, `${code}.X.2`])
+      expect([...payload.studentIds].sort((a, b) => a - b)).toEqual([
+        studentIds[first]!,
+        studentIds[second]!,
+      ])
+      const editor = await sections.editor('20262')
+      expect(editor.sections.find((row) => row.id === theory)?.closedAt).toBeTruthy()
+    })
+
+    it('students registering while the class closes never keep a seat in it', async () => {
+      const lt = await add('Y')
+      const group = await add('Y.1', lt)
+      const racers = userIds.slice(first + 2)
+      await Promise.all([
+        ...racers.map((userId) => service.register(userId, key(), { sectionIds: [lt, group] })),
+        sections.close('20262', lt, actor),
+      ])
+      expect(await Promise.all([lt, group].map(seats))).toEqual([0, 0])
+      expect(
+        await prisma.enrollment.count({
+          where: { sectionId: { in: [lt, group] }, status: 'REGISTERED' },
+        }),
+      ).toBe(0)
+    })
+  })
+
   it('NFR-03/DK-11: students racing for one LT and its groups never keep half a pair', async () => {
     // Same pool setting as the 200-student race: measure allocation, not the pool wait limit.
     const raceDb = new PrismaService(10_000)
@@ -594,9 +741,9 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
       raceDb,
       new FakeClock(),
       idempotency,
-      new TuitionService(raceDb, new ReceivingAccountService(raceDb)),
+      new TuitionService(raceDb, new ReceivingAccountService()),
     )
-    const racers = userIds.slice(10)
+    const racers = userIds.slice(10, 10 + RACERS)
     const sectionIds = [race.theory, race.small, race.large]
     const assertPaired = async () => {
       const rows = await prisma.enrollment.findMany({

@@ -6,15 +6,8 @@ import { PrismaService } from '../prisma/prisma.service'
 import { carryAfterLateBilling } from '../tuition/balance-carry'
 import { billFinalized } from '../tuition/credit-pricing'
 import {
-  BANK_ACCOUNT_KEY,
-  ReceivingAccountService,
-  type ReceivingAccount,
-} from './receiving-account.service'
-import {
-  bankAccountInput,
   creditRateInput,
   feeScheduleInput,
-  type BankAccountInput,
   type CreditRateInput,
   type FeeScheduleInput,
 } from './finance.validation'
@@ -63,8 +56,6 @@ export type FinanceSettings = {
   defaults: CreditRateInput
   feeSchedules: FeeScheduleRow[]
   missingFeeSchedules: MissingFeeScheduleRow[]
-  receivingAccount: ReceivingAccount
-  receivingAccountManaged: boolean
   tuitionDeadlines: {
     phase: string
     feeLockedAt: string | null
@@ -90,72 +81,60 @@ const pairKey = (cohortId: number, trainingSystemId: number) => `${cohortId}:${t
 
 @Injectable()
 export class FinanceService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly accounts: ReceivingAccountService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   actor(req: AuthRequest): Actor {
     return { actorId: req.auth!.session.userId, requestId: req.requestId }
   }
 
   async list(): Promise<FinanceSettings> {
-    const [
-      parameters,
-      schedules,
-      studentPairs,
-      terms,
-      logs,
-      receivingAccount,
-      cohorts,
-      trainingSystems,
-    ] = await Promise.all([
-      this.prisma.systemParameter.findMany({
-        where: { key: { in: [THEORY_KEY, PRACTICE_KEY] } },
-      }),
-      this.prisma.feeSchedule.findMany({
-        include: {
-          cohort: true,
-          trainingSystem: true,
-        },
-        orderBy: [{ cohort: { admissionYear: 'asc' } }, { trainingSystem: { code: 'asc' } }],
-      }),
-      this.prisma.student.groupBy({
-        by: ['cohortId', 'trainingSystemId'],
-        _count: { _all: true },
-      }),
-      this.prisma.term.findMany({
-        select: {
-          id: true,
-          termCode: true,
-          type: true,
-          tuitionDeadline: true,
-          phase: true,
-          feeLockedAt: true,
-          fees: { include: { cohort: true, trainingSystem: true } },
-          registrationForms: {
-            where: { finalizedAt: { not: null }, billedAt: null, billingCohortId: { not: null } },
-            select: { billingCohortId: true, billingSystemId: true },
+    const [parameters, schedules, studentPairs, terms, logs, cohorts, trainingSystems] =
+      await Promise.all([
+        this.prisma.systemParameter.findMany({
+          where: { key: { in: [THEORY_KEY, PRACTICE_KEY] } },
+        }),
+        this.prisma.feeSchedule.findMany({
+          include: {
+            cohort: true,
+            trainingSystem: true,
           },
-        },
-        orderBy: { termCode: 'asc' },
-      }),
-      this.prisma.auditLog.findMany({
-        where: { entityType: { in: ['FeeSchedule', 'SystemParameter', 'TermFee'] } },
-        include: { actor: { select: { fullName: true } } },
-        orderBy: { createdAt: 'desc' },
-        take: 30,
-      }),
-      this.accounts.current(),
-      this.prisma.cohort.findMany({
-        select: { id: true, code: true },
-        orderBy: { admissionYear: 'asc' },
-      }),
-      this.prisma.trainingSystem.findMany({
-        select: { id: true, code: true },
-        orderBy: { code: 'asc' },
-      }),
-    ])
+          orderBy: [{ cohort: { admissionYear: 'asc' } }, { trainingSystem: { code: 'asc' } }],
+        }),
+        this.prisma.student.groupBy({
+          by: ['cohortId', 'trainingSystemId'],
+          _count: { _all: true },
+        }),
+        this.prisma.term.findMany({
+          select: {
+            id: true,
+            termCode: true,
+            type: true,
+            tuitionDeadline: true,
+            phase: true,
+            feeLockedAt: true,
+            fees: { include: { cohort: true, trainingSystem: true } },
+            registrationForms: {
+              where: { finalizedAt: { not: null }, billedAt: null, billingCohortId: { not: null } },
+              select: { billingCohortId: true, billingSystemId: true },
+            },
+          },
+          orderBy: { termCode: 'asc' },
+        }),
+        this.prisma.auditLog.findMany({
+          where: { entityType: { in: ['FeeSchedule', 'SystemParameter', 'TermFee'] } },
+          include: { actor: { select: { fullName: true } } },
+          orderBy: { createdAt: 'desc' },
+          take: 30,
+        }),
+        this.prisma.cohort.findMany({
+          select: { id: true, code: true },
+          orderBy: { admissionYear: 'asc' },
+        }),
+        this.prisma.trainingSystem.findMany({
+          select: { id: true, code: true },
+          orderBy: { code: 'asc' },
+        }),
+      ])
 
     const defaults = {
       theoryCreditRate: Number(parameters.find((item) => item.key === THEORY_KEY)?.value ?? 27000),
@@ -217,12 +196,6 @@ export class FinanceService {
       trainingSystems,
       feeSchedules,
       missingFeeSchedules,
-      receivingAccount,
-      receivingAccountManaged: Boolean(
-        process.env.SEPAY_BANK_GATEWAY &&
-        process.env.SEPAY_BANK_ACCOUNT_NUMBER &&
-        process.env.SEPAY_BANK_ACCOUNT_NAME,
-      ),
       tuitionDeadlines: terms.map((term) => {
         const keys = !term.feeLockedAt
           ? covered
@@ -434,50 +407,6 @@ export class FinanceService {
           snapshot,
         )
         return this.feeRow(tx, saved.id)
-      })
-    } catch (error) {
-      this.handleError(error)
-    }
-  }
-
-  async updateReceivingAccount(body: unknown, actor: Actor): Promise<ReceivingAccount> {
-    if (
-      process.env.SEPAY_BANK_GATEWAY &&
-      process.env.SEPAY_BANK_ACCOUNT_NUMBER &&
-      process.env.SEPAY_BANK_ACCOUNT_NAME
-    )
-      throw new HttpException(
-        {
-          code: 'RECEIVING_ACCOUNT_ENV_MANAGED',
-          message: 'Tài khoản nhận production được quản lý bởi secret môi trường.',
-        },
-        409,
-      )
-    const input: BankAccountInput = bankAccountInput(body)
-    try {
-      return await this.prisma.$transaction(async (tx) => {
-        const before = await this.accounts.current(tx)
-        if (
-          before.gateway === input.gateway &&
-          before.accountNumber === input.accountNumber &&
-          before.accountName === input.accountName
-        )
-          return before
-
-        await tx.systemParameter.update({
-          where: { key: BANK_ACCOUNT_KEY },
-          data: { value: input, updatedById: actor.actorId },
-        })
-        await this.audit(
-          tx,
-          actor,
-          'RECEIVING_ACCOUNT_UPDATE',
-          BANK_ACCOUNT_KEY,
-          'SystemParameter',
-          before,
-          input,
-        )
-        return input
       })
     } catch (error) {
       this.handleError(error)

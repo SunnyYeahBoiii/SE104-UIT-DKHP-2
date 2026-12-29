@@ -5,8 +5,12 @@ import { afterAll, beforeAll, describe, expect, it as bunIt } from 'bun:test'
 const it = (name: string, fn: () => Promise<void>) => bunIt(name, fn, 30_000)
 
 import type { Actor } from '../src/academics/academics.service'
+import { ReceivingAccountService } from '../src/finance/receiving-account.service'
 import { PrismaService } from '../src/prisma/prisma.service'
+import { RegistrationIdempotency } from '../src/registration/idempotency'
+import { RegistrationClock, RegistrationService } from '../src/registration/registration.service'
 import { SectionsService } from '../src/timetable/sections.service'
+import { TuitionService } from '../src/tuition/tuition.service'
 
 const actor: Actor = { userId: 1, requestId: 'test-sections', ip: '203.0.113.44' }
 const TERM = '20941'
@@ -114,7 +118,15 @@ describe('section editing (integration: Postgres dkhp_w45, phase rules LHP-01/LH
   beforeAll(async () => {
     prisma = new PrismaService()
     await prisma.onModuleInit()
-    service = new SectionsService(prisma)
+    service = new SectionsService(
+      prisma,
+      new RegistrationService(
+        prisma,
+        new RegistrationClock(),
+        new RegistrationIdempotency(),
+        new TuitionService(prisma, new ReceivingAccountService()),
+      ),
+    )
     await cleanup()
     academicYearId = (await prisma.academicYear.create({ data: { startYear: 2097 } })).id
     termId = (
@@ -140,7 +152,7 @@ describe('section editing (integration: Postgres dkhp_w45, phase rules LHP-01/LH
     for (const action of [
       'section.create',
       'section.update',
-      'section.delete',
+      'section.close',
       'offered_course.update_credits',
     ])
       auditBaseline[action] = await auditCount(action)
@@ -362,15 +374,12 @@ describe('section editing (integration: Postgres dkhp_w45, phase rules LHP-01/LH
     expect(saved.code).toBe('ZZ.P95')
   })
 
-  it('LHP-02: REGISTRATION refuses create, delete, credits and every locked field change', async () => {
+  it('LHP-02: REGISTRATION refuses create, credits and every locked field change', async () => {
     const created = await section('ZZ.P96')
     expect(
       (await failureOf(service.create(OPEN_TERM, sectionBody({ code: 'ZZ.P97' }), actor))).response
         ?.code,
     ).toBe('PHASE_LOCKED')
-    expect((await failureOf(service.remove(OPEN_TERM, created.id, actor))).response?.code).toBe(
-      'PHASE_LOCKED',
-    )
     expect(
       (
         await failureOf(
@@ -457,19 +466,50 @@ describe('section editing (integration: Postgres dkhp_w45, phase rules LHP-01/LH
     expect(still.capacity).toBe(80)
   })
 
-  it('ADR-0002: deleting a group removes its parent and all sibling groups', async () => {
-    const parent = await section('ZZ.P91')
+  it('ADR-0035: closing keeps the row, frees nothing twice and blocks later edits', async () => {
     const child = await section('ZZ.P91.1')
-    const result = await service.remove(TERM, child.id, actor)
-    expect(result.deleted).toBeGreaterThanOrEqual(4)
+    const closed = await service.close(TERM, child.id, actor)
+    expect(closed).toEqual({ closed: ['ZZ.P91.1'], students: 0 })
+    expect((await section('ZZ.P91.1')).closedAt).toBeInstanceOf(Date)
+    expect((await section('ZZ.P91')).closedAt).toBeNull()
+
+    const parent = await section('ZZ.P91')
+    const stillOpen = parent.practiceSections.filter((group) => !group.closedAt)
+    const all = await service.close(TERM, parent.id, actor)
+    expect([...all.closed].sort()).toEqual(
+      [parent.code, ...stillOpen.map((group) => group.code)].sort(),
+    )
     expect(
-      await prisma.courseSection.count({
-        where: { id: { in: [parent.id, child.id] } },
-      }),
+      await prisma.courseSection.count({ where: { parentSectionId: parent.id, closedAt: null } }),
     ).toBe(0)
-    for (const removed of [parent.id, child.id]) {
-      const index = createdIds.indexOf(removed)
-      if (index >= 0) createdIds.splice(index, 1)
+    expect((await failureOf(service.close(TERM, parent.id, actor))).response?.code).toBe(
+      'SECTION_CLOSED',
+    )
+    const body = sectionBody({
+      code: 'ZZ.P91.9',
+      courseCode: 'SE104TH',
+      parentCode: 'ZZ.P91',
+      practiceMode: 'SCHEDULED',
+    })
+    expect(
+      (await failureOf(service.create(TERM, body, actor))).response?.fieldErrors?.parentCode,
+    ).toBeTruthy()
+    expect((await auditCount('section.close')) - auditBaseline['section.close']!).toBe(2)
+  })
+
+  // ADJUSTMENT itself is covered in section-policy.test.ts: only one term may be open at a time.
+  it('ADR-0035: no class closes once the term is running or closed', async () => {
+    const row = await section('ZZ.P90')
+    try {
+      for (const phase of ['IN_PROGRESS', 'CLOSED'] as const) {
+        await prisma.term.update({ where: { id: termId }, data: { phase } })
+        expect((await failureOf(service.close(TERM, row.id, actor))).response?.code).toBe(
+          'PHASE_LOCKED',
+        )
+      }
+    } finally {
+      await prisma.term.update({ where: { id: termId }, data: { phase: 'PREPARATION' } })
     }
+    expect((await section('ZZ.P90')).closedAt).toBeNull()
   })
 })

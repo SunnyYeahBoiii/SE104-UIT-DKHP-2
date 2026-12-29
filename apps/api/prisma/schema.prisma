@@ -400,6 +400,8 @@ model CourseSection {
   enrolledCount         Int           @default(0) @map("enrolled_count")
   parentSectionId       Int?          @map("parent_section_id")
   practiceMode          PracticeMode? @map("practice_mode")
+  /// ADR-0035: set once when the academic office closes the class. A CHECK keeps closed classes empty.
+  closedAt              DateTime?     @map("closed_at") @db.Timestamptz(3)
   createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -793,7 +795,7 @@ model AuditLog {
 }
 
 /// Defaults from requirements §10, edited by finance. Values are JSON so one table holds numbers, money and
-/// durations alike. The default credit rates and the receiving account are parameters here.
+/// durations alike. The default credit rates are parameters here.
 model SystemParameter {
   key         String   @id
   value       Json

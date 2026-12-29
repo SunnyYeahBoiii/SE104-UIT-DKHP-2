@@ -1,8 +1,14 @@
 'use client'
 
-import type { ButtonHTMLAttributes, ComponentProps, InputHTMLAttributes, ReactNode } from 'react'
+import type {
+  ButtonHTMLAttributes,
+  ComponentProps,
+  InputHTMLAttributes,
+  MouseEvent,
+  ReactNode,
+} from 'react'
 import { CircleAlert, Eye, EyeOff, TriangleAlert, X } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { createContext, useLayoutEffect, useRef, useState } from 'react'
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'link'
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -171,7 +177,8 @@ export function StatCard({
 /**
  * Native modal dialog: focus trap, Escape and an inert page come from the browser.
  * `center` is a bottom sheet on mobile and a centred dialog from tablet up; `right` is full screen
- * on mobile and a side drawer from tablet up. Without `onClose` it cannot be dismissed by keyboard.
+ * on mobile and a side drawer from tablet up. Escape and a click on the grey backdrop both call
+ * `onClose`; without it (a request is running, for example) the dialog cannot be dismissed.
  */
 export function Modal({
   label,
@@ -197,6 +204,19 @@ export function Modal({
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const pressedBackdrop = useRef(false)
+
+  /** The backdrop belongs to the dialog element, so only the pointer position tells them apart. */
+  const onBackdrop = (event: MouseEvent) => {
+    if (event.target !== ref.current) return false
+    const box = ref.current.getBoundingClientRect()
+    return (
+      event.clientX < box.left ||
+      event.clientX > box.right ||
+      event.clientY < box.top ||
+      event.clientY > box.bottom
+    )
+  }
 
   useLayoutEffect(() => {
     const dialog = ref.current
@@ -222,6 +242,14 @@ export function Modal({
       aria-modal="true"
       aria-label={label}
       data-testid={testId}
+      onPointerDown={(event) => {
+        // A text selection dragged out of the dialog also ends on the backdrop: check both ends.
+        pressedBackdrop.current = onBackdrop(event)
+      }}
+      onClick={(event) => {
+        if (pressedBackdrop.current && onBackdrop(event)) onClose?.()
+        pressedBackdrop.current = false
+      }}
       onCancel={(event) => {
         if (event.target !== ref.current) return
         event.preventDefault()
@@ -335,6 +363,9 @@ export function ConfirmDialog({
   )
 }
 
+/** Name of the surrounding `Field`, for controls whose accessible name is not read from a label. */
+export const FieldLabelContext = createContext<string | undefined>(undefined)
+
 export function Field({
   label,
   hint,
@@ -347,7 +378,7 @@ export function Field({
   return (
     <label className="block space-y-2">
       <span className="block text-sm font-medium text-ink">{label}</span>
-      {children}
+      <FieldLabelContext value={label}>{children}</FieldLabelContext>
       {hint ? <span className="block text-xs text-muted">{hint}</span> : null}
     </label>
   )

@@ -3,6 +3,7 @@
 import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+import { CustomDropdown, SearchableDropdown } from '@/components/dropdown'
 import { api, ApiError } from '@/lib/auth'
 import { notifyApiError, notifySuccess } from '@/lib/notifications'
 import { Banner, Button, Card, Field, fieldClass, LoadError, Modal } from './ui'
@@ -33,13 +34,17 @@ type View = {
 
 const endpoint = '/academics/curricula'
 const cell = 'px-4 py-3 text-left text-sm'
+const NO_FILTERS = { faculty: '', major: '', cohort: '', system: '' }
+const uniqueByCode = <T extends { code: string }>(items: T[]) => [
+  ...new Map(items.map((item) => [item.code, item])).values(),
+]
 const errorMessage = (error: unknown, fallback: string) =>
   error instanceof ApiError ? error.message : fallback
 
 export function CurriculumPanel() {
   const [termCode, setTermCode] = useState('')
   const [view, setView] = useState<{ termCode: string; data: View } | null>(null)
-  const [filters, setFilters] = useState({ faculty: '', major: '', cohort: '', system: '' })
+  const [filters, setFilters] = useState(NO_FILTERS)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
   const [editing, setEditing] = useState<Curriculum | 'new' | null>(null)
@@ -64,34 +69,22 @@ export function CurriculumPanel() {
   const data = view?.termCode === termCode ? view.data : undefined
   const rows = data?.curricula ?? []
   const references = data?.references
+  const chosen = Boolean(filters.faculty && filters.major)
   const filtered = rows.filter(
     (row) =>
-      (!filters.faculty || row.faculty.code === filters.faculty) &&
-      (!filters.major || row.major.code === filters.major) &&
+      row.faculty.code === filters.faculty &&
+      row.major.code === filters.major &&
       (!filters.cohort || row.cohort.code === filters.cohort) &&
       (!filters.system || row.trainingSystem.code === filters.system),
   )
-  const filterOptions = [
-    {
-      key: 'faculty',
-      label: 'Khoa',
-      values: references?.faculties ?? rows.map((row) => row.faculty),
-    },
-    { key: 'major', label: 'Ngành', values: references?.majors ?? rows.map((row) => row.major) },
-    {
-      key: 'cohort',
-      label: 'Khóa',
-      values: (references?.cohorts ?? rows.map((row) => row.cohort)).map(({ code }) => ({
-        code,
-        name: code,
-      })),
-    },
-    {
-      key: 'system',
-      label: 'Hệ đào tạo',
-      values: references?.systems ?? rows.map((row) => row.trainingSystem),
-    },
-  ] as const
+  const faculties = uniqueByCode(references?.faculties ?? rows.map((row) => row.faculty))
+  const majors = uniqueByCode(
+    references?.majors ?? rows.map((row) => ({ ...row.major, facultyCode: row.faculty.code })),
+  ).filter((major) => major.facultyCode === filters.faculty)
+  const cohorts = uniqueByCode(references?.cohorts ?? rows.map((row) => row.cohort))
+  const systems = uniqueByCode(references?.systems ?? rows.map((row) => row.trainingSystem))
+  const facultyName = faculties.find((item) => item.code === filters.faculty)?.name
+  const majorName = majors.find((item) => item.code === filters.major)?.name
 
   return (
     <div
@@ -100,49 +93,91 @@ export function CurriculumPanel() {
       aria-labelledby="curriculum-tab"
       className="space-y-4"
     >
-      <Card className="flex flex-wrap items-end gap-3">
-        <Field label="Phiên bản chương trình">
-          <select
-            className={fieldClass}
-            aria-label="Phiên bản chương trình"
-            value={termCode}
-            onChange={(event) => {
-              setTermCode(event.target.value)
-              setFilters({ faculty: '', major: '', cohort: '', system: '' })
-              setError('')
-            }}
-          >
-            <option value="">Hiện hành</option>
-            {view?.data.terms.map(({ termCode }) => (
-              <option key={termCode} value={termCode}>
-                {termCode}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {filterOptions.map(({ key, label, values }) => (
-          <Field key={key} label={label}>
-            <select
-              className={fieldClass}
-              value={filters[key]}
-              onChange={(event) => setFilters({ ...filters, [key]: event.target.value })}
+      <Card className="space-y-4">
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div className="md:w-64">
+            <Field label="Phiên bản chương trình">
+              <CustomDropdown
+                value={termCode}
+                onValueChange={(value) => {
+                  setTermCode(value)
+                  setFilters(NO_FILTERS)
+                  setError('')
+                }}
+              >
+                <option value="">Hiện hành</option>
+                {view?.data.terms.map((term) => (
+                  <option key={term.termCode} value={term.termCode}>
+                    {term.termCode}
+                  </option>
+                ))}
+              </CustomDropdown>
+            </Field>
+          </div>
+          {references ? (
+            <Button onClick={() => setEditing('new')}>
+              <Plus size={16} /> Thêm chương trình
+            </Button>
+          ) : null}
+        </div>
+        <div className="grid gap-3 border-t border-line pt-4 md:grid-cols-2 xl:grid-cols-[2fr_2fr_1fr_1fr]">
+          <Field label="Khoa">
+            <CustomDropdown
+              value={filters.faculty}
+              disabled={!data?.curricula}
+              onValueChange={(faculty) => setFilters({ ...filters, faculty, major: '' })}
+            >
+              <option value="">Chọn khoa</option>
+              {faculties.map(({ code, name }) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+            </CustomDropdown>
+          </Field>
+          <Field label="Ngành">
+            <CustomDropdown
+              value={filters.major}
+              disabled={!filters.faculty}
+              onValueChange={(major) => setFilters({ ...filters, major })}
+            >
+              <option value="">{filters.faculty ? 'Chọn ngành' : 'Chọn khoa trước'}</option>
+              {majors.map(({ code, name }) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+            </CustomDropdown>
+          </Field>
+          <Field label="Khóa">
+            <CustomDropdown
+              value={filters.cohort}
+              disabled={!chosen}
+              onValueChange={(cohort) => setFilters({ ...filters, cohort })}
             >
               <option value="">Tất cả</option>
-              {[...new Map(values.map(({ code, name }) => [code, name])).entries()].map(
-                ([code, name]) => (
-                  <option key={code} value={code}>
-                    {name}
-                  </option>
-                ),
-              )}
-            </select>
+              {cohorts.map(({ code }) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
+            </CustomDropdown>
           </Field>
-        ))}
-        {references && (
-          <Button onClick={() => setEditing('new')}>
-            <Plus size={16} /> Thêm chương trình
-          </Button>
-        )}
+          <Field label="Hệ đào tạo">
+            <CustomDropdown
+              value={filters.system}
+              disabled={!chosen}
+              onValueChange={(system) => setFilters({ ...filters, system })}
+            >
+              <option value="">Tất cả</option>
+              {systems.map(({ code, name }) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+            </CustomDropdown>
+          </Field>
+        </div>
       </Card>
       {error ? (
         <LoadError onRetry={() => setRevision((value) => value + 1)}>{error}</LoadError>
@@ -150,45 +185,67 @@ export function CurriculumPanel() {
         <Banner>Đang tải chương trình học…</Banner>
       ) : data.curricula === null ? (
         <Banner>Chưa có bản BM3 lưu cho kỳ này.</Banner>
+      ) : !chosen ? (
+        <Card className="py-10 text-center text-sm text-muted">
+          {filters.faculty
+            ? `Chọn ngành của ${facultyName} để xem chương trình học.`
+            : 'Chọn khoa, rồi chọn ngành để xem chương trình học.'}
+        </Card>
       ) : (
         <Card flush>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-brand-50/60 dark:bg-brand-950/40">
-                <tr>
-                  {['Khoa', 'Ngành', 'Khóa', 'Hệ đào tạo', 'Số môn', 'Thao tác'].map((label) => (
-                    <th className={cell} key={label} scope="col">
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {filtered.map((row) => (
-                  <tr key={row.id}>
-                    <td className={cell}>{row.faculty.name}</td>
-                    <td className={cell}>{row.major.name}</td>
-                    <td className={cell}>{row.cohort.code}</td>
-                    <td className={cell}>{row.trainingSystem.name}</td>
-                    <td className={cell}>{row.courses.length}</td>
-                    <td className={cell}>
-                      <Button variant="ghost" onClick={() => setDetail(row)}>
-                        Xem
-                      </Button>
-                      {references && (
-                        <Button variant="secondary" onClick={() => setEditing(row)}>
-                          Sửa
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!filtered.length && (
-              <p className="p-4 text-sm text-muted">Không có chương trình học.</p>
-            )}
+          <div className="border-b border-line px-4 py-3">
+            <h2 className="font-semibold text-ink">{majorName}</h2>
+            <p className="text-sm text-muted">
+              {facultyName} · {filtered.length} chương trình
+            </p>
           </div>
+          {filtered.length ? (
+            <div className="overflow-x-auto">
+              <table className="data-table w-full">
+                <thead className="bg-brand-50/60">
+                  <tr>
+                    {['Khóa', 'Hệ đào tạo', 'Số môn'].map((label) => (
+                      <th className={cell} key={label} scope="col">
+                        {label}
+                      </th>
+                    ))}
+                    <th className={`${cell} text-right`} scope="col">
+                      Thao tác
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {filtered.map((row) => (
+                    <tr key={row.id} className="hover:bg-brand-50">
+                      <td data-cell="title" className={`${cell} font-semibold`}>
+                        {row.cohort.code}
+                      </td>
+                      <td data-label="Hệ đào tạo" className={cell}>
+                        {row.trainingSystem.name}
+                      </td>
+                      <td data-label="Số môn" className={`${cell} tabular`}>
+                        {row.courses.length}
+                      </td>
+                      <td data-cell="actions" className={cell}>
+                        <div className="flex gap-2 md:justify-end">
+                          <Button variant="secondary" onClick={() => setDetail(row)}>
+                            Xem
+                          </Button>
+                          {references ? (
+                            <Button variant="secondary" onClick={() => setEditing(row)}>
+                              Sửa
+                            </Button>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="p-4 text-sm text-muted">Không có chương trình học.</p>
+          )}
         </Card>
       )}
       {detail && (
@@ -226,10 +283,14 @@ export function CurriculumPanel() {
       {editing && references && (
         <CurriculumForm
           row={editing === 'new' ? null : editing}
+          initial={filters}
           references={references}
           onClose={() => setEditing(null)}
-          onSaved={() => {
+          onSaved={(saved) => {
             setEditing(null)
+            // Show the list the saved curriculum belongs to.
+            if (saved.faculty !== filters.faculty || saved.major !== filters.major)
+              setFilters({ ...NO_FILTERS, ...saved })
             setRevision((value) => value + 1)
           }}
         />
@@ -240,23 +301,27 @@ export function CurriculumPanel() {
 
 function CurriculumForm({
   row,
+  initial,
   references,
   onClose,
   onSaved,
 }: {
   row: Curriculum | null
+  /** Faculty and major already chosen on the page, to start a new curriculum from. */
+  initial: { faculty: string; major: string }
   references: References
   onClose: () => void
-  onSaved: () => void
+  onSaved: (saved: { faculty: string; major: string }) => void
 }) {
-  const [facultyCode, setFaculty] = useState(row?.faculty.code ?? '')
-  const [majorCode, setMajor] = useState(row?.major.code ?? '')
+  const [facultyCode, setFaculty] = useState(row?.faculty.code ?? initial.faculty)
+  const [majorCode, setMajor] = useState(row?.major.code ?? initial.major)
   const [cohortId, setCohort] = useState(String(row?.cohort.id ?? ''))
   const [trainingSystemId, setSystem] = useState(String(row?.trainingSystem.id ?? ''))
   const [lines, setLines] = useState<Line[]>(row?.courses ?? [])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const title = row ? 'Sửa chương trình học' : 'Thêm chương trình học'
+  const usedCourses = new Set(lines.map((line) => line.courseId))
 
   async function save() {
     setSaving(true)
@@ -275,7 +340,7 @@ function CurriculumForm({
         }),
       })
       notifySuccess('Đã lưu chương trình học.')
-      onSaved()
+      onSaved({ faculty: facultyCode, major: majorCode })
     } catch (cause) {
       setError(notifyApiError(cause, () => void save(), 'Chưa lưu được chương trình học', true))
     } finally {
@@ -312,14 +377,13 @@ function CurriculumForm({
         {error && <Banner tone="danger">{error}</Banner>}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Khoa">
-            <select
-              className={fieldClass}
+            <CustomDropdown
               aria-label="Khoa"
               required
               disabled={!!row}
               value={facultyCode}
-              onChange={(event) => {
-                setFaculty(event.target.value)
+              onValueChange={(value) => {
+                setFaculty(value)
                 setMajor('')
               }}
             >
@@ -329,16 +393,15 @@ function CurriculumForm({
                   {name}
                 </option>
               ))}
-            </select>
+            </CustomDropdown>
           </Field>
           <Field label="Ngành">
-            <select
-              className={fieldClass}
+            <CustomDropdown
               aria-label="Ngành"
               required
               disabled={!!row || !facultyCode}
               value={majorCode}
-              onChange={(event) => setMajor(event.target.value)}
+              onValueChange={(value) => setMajor(value)}
             >
               <option value="">Chọn ngành</option>
               {references.majors
@@ -348,16 +411,15 @@ function CurriculumForm({
                     {name}
                   </option>
                 ))}
-            </select>
+            </CustomDropdown>
           </Field>
           <Field label="Khóa">
-            <select
-              className={fieldClass}
+            <CustomDropdown
               aria-label="Khóa"
               required
               disabled={!!row}
               value={cohortId}
-              onChange={(event) => setCohort(event.target.value)}
+              onValueChange={(value) => setCohort(value)}
             >
               <option value="">Chọn khóa</option>
               {references.cohorts.map(({ id, code }) => (
@@ -365,16 +427,15 @@ function CurriculumForm({
                   {code}
                 </option>
               ))}
-            </select>
+            </CustomDropdown>
           </Field>
           <Field label="Hệ đào tạo">
-            <select
-              className={fieldClass}
+            <CustomDropdown
               aria-label="Hệ đào tạo"
               required
               disabled={!!row}
               value={trainingSystemId}
-              onChange={(event) => setSystem(event.target.value)}
+              onValueChange={(value) => setSystem(value)}
             >
               <option value="">Chọn hệ</option>
               {references.systems.map(({ id, name }) => (
@@ -382,7 +443,7 @@ function CurriculumForm({
                   {name}
                 </option>
               ))}
-            </select>
+            </CustomDropdown>
           </Field>
         </div>
         <fieldset className="space-y-3">
@@ -396,20 +457,21 @@ function CurriculumForm({
                 className="grid items-end gap-2 rounded-md border border-line p-3 sm:grid-cols-[2fr_1fr_2fr_auto]"
               >
                 <Field label="Môn học">
-                  <select
-                    className={fieldClass}
+                  <SearchableDropdown
                     aria-label={`Môn học ${index + 1}`}
                     required
                     value={line.courseId || ''}
-                    onChange={(event) => update({ courseId: Number(event.target.value) })}
+                    onValueChange={(value) => update({ courseId: Number(value) })}
                   >
                     <option value="">Chọn môn</option>
-                    {references.courses.map(({ id, code, name }) => (
-                      <option key={id} value={id}>
-                        {code} · {name}
-                      </option>
-                    ))}
-                  </select>
+                    {references.courses
+                      .filter(({ id }) => id === line.courseId || !usedCourses.has(id))
+                      .map(({ id, code, name }) => (
+                        <option key={id} value={id}>
+                          {code} · {name}
+                        </option>
+                      ))}
+                  </SearchableDropdown>
                 </Field>
                 <Field label="Học kỳ">
                   <input

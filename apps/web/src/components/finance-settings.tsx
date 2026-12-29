@@ -3,6 +3,7 @@
 import { AlertTriangle, Pencil, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
+import { CustomDropdown } from '@/components/dropdown'
 import { FinanceSettingsBody } from '@/components/skeletons/staff'
 import { api, ApiError } from '@/lib/auth'
 import { isTemporaryError, notifyApiError, notifySuccess } from '@/lib/notifications'
@@ -12,7 +13,6 @@ import {
   Card,
   ConfirmDialog,
   Field,
-  fieldClass,
   Input,
   LoadError,
   Modal,
@@ -20,7 +20,6 @@ import {
 } from './ui'
 
 type CreditRates = { theoryCreditRate: number; practiceCreditRate: number }
-type ReceivingAccount = { gateway: string; accountNumber: string; accountName: string }
 type FeeSchedule = {
   id: number
   cohortId: number
@@ -75,8 +74,6 @@ type Settings = {
   defaults: CreditRates
   feeSchedules: FeeSchedule[]
   missingFeeSchedules: MissingFee[]
-  receivingAccount: ReceivingAccount
-  receivingAccountManaged: boolean
   tuitionDeadlines: Deadline[]
   history: History[]
 }
@@ -86,7 +83,7 @@ type FeeForm = {
   theoryCreditRate: string
   practiceCreditRate: string
 }
-type FormScope = 'rates' | 'account' | 'fee'
+type FormScope = 'rates' | 'fee'
 type Confirmation = {
   title: string
   message: string
@@ -126,11 +123,6 @@ export function FinanceSettings() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [rates, setRates] = useState({ theoryCreditRate: '', practiceCreditRate: '' })
-  const [account, setAccount] = useState<ReceivingAccount>({
-    gateway: '',
-    accountNumber: '',
-    accountName: '',
-  })
   const [drawer, setDrawer] = useState<{ id?: number } | null>(null)
   const [fee, setFee] = useState<FeeForm>(EMPTY_FEE)
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
@@ -143,7 +135,6 @@ export function FinanceSettings() {
         theoryCreditRate: String(next.defaults.theoryCreditRate),
         practiceCreditRate: String(next.defaults.practiceCreditRate),
       })
-      setAccount(next.receivingAccount)
       setError('')
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : 'Không tải được thiết lập học phí.')
@@ -267,42 +258,13 @@ export function FinanceSettings() {
     })
   }
 
-  const askSaveAccount = () => {
-    if (
-      !account.gateway.trim() ||
-      !/^\d+$/.test(account.accountNumber) ||
-      !account.accountName.trim()
-    ) {
-      setFormError({
-        scope: 'account',
-        message: 'Ngân hàng và chủ tài khoản là bắt buộc; số tài khoản chỉ gồm chữ số.',
-      })
-      return
-    }
-    setFormError(null)
-    setConfirmation({
-      title: 'Xác nhận đổi tài khoản nhận học phí',
-      message:
-        'QR học phí và kiểm tra webhook dùng tài khoản mới ngay sau khi lưu. Giao dịch vào tài khoản cũ sẽ bị từ chối.',
-      scope: 'account',
-      success: 'Đã đổi tài khoản nhận học phí.',
-      failure: 'Chưa đổi được tài khoản nhận học phí',
-      run: async () => {
-        await api('/finance/receiving-account', {
-          method: 'PATCH',
-          body: JSON.stringify(account),
-        })
-      },
-    })
-  }
-
   const missing = settings?.missingFeeSchedules ?? []
 
   return (
     <div className="space-y-4 lg:space-y-6">
       <PageHeader
         title="Bảng phí và tham số"
-        description="Phòng Tài vụ quản lý đơn giá, bảng phí và tài khoản nhận học phí. Mọi thay đổi đều có xác nhận và được ghi vào nhật ký kiểm toán."
+        description="Phòng Tài vụ quản lý đơn giá và bảng phí. Mọi thay đổi đều có xác nhận và được ghi vào nhật ký kiểm toán."
       />
       {error ? <LoadError onRetry={() => void load()}>{error}</LoadError> : null}
       {loading ? <FinanceSettingsBody /> : null}
@@ -507,55 +469,6 @@ export function FinanceSettings() {
                 )
               })}
           </Card>
-          <Card className="space-y-4">
-            <div>
-              <h2 className="text-base font-semibold text-ink md:text-lg">
-                Tài khoản nhận học phí
-              </h2>
-              <p className="mt-1 text-sm text-muted">
-                Mã QR học phí và webhook SePay kiểm tra tài khoản này.
-                {settings.receivingAccountManaged
-                  ? ' Production đang quản lý bằng secret môi trường.'
-                  : ''}
-              </p>
-            </div>
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1.6fr] tablet:[&>:last-child]:col-span-2">
-              <Field label="Ngân hàng">
-                <Input
-                  aria-label="Ngân hàng"
-                  value={account.gateway}
-                  disabled={settings.receivingAccountManaged}
-                  onChange={(event) => setAccount({ ...account, gateway: event.target.value })}
-                />
-              </Field>
-              <Field label="Số tài khoản">
-                <Input
-                  aria-label="Số tài khoản"
-                  value={account.accountNumber}
-                  disabled={settings.receivingAccountManaged}
-                  onChange={(event) =>
-                    setAccount({ ...account, accountNumber: event.target.value })
-                  }
-                />
-              </Field>
-              <Field label="Chủ tài khoản">
-                <Input
-                  aria-label="Chủ tài khoản"
-                  value={account.accountName}
-                  disabled={settings.receivingAccountManaged}
-                  onChange={(event) => setAccount({ ...account, accountName: event.target.value })}
-                />
-              </Field>
-            </div>
-            {!settings.receivingAccountManaged ? (
-              <>
-                {formError?.scope === 'account' ? (
-                  <Banner tone="danger">{formError.message}</Banner>
-                ) : null}
-                <Button onClick={askSaveAccount}>Lưu tài khoản nhận</Button>
-              </>
-            ) : null}
-          </Card>
 
           <div className="grid grid-cols-1 items-start gap-4 lg:gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]">
             <Card className="space-y-3">
@@ -646,11 +559,10 @@ export function FinanceSettings() {
           <div className="space-y-5">
             {formError?.scope === 'fee' ? <Banner tone="danger">{formError.message}</Banner> : null}
             <Field label="Khoá tuyển sinh">
-              <select
+              <CustomDropdown
                 aria-label="Khoá tuyển sinh"
                 value={fee.cohortId}
-                onChange={(event) => setFee({ ...fee, cohortId: event.target.value })}
-                className={fieldClass}
+                onValueChange={(value) => setFee({ ...fee, cohortId: value })}
               >
                 <option value="">Chọn khoá</option>
                 {settings?.cohorts.map((row) => (
@@ -658,14 +570,13 @@ export function FinanceSettings() {
                     {row.code}
                   </option>
                 ))}
-              </select>
+              </CustomDropdown>
             </Field>
             <Field label="Hệ đào tạo">
-              <select
+              <CustomDropdown
                 aria-label="Hệ đào tạo"
                 value={fee.trainingSystemId}
-                onChange={(event) => setFee({ ...fee, trainingSystemId: event.target.value })}
-                className={fieldClass}
+                onValueChange={(value) => setFee({ ...fee, trainingSystemId: value })}
               >
                 <option value="">Chọn hệ</option>
                 {settings?.trainingSystems.map((row) => (
@@ -673,7 +584,7 @@ export function FinanceSettings() {
                     {row.code}
                   </option>
                 ))}
-              </select>
+              </CustomDropdown>
             </Field>
             <Field
               label="Đơn giá tín chỉ LT (đồng)"

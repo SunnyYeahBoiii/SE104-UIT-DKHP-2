@@ -328,7 +328,7 @@ export class TimetableService {
     const [offered, sections, lecturers, catalog] = await Promise.all([
       this.prisma.offeredCourse.findMany({
         where: { termId: term.id },
-        include: { sections: true },
+        include: { sections: { where: { closedAt: null } } },
       }),
       this.prisma.courseSection.findMany({
         where: { offeredCourse: { termId: term.id } },
@@ -346,7 +346,8 @@ export class TimetableService {
     ])
     const lecturerById = new Map(lecturers.map((item) => [item.id, item.lecturerCode]))
 
-    const clashItems = sections.flatMap((section) =>
+    const openSections = sections.filter((section) => !section.closedAt)
+    const clashItems = openSections.flatMap((section) =>
       section.meetings.map((meeting) => ({
         sourceRow: section.id,
         classCode: section.code,
@@ -369,8 +370,8 @@ export class TimetableService {
       },
       counts: {
         offeredCourses: offered.length,
-        sections: sections.length,
-        practiceGroups: sections.filter((section) => section.parentSectionId !== null).length,
+        sections: openSections.length,
+        practiceGroups: openSections.filter((section) => section.parentSectionId !== null).length,
         meetings: clashItems.length,
       },
       warnings,

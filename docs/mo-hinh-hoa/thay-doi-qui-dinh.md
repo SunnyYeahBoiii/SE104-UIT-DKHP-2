@@ -277,6 +277,9 @@ hè).
 
 ## 7. Lập sơ đồ luồng dữ liệu cho yêu cầu Thay đổi tài khoản nhận học phí
 
+> **Không còn áp dụng:** theo ADR-0023, tài khoản nhận được cấu hình bằng biến môi trường `SEPAY_BANK_*` khi triển
+> khai. Phòng Tài vụ không xem hoặc đổi tài khoản này trên giao diện. Nội dung dưới đây giữ lại để tham khảo.
+
 Người dùng: Phòng Tài vụ. Qui định: TT-03, TT-04 (webhook bỏ qua giao dịch không vào đúng tài khoản nhận).
 
 **1) Sơ đồ:**

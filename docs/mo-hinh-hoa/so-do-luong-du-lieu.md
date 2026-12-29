@@ -768,7 +768,7 @@ Người dùng: Phòng Đào tạo. Yêu cầu: YC11. Biểu mẫu: BM4. Qui đ�
 
 ### 17. Lập sơ đồ luồng dữ liệu cho yêu cầu Điều chỉnh lớp học phần
 
-Người dùng: Phòng Đào tạo. Yêu cầu: YC12. Qui định: QĐ12.1–QĐ12.4, LHP-01, LHP-02, DK-09.
+Người dùng: Phòng Đào tạo. Yêu cầu: YC12. Qui định: QĐ12.1–QĐ12.4, LHP-01, LHP-02, LHP-03, DK-09.
 
 **1) Sơ đồ:**
 
@@ -776,12 +776,13 @@ Người dùng: Phòng Đào tạo. Yêu cầu: YC12. Qui định: QĐ12.1–QĐ
 
 **2) Mô tả các luồng dữ liệu:**
 
-- **D1:** Thao tác (Thêm, Sửa, Xoá) trên lớp học phần, nhóm thực hành hoặc buổi học; các thông tin mới: Sĩ số tối
+- **D1:** Thao tác (Thêm, Sửa, Đóng lớp) trên lớp học phần, nhóm thực hành hoặc buổi học; các thông tin mới: Sĩ số tối
   đa, Giảng viên, Phòng, Lịch học, Hình thức thực hành, Hệ đào tạo, Khoá dành cho, Ngôn ngữ, Ghi chú.
 - **D2:** *Không có*
 - **D3:** Giai đoạn của học kỳ (`term`). Lớp và các buổi học hiện tại, Số đã đăng ký (`course_section`, `meeting`).
   Danh sách giảng viên, phòng, hệ đào tạo (dữ liệu nền). Các buổi học khác trong học kỳ, để tính cảnh báo.
-- **D4:** Lớp, nhóm thực hành hoặc buổi học sau khi thêm, sửa, xoá.
+- **D4:** Lớp, nhóm thực hành hoặc buổi học sau khi thêm, sửa. Khi đóng lớp: Thời điểm đóng, và các dòng đăng ký của lớp
+  chuyển sang Đã huỷ kèm lý do (`enrollment`).
 - **D5:** *Không có*
 - **D6:** Cảnh báo trùng phòng, trùng giảng viên (nếu có).
 
@@ -792,7 +793,8 @@ Người dùng: Phòng Đào tạo. Yêu cầu: YC12. Qui định: QĐ12.1–QĐ
 - **B3:** Đọc **D3** từ bộ nhớ phụ
 - **B4:** Nếu Giai đoạn (D3) là Chuẩn bị (LHP-01): kiểm tra dữ liệu mới theo đúng các qui định của mục 16 (QĐ11.6–
   QĐ11.9). Nếu không thoả đến **B9**
-- **B5:** Nếu Giai đoạn (D3) từ Đăng ký trở đi (LHP-02): Thao tác phải là Sửa và chỉ đổi Sĩ số tối đa, hoặc điền
+- **B5:** Nếu Thao tác là Đóng lớp: Giai đoạn phải là Chuẩn bị hoặc Đăng ký. Nếu Thao tác khác và Giai đoạn (D3) từ Đăng
+  ký trở đi (LHP-02): Thao tác phải là Sửa và chỉ đổi Sĩ số tối đa, hoặc điền
   Giảng viên, Phòng còn trống. Nếu không thoả đến **B9**
 - **B6:** Nếu đổi Sĩ số tối đa: kiểm tra Sĩ số tối đa mới (D1) ≥ Số đã đăng ký (D3)? Nếu không đến **B9**
 - **B7:** Lưu **D4** xuống bộ nhớ phụ. Câu lệnh sửa Sĩ số tối đa kèm điều kiện Sĩ số tối đa mới ≥ Số đã đăng ký tại
@@ -801,7 +803,7 @@ Người dùng: Phòng Đào tạo. Yêu cầu: YC12. Qui định: QĐ12.1–QĐ
 - **B9:** Đóng kết nối cơ sở dữ liệu
 - **B10:** Kết thúc
 
-> **Ghi chú:** Từ giai đoạn Đăng ký, không thêm, xoá lớp hay đổi lịch, vì sinh viên đã xếp thời khoá biểu theo lịch
+> **Ghi chú:** Từ giai đoạn Đăng ký, không thêm lớp hay đổi lịch, vì sinh viên đã xếp thời khoá biểu theo lịch
 > đó. Cách duy nhất để thêm chỗ là tăng Sĩ số tối đa (QĐ12.3). Điều kiện ở B7 chặn trường hợp sinh viên vừa đăng ký
 > thêm giữa B3 và B7.
 

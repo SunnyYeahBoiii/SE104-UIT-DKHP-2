@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+import { choose } from './dropdown'
+
 const PASSWORD = 'Dkhp@2026'
 
 for (const [username, landing, width] of [
@@ -72,7 +74,7 @@ test('tv.viet: chọn vai trò rồi chuyển vai trò mà không đăng nhập 
   await expect(page).toHaveURL(/\/staff$/)
   await expect(page.getByRole('link', { name: 'Thu tại quầy' })).toBeVisible()
 
-  await page.getByLabel('Chuyển vai trò').selectOption('ACADEMIC_OFFICE')
+  await choose(page.getByLabel('Chuyển vai trò'), 'ACADEMIC_OFFICE')
   await expect(page.getByRole('link', { name: 'Sinh viên', exact: true })).toBeVisible()
   await expect(page.getByText('Trịnh Quốc Việt')).toBeVisible()
 })

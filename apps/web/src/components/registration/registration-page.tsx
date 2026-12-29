@@ -396,7 +396,7 @@ export function RegistrationPage() {
               Không có lớp phù hợp. Thử đổi bộ lọc hoặc tìm tên môn khác.
             </p>
           ) : (
-            <ul className="mt-4 grid gap-3 md:max-lg:grid-cols-2 2xl:grid-cols-2">
+            <ul className="mt-4 divide-y divide-line overflow-hidden rounded-md border border-line">
               {visibleSections.map((section) => {
                 const group = isPracticeGroup(section)
                 const parent = group
@@ -418,44 +418,38 @@ export function RegistrationPage() {
                   <li
                     key={section.id}
                     data-testid={`section-${section.code}`}
-                    className={`course-card rounded-md border p-4 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-4 ${group ? 'ml-2 border-l-2 border-brand-200' : ''} ${clash ? 'border-danger-600 bg-danger-50' : chosen ? 'border-brand-500 bg-brand-50' : 'border-line bg-surface'} ${section.prerequisite.state === 'MISSING' ? 'opacity-75' : ''}`}
+                    className={`border-l-4 px-3 py-3 md:grid md:grid-cols-[minmax(0,1fr)_6rem_8.5rem] md:items-center md:gap-4 ${group ? 'pl-6' : ''} ${clash ? 'border-l-danger-600 bg-danger-50' : chosen ? 'border-l-brand-500 bg-brand-50 dark:bg-brand-950' : 'border-l-transparent bg-surface hover:bg-brand-50/50 dark:hover:bg-brand-950/50'} ${section.prerequisite.state === 'MISSING' ? 'opacity-75' : ''}`}
                   >
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <p className="font-mono text-sm font-semibold text-brand-700">
-                            {section.courseCode}
-                            <span className="text-muted"> · {section.code}</span>
-                          </p>
-                          <p className="text-sm font-medium text-ink">{section.courseName}</p>
-                          {group || (section.requiresPractice && !section.pairingIssue) ? (
-                            <p className="mt-1 text-xs font-medium text-brand-700">
-                              {group ? 'Nhóm thực hành · ' : 'Có nhóm thực hành · '}
-                              {PRACTICE_MODE_LABELS[mode ?? ''] ?? 'Theo lịch'}
-                            </p>
-                          ) : null}
-                        </div>
-                        <span className="tabular rounded-sm bg-neutral-50 px-2 py-1 text-xs text-muted">
-                          {section.credits} TC · {ATTEMPT_LABELS[section.attemptType]}
-                        </span>
-                      </div>
-                      <p className="mt-2 text-xs text-muted">
-                        {sectionDays(section)} · {section.lecturer ?? 'Chưa phân công'}
+                      <p className="text-sm font-medium text-ink">
+                        <span className="font-mono font-semibold text-brand-700 dark:text-brand-300">
+                          {section.code}
+                        </span>{' '}
+                        {section.courseName}
+                      </p>
+                      <p className="tabular mt-0.5 text-xs text-muted">
+                        {section.credits} TC · {ATTEMPT_LABELS[section.attemptType]} ·{' '}
+                        {section.lecturer ?? 'Chưa phân công'}
                         {section.language ? ` · ${section.language}` : ''}
                       </p>
-                      {section.meetings.length > 0 ? (
-                        <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Chi tiết lịch học">
-                          {section.meetings.map((meeting, index) => (
-                            <span
-                              key={`${meeting.dayOfWeek}-${meeting.startSlot}-${index}`}
-                              className="schedule-chip"
-                            >
-                              {DAY_LABELS[meeting.dayOfWeek]} · tiết {meeting.startSlot}–
-                              {meeting.endSlot}
-                              {meeting.room ? ` · ${meeting.room}` : ''}
-                            </span>
-                          ))}
-                        </div>
+                      <p
+                        aria-label="Chi tiết lịch học"
+                        className="tabular mt-0.5 text-xs font-medium text-ink"
+                      >
+                        {section.meetings.length > 0
+                          ? section.meetings
+                              .map(
+                                (meeting) =>
+                                  `${DAY_LABELS[meeting.dayOfWeek]} tiết ${meeting.startSlot}–${meeting.endSlot}${meeting.room ? ` (${meeting.room})` : ''}`,
+                              )
+                              .join(' · ')
+                          : sectionDays(section)}
+                      </p>
+                      {group || (section.requiresPractice && !section.pairingIssue) ? (
+                        <p className="mt-0.5 text-xs font-medium text-brand-700 dark:text-brand-300">
+                          {group ? 'Nhóm thực hành · ' : 'Có nhóm thực hành · '}
+                          {PRACTICE_MODE_LABELS[mode ?? ''] ?? 'Theo lịch'}
+                        </p>
                       ) : null}
                       {section.reservedAdmissionYear ? (
                         <p className="mt-1 text-xs text-muted">
@@ -478,17 +472,6 @@ export function RegistrationPage() {
                           {section.prerequisite.message}
                         </p>
                       ) : null}
-                      <div className="mt-3 flex items-center gap-3">
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-brand-100">
-                          <div
-                            className="h-full rounded-full bg-brand-500"
-                            style={{ width: `${percent}%` }}
-                          />
-                        </div>
-                        <span className="tabular text-xs text-muted">
-                          Còn {section.remaining}/{section.capacity}
-                        </span>
-                      </div>
                       {clash ? (
                         <p
                           data-testid={`clash-${section.code}`}
@@ -503,6 +486,17 @@ export function RegistrationPage() {
                         </p>
                       ) : null}
                     </div>
+                    <div className="max-md:mt-2 max-md:flex max-md:items-center max-md:gap-3">
+                      <span className="tabular block text-xs text-muted md:mb-1 md:text-right">
+                        Còn {section.remaining}/{section.capacity}
+                      </span>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-brand-100 max-md:flex-1">
+                        <div
+                          className="h-full rounded-full bg-brand-500"
+                          style={{ width: `${percent}%` }}
+                        />
+                      </div>
+                    </div>
                     <button
                       type="button"
                       aria-label={
@@ -513,7 +507,7 @@ export function RegistrationPage() {
                       onClick={() =>
                         showClash ? revealClash(showClash.withCode) : toggle(section)
                       }
-                      className={`mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-sm text-sm font-semibold whitespace-nowrap md:ml-auto md:w-auto md:px-4 lg:mt-0 ${showClash ? 'border border-danger-600 bg-surface text-danger-700' : chosen ? 'bg-brand-700 text-white' : 'border border-brand-200 bg-surface text-brand-700 dark:text-brand-300'} disabled:cursor-not-allowed disabled:opacity-50`}
+                      className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-sm px-2 text-sm font-semibold whitespace-nowrap max-md:mt-2 ${showClash ? 'border border-danger-600 bg-surface text-danger-700' : chosen ? 'bg-brand-700 text-white' : 'border border-brand-200 bg-surface text-brand-700 dark:text-brand-300'} disabled:cursor-not-allowed disabled:opacity-50`}
                     >
                       {chosen ? <Check size={16} /> : null}
                       {showClash ? 'Xem lớp trùng' : chosen ? 'Đã chọn' : 'Chọn lớp'}
@@ -732,6 +726,7 @@ export function RegistrationPage() {
         <Modal
           label="Huỷ lớp"
           title={`Huỷ lớp ${cancelTarget.sectionCode}?`}
+          onClose={cancelling ? undefined : () => setCancelTarget(null)}
           footer={
             <>
               <Button variant="ghost" onClick={() => setCancelTarget(null)}>
@@ -756,7 +751,12 @@ export function RegistrationPage() {
       ) : null}
 
       {showBm5 ? (
-        <div className="fixed inset-0 z-40 overflow-y-auto bg-black/40 md:p-8">
+        <div
+          className="fixed inset-0 z-40 overflow-y-auto bg-black/40 md:p-8"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setShowBm5(false)
+          }}
+        >
           <div className="mx-auto min-h-full max-w-3xl bg-surface p-4 shadow-lg md:min-h-0 md:rounded-md md:p-6">
             <div className="print-hide flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setShowBm5(false)}>

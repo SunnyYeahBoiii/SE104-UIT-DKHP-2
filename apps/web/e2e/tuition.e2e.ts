@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+import { choose } from './dropdown'
+
 const PASSWORD = 'Dkhp@2026'
 
 test.use({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true })
@@ -15,7 +17,7 @@ async function login(page: import('@playwright/test').Page, code: string): Promi
 
 test('HP-02: chỉ có dự kiến khi đăng ký, không mở thanh toán', async ({ page }) => {
   await login(page, '24520001')
-  await expect(page.getByTestId('tuition-term-select')).toHaveValue('20262')
+  await expect(page.getByTestId('tuition-term-select')).toHaveAttribute('data-value', '20262')
   await expect(page.getByRole('heading', { name: /Học phí dự kiến/ })).toBeVisible()
   await expect(page.getByText(/Lý thuyết .*27.000/)).toBeVisible()
   await expect(page.getByText(/Thực hành .*37.000/)).toBeVisible()
@@ -43,14 +45,14 @@ test('số dư có kỳ trước được hiển thị riêng', async ({ page })
 
 test('quá hạn còn nợ: banner cảnh báo với hạn đóng của HK1', async ({ page }) => {
   await login(page, '24520011')
-  await page.getByTestId('tuition-term-select').selectOption('20261')
+  await choose(page.getByTestId('tuition-term-select'), '20261')
   await expect(page.getByTestId('tuition-overdue')).toContainText('quá hạn')
   await expect(page.getByTestId('tuition-overdue')).toContainText('31/10/2026')
 })
 
 test('TT-03: đã đóng đủ thì không còn QR', async ({ page }) => {
   await login(page, '24520002')
-  await page.getByTestId('tuition-term-select').selectOption('20261')
+  await choose(page.getByTestId('tuition-term-select'), '20261')
   await expect(page.getByTestId('tuition-settled')).toBeVisible()
   await expect(page.getByTestId('tuition-bm7')).toContainText('12.000.000 đ')
   await expect(page.getByTestId('tuition-qr-card')).toHaveCount(0)

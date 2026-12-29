@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { SkeletonRows } from '@/components/skeletons/primitives'
 import { STUDENT_COLUMNS } from '@/components/skeletons/staff'
+import { CustomDropdown } from '@/components/dropdown'
 import { Button, Card, cellLinkClass, fieldClass, LoadError, PageHeader } from '@/components/ui'
 import { Drawer, OneTimeSecretDialog, StudentForm } from './student-ui'
 import { api, ApiError } from '@/lib/auth'
@@ -128,11 +129,10 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
         </label>
         <label className="min-w-0 space-y-1 text-sm">
           <span className="block font-medium text-ink">Lọc theo khoá</span>
-          <select
+          <CustomDropdown
             aria-label="Lọc theo khoá"
             value={cohortId}
-            onChange={(event) => setCohortId(event.target.value)}
-            className={fieldClass}
+            onValueChange={(value) => setCohortId(value)}
           >
             <option value="">Tất cả khoá</option>
             {catalogs.cohorts.map((cohort) => (
@@ -140,15 +140,14 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
                 {cohort.code} · {cohort.admissionYear}
               </option>
             ))}
-          </select>
+          </CustomDropdown>
         </label>
         <label className="min-w-0 space-y-1 text-sm">
           <span className="block font-medium text-ink">Lọc theo hệ đào tạo</span>
-          <select
+          <CustomDropdown
             aria-label="Lọc theo hệ đào tạo"
             value={systemId}
-            onChange={(event) => setSystemId(event.target.value)}
-            className={fieldClass}
+            onValueChange={(value) => setSystemId(value)}
           >
             <option value="">Tất cả hệ</option>
             {catalogs.trainingSystems.map((system) => (
@@ -156,15 +155,14 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
                 {system.code} · {system.name}
               </option>
             ))}
-          </select>
+          </CustomDropdown>
         </label>
         <label className="min-w-0 space-y-1 text-sm">
           <span className="block font-medium text-ink">Lọc theo đối tượng ưu tiên</span>
-          <select
+          <CustomDropdown
             aria-label="Lọc theo đối tượng ưu tiên"
             value={groupId}
-            onChange={(event) => setGroupId(event.target.value)}
-            className={fieldClass}
+            onValueChange={(value) => setGroupId(value)}
           >
             <option value="">Tất cả đối tượng</option>
             {catalogs.priorityGroups.map((group) => (
@@ -172,7 +170,7 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
                 {group.name} · {group.discountRate}%
               </option>
             ))}
-          </select>
+          </CustomDropdown>
         </label>
         <Button
           type="submit"

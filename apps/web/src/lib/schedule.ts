@@ -52,6 +52,10 @@ export const SLOT_TIMES: Record<number, string> = {
   10: '16:10–17:00',
 }
 
+/** Clock time of a session, from the start of its first period to the end of its last. */
+export const sessionTime = ({ startSlot, endSlot }: { startSlot: number; endSlot: number }) =>
+  `${SLOT_TIMES[startSlot]?.split('–')[0] ?? '?'}–${SLOT_TIMES[endSlot]?.split('–')[1] ?? '?'}`
+
 export function dayDate(termStart: string, week: number, dayOfWeek: number): string {
   const [year, month, day] = termStart.split('-').map(Number)
   const monday = Date.UTC(year!, month! - 1, day!)

@@ -176,11 +176,16 @@ export type RegistrationResult = {
   exit?: string
 }
 
+/** ADR-0035: a closed group no longer counts as one the student could pick. */
+const openGroupCount = {
+  select: { practiceSections: { where: { closedAt: null } } },
+} satisfies Prisma.CourseSectionCountOutputTypeDefaultArgs
+
 const registrationSectionInclude = {
   offeredCourse: true,
   trainingSystem: true,
   meetings: true,
-  _count: { select: { practiceSections: true } },
+  _count: openGroupCount,
 } satisfies Prisma.CourseSectionInclude
 
 type RegistrationSection = Prisma.CourseSectionGetPayload<{
@@ -677,6 +682,54 @@ export class RegistrationService {
     }
   }
 
+  /**
+   * ADR-0035: drops every active registration of the classes being closed, companions included. The
+   * caller holds the term row FOR UPDATE, so no registration can slip in. All forms, students and
+   * sections are locked up front in ADR-0005 order, because one closure spans many students.
+   */
+  async cancelForClosedSections(
+    tx: Prisma.TransactionClient,
+    sectionIds: number[],
+    reason: string,
+  ) {
+    const at = this.clock.now()
+    const active = {
+      sectionId: { in: sectionIds },
+      status: EnrollmentStatus.REGISTERED,
+    } satisfies Prisma.EnrollmentWhereInput
+    const forms = await tx.registrationForm.findMany({
+      where: { enrollments: { some: active } },
+      select: { id: true, studentId: true },
+    })
+    const formIds = forms.map((form) => form.id)
+    await tx.$queryRaw`
+      SELECT id FROM registration_form WHERE id = ANY(${formIds}) ORDER BY id FOR UPDATE`
+    await tx.$queryRaw`
+      SELECT id FROM student WHERE id = ANY(${forms.map((form) => form.studentId)})
+      ORDER BY id FOR UPDATE`
+    // The companion LT of a closed group loses a seat too, so it is part of the same lock set.
+    await tx.$queryRaw`
+      SELECT id FROM course_section
+      WHERE id = ANY(${sectionIds})
+         OR id IN (SELECT parent_section_id FROM course_section WHERE id = ANY(${sectionIds}))
+      ORDER BY id FOR UPDATE`
+    // Read after the locks: a student may have cancelled while this transaction was waiting.
+    const enrollments = await tx.enrollment.findMany({
+      where: active,
+      include: { form: true, section: true },
+      orderBy: { id: 'asc' },
+    })
+    const cancelled = new Set<number>()
+    const students = new Set<number>()
+    for (const enrollment of enrollments) {
+      if (cancelled.has(enrollment.id)) continue
+      const { cancelledIds } = await this.cancelActive(tx, enrollment, at, reason)
+      for (const id of cancelledIds) cancelled.add(id)
+      students.add(enrollment.form.studentId)
+    }
+    return { at, cancelledIds: [...cancelled], studentIds: [...students] }
+  }
+
   private fail(code: string, message: string, status: number): never {
     throw new HttpException({ code, message }, status)
   }
@@ -878,6 +931,7 @@ export class RegistrationService {
   ): Promise<CheckedSection> {
     const detail = { code: section?.code ?? String(sectionId) }
     if (!section || section.offeredCourse.termId !== term.id) throw new RuleFailure('DK-03', detail)
+    if (section.closedAt) throw new RuleFailure('DK-03', { ...detail, closed: 'true' })
     if (section.trainingSystemId !== student.trainingSystem.id)
       throw new RuleFailure('DK-19', {
         ...detail,
@@ -1007,12 +1061,13 @@ export class RegistrationService {
       where: {
         trainingSystemId: student.trainingSystem.id,
         offeredCourse: { termId: term.id },
+        closedAt: null,
       },
       include: {
         lecturer: { select: { fullName: true } },
         meetings: true,
         offeredCourse: true,
-        _count: { select: { practiceSections: true } },
+        _count: openGroupCount,
       },
       orderBy: { code: 'asc' },
     })

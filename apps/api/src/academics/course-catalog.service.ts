@@ -341,7 +341,7 @@ export class CourseCatalogService {
       assertAcyclic(snapshot.courses, 'prerequisites')
       const courses = new Map(snapshot.courses.map((course) => [course.id, course]))
       const sections = await tx.courseSection.findMany({
-        where: { offeredCourse: { termId: term.id } },
+        where: { offeredCourse: { termId: term.id }, closedAt: null },
         select: {
           code: true,
           offeredCourse: { select: { courseId: true } },

@@ -838,15 +838,15 @@ svg{display:block;width:100%;min-width:1280px;height:auto;font-family:'Be Vietna
 <text x="816" y="464" font-size="14" font-weight="400" fill="#323b52" text-anchor="middle" class="sub">Sĩ số, phòng, giảng viên</text>
 <rect x="1024" y="220" width="216" height="88" rx="20" fill="#ffffff" stroke="#94a0b8" stroke-width="1.4"/>
 <text x="1132" y="260" font-size="16" font-weight="600" fill="#111827" text-anchor="middle" class="node">Quản lý lớp</text>
-<text x="1132" y="284" font-size="14" font-weight="400" fill="#323b52" text-anchor="middle" class="sub">Thêm, sửa, xoá, đổi TC</text>
+<text x="1132" y="284" font-size="14" font-weight="400" fill="#323b52" text-anchor="middle" class="sub">Thêm, sửa, đóng, đổi TC</text>
 <line x1="48" y1="512" x2="1232" y2="512" stroke="#d3dae7" stroke-width="1"/>
 <line x1="636" y1="536" x2="636" y2="604" stroke="#d3dae7" stroke-width="1"/>
 <text x="48" y="550" font-size="15" font-weight="400" fill="#323b52" text-anchor="start" class="note">Tín chỉ môn mở là số nguyên không âm. Mặc định môn lý thuyết lấy</text>
 <text x="48" y="574" font-size="15" font-weight="400" fill="#323b52" text-anchor="start" class="note">số tiết chia 15, thực hành chia 30. Tín chỉ có thể bằng 0.</text>
 <text x="660" y="550" font-size="15" font-weight="400" fill="#323b52" text-anchor="start" class="note">Khi kỳ đã mở, chỉ sửa sĩ số dương, không thấp hơn số đã đăng ký,</text>
-<text x="660" y="574" font-size="15" font-weight="400" fill="#323b52" text-anchor="start" class="note">và điền giảng viên hoặc phòng còn thiếu. Không đổi lịch, thêm hay</text>
-<text x="660" y="598" font-size="15" font-weight="400" fill="#323b52" text-anchor="start" class="note">xoá lớp.</text>
-<text x="48" y="640" font-size="12" font-weight="500" fill="#5b6680" text-anchor="start" class="code ">timetable/section-policy.ts   /   timetable/sections.service.ts · create, update, updateCredits</text>
+<text x="660" y="574" font-size="15" font-weight="400" fill="#323b52" text-anchor="start" class="note">và điền giảng viên hoặc phòng còn thiếu. Không đổi lịch, thêm lớp.</text>
+<text x="660" y="598" font-size="15" font-weight="400" fill="#323b52" text-anchor="start" class="note">Đóng lớp được tới trước giai đoạn Điều chỉnh.</text>
+<text x="48" y="640" font-size="12" font-weight="500" fill="#5b6680" text-anchor="start" class="code ">timetable/section-policy.ts   /   timetable/sections.service.ts · create, update, close, updateCredits</text>
 <line x1="48" y1="656" x2="1232" y2="656" stroke="#d3dae7" stroke-width="1"/>
 <rect x="48" y="674" width="28" height="16" rx="8" fill="#ffffff" stroke="#5b6680" stroke-width="1.5"/>
 <text x="88" y="687" font-size="13" font-weight="500" fill="#323b52" text-anchor="start" class="">Đầu hoặc cuối nhánh</text>
@@ -901,10 +901,10 @@ svg{display:block;width:100%;min-width:1280px;height:auto;font-family:'Be Vietna
 <line x1="636" y1="536" x2="636" y2="604" stroke="#d3dae7" stroke-width="1"/>
 <text x="48" y="550" font-size="15" font-weight="400" fill="#323b52" text-anchor="start" class="note">Một lớp lý thuyết có thể có nhiều nhóm con cùng hình thức. Mỗi</text>
 <text x="48" y="574" font-size="15" font-weight="400" fill="#323b52" text-anchor="start" class="note">nhóm có sĩ số riêng. HT1 có thể học hằng tuần hoặc cách tuần.</text>
-<text x="660" y="550" font-size="15" font-weight="400" fill="#323b52" text-anchor="start" class="note">Khi xoá lớp ở giai đoạn Chuẩn bị, chọn cha hay một nhóm đều xoá cả</text>
-<text x="660" y="574" font-size="15" font-weight="400" fill="#323b52" text-anchor="start" class="note">cụm cha và các nhóm. Nếu bất kỳ lớp nào còn người học, thao tác bị</text>
-<text x="660" y="598" font-size="15" font-weight="400" fill="#323b52" text-anchor="start" class="note">chặn.</text>
-<text x="48" y="640" font-size="12" font-weight="500" fill="#5b6680" text-anchor="start" class="code ">timetable/sections.service.ts · create, remove   /   timetable/timetable-validate.ts</text>
+<text x="660" y="550" font-size="15" font-weight="400" fill="#323b52" text-anchor="start" class="note">Đóng lớp cha thì đóng cả các nhóm; đóng một nhóm chỉ đóng nhóm đó.</text>
+<text x="660" y="574" font-size="15" font-weight="400" fill="#323b52" text-anchor="start" class="note">Sinh viên đang đăng ký bị huỷ cả lý thuyết lẫn thực hành, kèm lý do</text>
+<text x="660" y="598" font-size="15" font-weight="400" fill="#323b52" text-anchor="start" class="note">trên phiếu.</text>
+<text x="48" y="640" font-size="12" font-weight="500" fill="#5b6680" text-anchor="start" class="code ">timetable/sections.service.ts · create, close   /   timetable/timetable-validate.ts</text>
 <line x1="48" y1="656" x2="1232" y2="656" stroke="#d3dae7" stroke-width="1"/>
 <rect x="48" y="674" width="28" height="16" rx="8" fill="#ffffff" stroke="#5b6680" stroke-width="1.5"/>
 <text x="88" y="687" font-size="13" font-weight="500" fill="#323b52" text-anchor="start" class="">Đầu hoặc cuối nhánh</text>

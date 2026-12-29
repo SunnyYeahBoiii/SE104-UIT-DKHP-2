@@ -297,6 +297,29 @@ export function assertPreparation(phase: TermPhase, action: string) {
     )
 }
 
+/** ADR-0035/LHP-02: from ADJUSTMENT on, students have no later stage left to pick another class. */
+export const canClose = (phase: TermPhase) => phase === 'PREPARATION' || phase === 'REGISTRATION'
+
+export function assertClosable(phase: TermPhase) {
+  if (!canClose(phase))
+    throw new HttpException(
+      {
+        code: 'PHASE_LOCKED',
+        message:
+          'Chỉ đóng lớp trước khi bắt đầu giai đoạn Điều chỉnh, để sinh viên còn kịp chọn lớp khác.',
+      },
+      409,
+    )
+}
+
+export function assertOpen(section: { code: string; closedAt: Date | null }) {
+  if (section.closedAt)
+    throw new HttpException(
+      { code: 'SECTION_CLOSED', message: `Lớp ${section.code} đã đóng, không thao tác được nữa.` },
+      409,
+    )
+}
+
 export function assertCreditsPreparation(phase: TermPhase) {
   if (phase !== 'PREPARATION')
     throw new HttpException(

@@ -19,11 +19,14 @@ export const DEFAULT_SEPAY_API_BASE_URL = 'https://api.sepay.vn'
 /** Public fixture credential used only by the local mock provider and integration tests. */
 export const MOCK_SEPAY_API_KEY = 'dkhp-sepay-dev-key'
 
-/**
- * Production credentials are intentionally read from the process environment only.
- * The database fallback exists for the seeded mock environment and is never selected by
- * NODE_ENV=production.
- */
+/** Receiving account of the mock provider and the seed data; never used with the real SePay. */
+export const MOCK_RECEIVING_ACCOUNT: SepayReceivingAccount = {
+  gateway: 'MBBank',
+  accountNumber: '0000000000',
+  accountName: 'TRUONG DAI HOC CONG NGHE THONG TIN',
+}
+
+/** Credentials are read from the process environment only. */
 export function sepayProvider(env: NodeJS.ProcessEnv = process.env): SepayProvider {
   if (env.NODE_ENV === 'production') return 'sepay'
   const value = env.SEPAY_PROVIDER?.trim().toLowerCase()

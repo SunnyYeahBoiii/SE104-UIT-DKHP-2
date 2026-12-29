@@ -12,12 +12,6 @@ export type CreditRateInput = {
   practiceCreditRate: number
 }
 
-export type BankAccountInput = {
-  gateway: string
-  accountNumber: string
-  accountName: string
-}
-
 function invalid(code: string, message: string, field: string): never {
   throw new HttpException({ code, message, field }, 400)
 }
@@ -64,22 +58,4 @@ export function creditRateInput(body: unknown): CreditRateInput {
       'theoryCreditRate',
     )
   return { theoryCreditRate, practiceCreditRate }
-}
-
-export function bankAccountInput(body: unknown): BankAccountInput {
-  const value = body as Record<string, unknown> | null
-  const gateway = value?.gateway
-  const accountNumber = value?.accountNumber
-  const accountName = value?.accountName
-  if (typeof gateway !== 'string' || gateway.trim() === '')
-    invalid('INVALID_BANK_ACCOUNT', 'Ngân hàng là bắt buộc.', 'gateway')
-  if (typeof accountNumber !== 'string' || !/^\d+$/.test(accountNumber))
-    invalid('INVALID_BANK_ACCOUNT', 'Số tài khoản chỉ được chứa chữ số.', 'accountNumber')
-  if (typeof accountName !== 'string' || accountName.trim() === '')
-    invalid('INVALID_BANK_ACCOUNT', 'Tên chủ tài khoản là bắt buộc.', 'accountName')
-  return {
-    gateway: gateway.trim(),
-    accountNumber,
-    accountName: accountName.trim().toUpperCase(),
-  }
 }

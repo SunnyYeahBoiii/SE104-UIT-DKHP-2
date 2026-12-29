@@ -7,7 +7,7 @@ import {
 
 import type { Catalog } from './catalog'
 import { addHours, type Db, must, percentOf } from './lib'
-import { BANK_ACCOUNT } from './parameters'
+import { MOCK_RECEIVING_ACCOUNT as BANK_ACCOUNT } from '../../src/payments/sepay.config'
 import type { People, StudentInfo } from './people'
 import { DEMO, DEMO_NOW } from './scenarios'
 import { IN_PROGRESS_TERM, OPEN_TERM, type TermInfo } from './terms'

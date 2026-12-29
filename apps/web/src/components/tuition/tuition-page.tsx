@@ -7,7 +7,8 @@ import QRCode from 'qrcode'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { MyReceiptsSkeleton, QrSkeleton, TuitionSkeleton } from '@/components/skeletons/student'
-import { Banner, Button, Card, fieldClass, LoadError } from '@/components/ui'
+import { CustomDropdown } from '@/components/dropdown'
+import { Banner, Button, Card, LoadError } from '@/components/ui'
 import { api, ApiError } from '@/lib/auth'
 import { formatCountdown } from '@/lib/registration'
 import {
@@ -271,16 +272,15 @@ export function TuitionPage() {
 
         <label className="block md:w-80">
           <span className="mb-1 block text-xs font-medium text-muted">Học kỳ</span>
-          <select
+          <CustomDropdown
             data-testid="tuition-term-select"
             value={termCode}
-            onChange={(event) => {
-              setTermCode(event.target.value)
+            onValueChange={(value) => {
+              setTermCode(value)
               setWaiting(false)
               setArrived(null)
-              void load(event.target.value)
+              void load(value)
             }}
-            className={fieldClass}
           >
             {data.terms.map((term) => (
               <option key={term.code} value={term.code}>
@@ -288,7 +288,7 @@ export function TuitionPage() {
                 {term.outstandingAmount > 0 ? ' · Còn nợ' : ''}
               </option>
             ))}
-          </select>
+          </CustomDropdown>
         </label>
       </header>
 

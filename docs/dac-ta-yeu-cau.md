@@ -556,13 +556,15 @@ Biểu mẫu liên quan: BM4 – Danh sách môn học mở (thời khoá biểu
 
 Biểu mẫu liên quan: Không có biểu mẫu nghiệp vụ riêng.
 
-- **QĐ12.1** Ở giai đoạn Chuẩn bị, Phòng Đào tạo thêm, sửa, xoá lớp học phần, nhóm thực hành và buổi học tự do, theo
-  đúng các qui định QĐ11.6–QĐ11.10 (LHP-01).
+- **QĐ12.1** Ở giai đoạn Chuẩn bị, Phòng Đào tạo thêm, sửa lớp học phần, nhóm thực hành và buổi học tự do, theo đúng các
+  qui định QĐ11.6–QĐ11.10 (LHP-01).
 - **QĐ12.2** Từ giai đoạn Đăng ký trở đi chỉ được (LHP-02):
   - sửa sĩ số tối đa, không thấp hơn số sinh viên đã đăng ký;
   - điền giảng viên hoặc phòng còn trống.
 
-  Không thêm, không xoá lớp, không đổi lịch, không đổi hình thức thực hành (DT-11).
+  Không thêm lớp, không đổi lịch, không đổi hình thức thực hành (DT-11). Không có thao tác xoá lớp ở mọi giai đoạn;
+  trước khi giai đoạn Điều chỉnh bắt đầu, Phòng Đào tạo được **đóng lớp**: hệ thống huỷ mọi dòng đăng ký của lớp, trả
+  chỗ và ghi lý do. Đóng lớp LT đóng luôn các nhóm TH con (LHP-02, LHP-03).
 - **QĐ12.3** Mỗi lớp, kể cả nhóm thực hành, có sĩ số tối đa riêng và không bao giờ vượt. Thiếu chỗ thì sinh viên
   liên hệ Phòng Đào tạo để tăng sĩ số (DK-09).
 - **QĐ12.4** Cảnh báo trùng phòng, trùng giảng viên như QĐ11.10.

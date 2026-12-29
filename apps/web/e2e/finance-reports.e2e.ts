@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { choose } from './dropdown'
+
 const PASSWORD = 'Dkhp@2026'
 
 async function loginAsFinance(page: Page) {
@@ -19,7 +21,7 @@ test('D.4.1: finance overview shows term stats, daily collections and pending wo
   await expect(page.getByTestId('stat-Đã thu')).toContainText('Chuyển khoản')
   await expect(page.getByTestId('stat-Số tiền còn lại')).toContainText('đ')
   await expect(page.getByTestId('stat-Tỉ lệ đã đóng đủ')).toContainText('%')
-  await page.getByLabel('Chọn học kỳ tổng quan').selectOption('20261')
+  await choose(page.getByLabel('Chọn học kỳ tổng quan'), '20261')
   await expect(page.getByTestId('finance-daily-chart')).toBeVisible()
   await expect(page.getByTestId('finance-todos')).toContainText('Giao dịch chưa khớp')
   await expect(page.getByTestId('finance-todos')).toContainText('Sinh viên còn nợ sau hạn đóng')
@@ -44,7 +46,7 @@ test('D.4.3: ledger covers all ledger types, links receipts and has no write but
   await page.getByLabel('Mã số sinh viên').fill('24520005')
   await page.getByRole('button', { name: 'Xem công nợ' }).click()
   await expect(page.getByRole('heading', { name: /24520005/ })).toBeVisible()
-  await page.getByLabel('Học kỳ công nợ').selectOption('20261')
+  await choose(page.getByLabel('Học kỳ công nợ'), '20261')
   await expect(
     page.getByTestId('debt-ledger').getByRole('link', { name: /PT-20261-/ }),
   ).toBeVisible()
@@ -61,15 +63,15 @@ test('D.4.6: receipts filter by term/channel/date and carry the filtered total',
   await expect(page.getByTestId('receipt-row-PT-20261-00006')).toBeVisible()
   await expect(page.getByTestId('receipts-total')).toContainText('13 phiếu')
 
-  await page.getByLabel('Lọc theo học kỳ').selectOption('20261')
+  await choose(page.getByLabel('Lọc theo học kỳ'), '20261')
   await expect(page.getByTestId('receipts-total')).toContainText('13 phiếu')
-  await page.getByLabel('Lọc theo kênh thu').selectOption('BANK_TRANSFER')
+  await choose(page.getByLabel('Lọc theo kênh thu'), 'BANK_TRANSFER')
   await expect(page.getByTestId('receipt-row-PT-20261-00003')).toBeVisible()
   await expect(page.getByTestId('receipt-row-PT-20261-00006')).toBeVisible()
   await expect(page.getByTestId('receipt-row-PT-20261-00013')).toHaveCount(0)
   await expect(page.getByTestId('receipts-total')).toContainText('18.500.000 đ')
 
-  await page.getByLabel('Lọc theo kênh thu').selectOption('')
+  await choose(page.getByLabel('Lọc theo kênh thu'), '')
   await page.getByLabel('Từ ngày').fill('2026-08-18')
   await page.getByLabel('Đến ngày').fill('2026-08-18')
   await expect(page.getByTestId('receipts-total')).toContainText('13 phiếu')
@@ -88,11 +90,11 @@ test('D.4.8/D.5: BM7 lists debtors, totals, exports xlsx and previews A4 landsca
   await expect(page.getByTestId('bm7-total')).toContainText('TỔNG')
   await expect(page.getByText(/Ba con số luôn tính lại từ sổ cái/)).toBeVisible()
 
-  await page.getByLabel('Lọc theo khoá').selectOption({ label: 'K18' })
+  await choose(page.getByLabel('Lọc theo khoá'), { label: 'K18' })
   await expect(studentCodes).toHaveCount(0)
   await expect(page.getByTestId('bm7-total')).toBeVisible()
 
-  await page.getByLabel('Lọc theo khoá').selectOption('')
+  await choose(page.getByLabel('Lọc theo khoá'), '')
   await expect(studentCodes).toHaveText(['24520011'])
   const excel = page.getByRole('link', { name: 'Xuất Excel' })
   await expect(excel).toHaveAttribute('href', /\/api\/finance\/bm7\/export\?termCode=20261/)

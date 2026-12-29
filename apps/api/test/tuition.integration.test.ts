@@ -80,7 +80,7 @@ describe('BM7 from the ledger — A.7 sample students', () => {
   beforeAll(async () => {
     prisma = new PrismaService()
     await prisma.onModuleInit()
-    tuition = new TuitionService(prisma, new ReceivingAccountService(prisma))
+    tuition = new TuitionService(prisma, new ReceivingAccountService())
   })
 
   afterAll(async () => {
@@ -198,7 +198,7 @@ describe('tuition writes (integration: Postgres dkhp_w51, isolated fixtures)', (
     prisma = new PrismaService()
     await prisma.onModuleInit()
     clock = new MutableClock()
-    tuition = new TuitionService(prisma, new ReceivingAccountService(prisma))
+    tuition = new TuitionService(prisma, new ReceivingAccountService())
     hook = new TuitionRegistrationHook()
     service = new TermPhaseService(prisma, clock, hook)
     idempotency = new RegistrationIdempotency()
@@ -389,7 +389,7 @@ describe('tuition writes (integration: Postgres dkhp_w51, isolated fixtures)', (
   it('requires a lock, tolerates a missing rate and bills once at the end of adjustment', async () => {
     clock.set(vn('2026-09-03', '10:00'))
     expect((await service.advance({ termId: blockedTermId })).transitions).toHaveLength(0)
-    const finance = new FinanceService(prisma, new ReceivingAccountService(prisma))
+    const finance = new FinanceService(prisma)
     const actor = {
       actorId: (await prisma.user.findUniqueOrThrow({ where: { username: 'tv.lan' } })).id,
     }
@@ -530,7 +530,7 @@ describe('tuition writes (integration: Postgres dkhp_w51, isolated fixtures)', (
   })
 
   it('keeps the credit of an unpriced term until it is billed, then carries the rest', async () => {
-    const finance = new FinanceService(prisma, new ReceivingAccountService(prisma))
+    const finance = new FinanceService(prisma)
     const actor = {
       actorId: (await prisma.user.findUniqueOrThrow({ where: { username: 'tv.lan' } })).id,
     }

@@ -17,7 +17,7 @@ When `NODE_ENV=production`, the application always selects the real SePay provid
 
 ## Local and test mode
 
-Local and test processes default to the mock provider. The seeded development account remains available for local UI and integration fixtures. A test can point reconciliation at a fake HTTP endpoint with `SEPAY_API_BASE_URL` without adding a production credential.
+Local and test processes default to the mock provider. When `SEPAY_BANK_*` is empty, the mock provider uses a fake receiving account defined in code. With `SEPAY_PROVIDER=sepay` the three variables are required. The account cannot be viewed or changed in the finance settings screen (ADR-0023). A test can point reconciliation at a fake HTTP endpoint with `SEPAY_API_BASE_URL` without adding a production credential.
 
 ## Deployment checklist
 

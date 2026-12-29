@@ -1,8 +1,9 @@
 'use client'
 
-import { Plus, Trash2 } from 'lucide-react'
+import { Lock, Plus, Trash2 } from 'lucide-react'
 
-import { Banner, Button, Field, fieldClass, Input, Modal } from '@/components/ui'
+import { CustomDropdown, SearchableDropdown } from '@/components/dropdown'
+import { Banner, Button, Field, Input, Modal } from '@/components/ui'
 import {
   cohortLabel,
   draftFromSection,
@@ -33,8 +34,8 @@ type Props = {
   onClose: () => void
   onChange: (draft: SectionDraft) => void
   onSave: () => void
-  /** Absent while creating: there is nothing to delete yet. */
-  onDelete?: () => void
+  /** Absent while creating, and once the term no longer lets a class be closed. */
+  onCloseSection?: () => void
 }
 
 export function SectionForm({
@@ -52,7 +53,7 @@ export function SectionForm({
   onClose,
   onChange,
   onSave,
-  onDelete,
+  onCloseSection,
 }: Props) {
   if (!open) return null
   const set = <K extends keyof SectionDraft>(key: K, value: SectionDraft[K]) =>
@@ -64,9 +65,11 @@ export function SectionForm({
     )
   const companion = options.offerings.find((offering) => offering.code === `${draft.courseCode}TH`)
   const showMode = draft.parentCode !== null || companion !== undefined
-  const groups = sections.filter((section) => section.parentCode === draft.code)
+  const allGroups = sections.filter((section) => section.parentCode === draft.code)
+  const groups = allGroups.filter((group) => !group.closedAt)
+  // A closed group keeps its code, so numbering counts it too.
   const nextGroupNumber =
-    Math.max(0, ...groups.map((group) => Number(group.code.split('.').at(-1)) || 0)) + 1
+    Math.max(0, ...allGroups.map((group) => Number(group.code.split('.').at(-1)) || 0)) + 1
 
   const addGroup = () => {
     if (!companion) return
@@ -97,13 +100,13 @@ export function SectionForm({
       onClose={onClose}
       footer={
         <>
-          {canEdit && onDelete ? (
-            <Button variant="danger" className="md:mr-auto" onClick={onDelete} loading={busy}>
-              <Trash2 size={16} /> Xoá lớp
+          {onCloseSection ? (
+            <Button variant="danger" className="md:mr-auto" onClick={onCloseSection} loading={busy}>
+              <Lock size={16} /> Đóng lớp
             </Button>
           ) : null}
           <Button variant="secondary" onClick={onClose}>
-            Đóng
+            Quay lại
           </Button>
           <Button onClick={onSave} loading={busy} disabled={draft.code.trim() === ''}>
             Lưu lớp học phần
@@ -125,41 +128,38 @@ export function SectionForm({
             />
           </Field>
           <Field label="Môn mở">
-            <select
+            <SearchableDropdown
               aria-label="Môn mở"
-              className={fieldClass}
               value={draft.courseCode}
               disabled={!canEdit}
-              onChange={(event) => set('courseCode', event.target.value)}
+              onValueChange={(value) => set('courseCode', value)}
             >
               {options.offerings.map((offering) => (
                 <option key={offering.id} value={offering.code}>
                   {offering.code} · {offering.name}
                 </option>
               ))}
-            </select>
+            </SearchableDropdown>
           </Field>
           <Field label="Hệ đào tạo">
-            <select
+            <CustomDropdown
               aria-label="Hệ đào tạo"
-              className={fieldClass}
               value={draft.systemCode}
               disabled={!canEdit}
-              onChange={(event) => set('systemCode', event.target.value)}
+              onValueChange={(value) => set('systemCode', value)}
             >
               {options.systems.map((system) => (
                 <option key={system} value={system}>
                   {system}
                 </option>
               ))}
-            </select>
+            </CustomDropdown>
           </Field>
           <Field label="Giảng viên (có thể trống)">
-            <select
+            <SearchableDropdown
               aria-label="Giảng viên"
-              className={fieldClass}
               value={draft.lecturerCode ?? ''}
-              onChange={(event) => set('lecturerCode', event.target.value || null)}
+              onValueChange={(value) => set('lecturerCode', value || null)}
             >
               <option value="">Chưa phân công</option>
               {options.lecturers.map((lecturer) => (
@@ -167,7 +167,7 @@ export function SectionForm({
                   {lecturer.code} · {lecturer.fullName}
                 </option>
               ))}
-            </select>
+            </SearchableDropdown>
           </Field>
           <Field label="Sĩ số tối đa" hint="Không thấp hơn số đã đăng ký">
             <Input
@@ -179,14 +179,11 @@ export function SectionForm({
             />
           </Field>
           <Field label="Khoá dành cho">
-            <select
+            <CustomDropdown
               aria-label="Khoá dành cho"
-              className={fieldClass}
               value={draft.reservedAdmissionYear ?? ''}
               disabled={!canEdit}
-              onChange={(event) =>
-                set('reservedAdmissionYear', event.target.value ? Number(event.target.value) : null)
-              }
+              onValueChange={(value) => set('reservedAdmissionYear', value ? Number(value) : null)}
             >
               <option value="">Mọi khoá</option>
               {options.cohorts.map((year) => (
@@ -194,7 +191,7 @@ export function SectionForm({
                   {cohortLabel(year)}
                 </option>
               ))}
-            </select>
+            </CustomDropdown>
           </Field>
           <Field label="Ngôn ngữ">
             <Input
@@ -298,13 +295,12 @@ export function SectionForm({
                 </div>
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
                   <Field label="Thứ">
-                    <select
+                    <CustomDropdown
                       aria-label={`Thứ buổi ${index + 1}`}
-                      className={fieldClass}
                       value={meeting.dayOfWeek}
                       disabled={!canEdit}
-                      onChange={(event) =>
-                        setMeeting(index, { ...meeting, dayOfWeek: Number(event.target.value) })
+                      onValueChange={(value) =>
+                        setMeeting(index, { ...meeting, dayOfWeek: Number(value) })
                       }
                     >
                       {[2, 3, 4, 5, 6, 7, 8].map((day) => (
@@ -312,7 +308,7 @@ export function SectionForm({
                           {day === 8 ? 'Chủ nhật' : `Thứ ${day}`}
                         </option>
                       ))}
-                    </select>
+                    </CustomDropdown>
                   </Field>
                   <Field label="Tiết bắt đầu">
                     <Input
@@ -341,13 +337,10 @@ export function SectionForm({
                     />
                   </Field>
                   <Field label="Phòng (có thể trống)">
-                    <select
+                    <CustomDropdown
                       aria-label={`Phòng buổi ${index + 1}`}
-                      className={fieldClass}
                       value={meeting.room}
-                      onChange={(event) =>
-                        setMeeting(index, { ...meeting, room: event.target.value })
-                      }
+                      onValueChange={(value) => setMeeting(index, { ...meeting, room: value })}
                     >
                       <option value="">Chưa xếp</option>
                       {options.rooms.map((room) => (
@@ -355,7 +348,7 @@ export function SectionForm({
                           {room}
                         </option>
                       ))}
-                    </select>
+                    </CustomDropdown>
                   </Field>
                   <Field label="Ngày bắt đầu">
                     <Input
@@ -380,21 +373,20 @@ export function SectionForm({
                     />
                   </Field>
                   <Field label="Nhịp">
-                    <select
+                    <CustomDropdown
                       aria-label={`Nhịp buổi ${index + 1}`}
-                      className={fieldClass}
                       value={meeting.cadence}
                       disabled={!canEdit}
-                      onChange={(event) =>
+                      onValueChange={(value) =>
                         setMeeting(index, {
                           ...meeting,
-                          cadence: Number(event.target.value) as 1 | 2,
+                          cadence: Number(value) as 1 | 2,
                         })
                       }
                     >
                       <option value={1}>Mỗi tuần</option>
                       <option value={2}>Cách tuần</option>
-                    </select>
+                    </CustomDropdown>
                   </Field>
                 </div>
                 <div className="flex flex-wrap items-center gap-1" aria-label="Các tuần học">

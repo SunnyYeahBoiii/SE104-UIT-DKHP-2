@@ -494,7 +494,7 @@ export class TuitionService {
             netAmount: Number(price.net),
           }
         : null
-    const account = await this.accounts.current()
+    const account = this.accounts.current()
 
     return {
       student: {

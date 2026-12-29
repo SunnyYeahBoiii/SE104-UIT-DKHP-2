@@ -23,7 +23,7 @@ const TITLES: Record<string, string> = {
   reconciliation: 'Đối soát',
   receipts: 'Phiếu thu',
   fees: 'Bảng phí và tham số',
-  bm7: 'Báo cáo công nợ (BM7)',
+  bm7: 'Báo cáo công nợ',
 }
 
 export default async function StaffSectionPage({
