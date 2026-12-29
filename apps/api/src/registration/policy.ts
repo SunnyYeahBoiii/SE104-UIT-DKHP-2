@@ -38,6 +38,10 @@ export function ruleMessage(rule: RegistrationRule, detail: RuleDetail = {}): st
         return `Nhóm TH ${detail.practiceCode} không đăng ký được nên lớp LT ${detail.code ?? ''} chưa được đăng ký. Chọn lại lớp LT và một nhóm TH cùng lượt.`
       if (detail.selectionIssue === 'missingPractice')
         return `Lớp LT ${detail.code ?? ''} cần đúng một nhóm TH đi kèm. Chọn cả lớp LT và nhóm TH trong cùng lượt.`
+      if (detail.selectionIssue === 'noPracticeOpened')
+        return `Lớp LT ${detail.code ?? ''} chưa mở nhóm TH nên chưa đăng ký được. Chọn lớp LT khác của môn này hoặc liên hệ Phòng Đào tạo.`
+      if (detail.selectionIssue === 'theoryAlone')
+        return `Phiếu đang có lớp LT cha của nhóm TH ${detail.code ?? ''} nhưng thiếu nhóm TH. Huỷ lớp LT đó rồi đăng ký lại cả lớp LT và một nhóm TH cùng lượt.`
       if (detail.selectionIssue === 'multiplePractice')
         return `Lớp ${detail.code ?? ''} thuộc cụm đang chọn nhiều nhóm TH. Giữ đúng một nhóm TH đi kèm lớp LT.`
       if (detail.selectionIssue === 'mismatchedPractice')
@@ -67,9 +71,16 @@ export function ruleExit(rule: RegistrationRule, detail: RuleDetail = {}): strin
     case 'DK-04':
       return 'Mở phiếu để huỷ dòng cũ'
     case 'DK-11':
-      return detail.selectionIssue === 'multiplePractice'
-        ? 'Giữ đúng một nhóm TH đi kèm lớp LT'
-        : 'Chọn lớp LT và một nhóm TH cùng lượt'
+      switch (detail.selectionIssue) {
+        case 'multiplePractice':
+          return 'Giữ đúng một nhóm TH đi kèm lớp LT'
+        case 'noPracticeOpened':
+          return 'Chọn lớp LT khác hoặc liên hệ Phòng Đào tạo'
+        case 'theoryAlone':
+          return 'Huỷ lớp LT trong phiếu rồi đăng ký lại cả cặp'
+        default:
+          return 'Chọn lớp LT và một nhóm TH cùng lượt'
+      }
     case 'DK-05':
       return 'Liên hệ Phòng Đào tạo'
     case 'DK-07':

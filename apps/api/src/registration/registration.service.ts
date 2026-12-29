@@ -1,4 +1,4 @@
-import { HttpException, Injectable } from '@nestjs/common'
+import { HttpException, Injectable, Logger } from '@nestjs/common'
 
 import { Clock } from '../academics/clock'
 import {
@@ -94,6 +94,10 @@ export type SectionView = {
   note: string | null
   practiceMode: string | null
   parentSectionId: number | null
+  /** DK-11: this LT can only be submitted together with one of its own groups. */
+  requiresPractice: boolean
+  /** Why the timetable data makes this class impossible to pair, or null when it can be picked. */
+  pairingIssue: string | null
   days: number[]
   meetings: SectionMeetingView[]
   clash: ScheduleClash | null
@@ -166,7 +170,7 @@ export type RegistrationResult = {
   ok: boolean
   enrollmentId?: number
   attemptType?: AttemptType
-  code?: RegistrationRule
+  code?: RegistrationRule | 'SYSTEM_ERROR'
   message?: string
   exit?: string
 }
@@ -182,6 +186,32 @@ type RegistrationSection = Prisma.CourseSectionGetPayload<{
   include: typeof registrationSectionInclude
 }>
 
+type PairingSection = {
+  parentSectionId: number | null
+  offeredCourse: {
+    course: { companionTheoryCourseId: number | null; practiceCourse: { id: number } | null }
+  }
+  _count: { practiceSections: number }
+}
+
+/** DK-11: one definition of "this LT needs a group", shared by the read model and the write path. */
+const requiresPractice = (section: PairingSection): boolean =>
+  section.parentSectionId === null &&
+  (section._count.practiceSections > 0 || section.offeredCourse.course.practiceCourse !== null)
+
+/** A group of a companion TH course that was never linked to an LT class. */
+const isUnlinkedPractice = (section: PairingSection): boolean =>
+  section.parentSectionId === null && section.offeredCourse.course.companionTheoryCourseId !== null
+
+/** A section that passed every rule before DK-09 and is waiting for its seat. */
+type CheckedSection = {
+  section: RegistrationSection
+  attemptType: AttemptType
+  conditional: boolean
+  rate: bigint
+  surcharge: bigint
+}
+
 function practiceSelectionIssue(
   parentId: number,
   sectionIds: number[],
@@ -189,16 +219,12 @@ function practiceSelectionIssue(
 ) {
   const parent = sections.get(parentId)
   if (!parent) return sectionIds[0] === parentId ? undefined : 'missingTheory'
-  if (
-    parent.parentSectionId !== null ||
-    parent.offeredCourse.course.companionTheoryCourseId !== null
-  )
-    return 'missingTheory'
+  if (parent.parentSectionId !== null || isUnlinkedPractice(parent)) return 'missingTheory'
   if (sectionIds.length > 2) return 'multiplePractice'
-  if (sectionIds.length === 1)
-    return parent._count.practiceSections > 0 || parent.offeredCourse.course.practiceCourse
-      ? 'missingPractice'
-      : undefined
+  if (sectionIds.length === 1) {
+    if (!requiresPractice(parent)) return undefined
+    return parent._count.practiceSections > 0 ? 'missingPractice' : 'noPracticeOpened'
+  }
   const practice = sections.get(sectionIds[1]!)
   if (
     practice?.parentSectionId !== parent.id ||
@@ -320,6 +346,8 @@ class RuleFailure extends Error {
 
 @Injectable()
 export class RegistrationService {
+  private readonly logger = new Logger(RegistrationService.name)
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: RegistrationClock,
@@ -437,11 +465,16 @@ export class RegistrationService {
       await this.idempotency.checkRate(userId)
       const context = await this.context(userId)
       const sectionIds = [...new Set(input.sectionIds)]
-      const groups = await this.prisma.courseSection.findMany({
-        where: { id: { in: sectionIds }, parentSectionId: { not: null } },
-        select: { id: true, parentSectionId: true },
+      const chosen = await this.prisma.courseSection.findMany({
+        where: { id: { in: sectionIds } },
+        select: { id: true, code: true, parentSectionId: true },
       })
-      const parents = new Map(groups.map((group) => [group.id, group.parentSectionId!]))
+      const codes = new Map(chosen.map((section) => [section.id, section.code]))
+      const parents = new Map(
+        chosen.flatMap((section) =>
+          section.parentSectionId === null ? [] : [[section.id, section.parentSectionId] as const],
+        ),
+      )
       const clusters = new Map<number, number[]>()
       for (const id of sectionIds) {
         if (!parents.has(id)) clusters.set(id, [id])
@@ -454,10 +487,32 @@ export class RegistrationService {
         else clusters.set(parentId, [id])
       }
       const byId = new Map<number, RegistrationResult>()
+      const systemErrors: unknown[] = []
       for (const [parentId, ids] of clusters) {
-        for (const result of await this.registerCluster(context, parentId, ids))
-          byId.set(result.sectionId, result)
+        try {
+          for (const result of await this.registerCluster(context, parentId, ids))
+            byId.set(result.sectionId, result)
+        } catch (error) {
+          // DK-18: earlier clusters are already committed, so their results must reach the student.
+          systemErrors.push(error)
+          this.logger.error(
+            `Registration of sections ${ids.join(', ')} failed`,
+            error instanceof Error ? error.stack : String(error),
+          )
+          for (const id of ids)
+            byId.set(id, {
+              sectionId: id,
+              sectionCode: codes.get(id) ?? String(id),
+              ok: false,
+              code: 'SYSTEM_ERROR',
+              message:
+                'Hệ thống đang bận nên chưa đăng ký được lớp này. Các lớp khác không bị ảnh hưởng.',
+              exit: 'Đăng ký lại lớp này sau ít phút',
+            })
+        }
       }
+      // Nothing was decided: surface the failure so the same key can be retried.
+      if (systemErrors.length === clusters.size) throw systemErrors[0]
       const fresh = await this.context(userId)
       return {
         results: sectionIds.map((id) => byId.get(id)!),
@@ -756,16 +811,11 @@ export class RegistrationService {
         for (const row of rows) sections.set(row.id, row)
         selectionIssue = practiceSelectionIssue(parentId, sectionIds, sections)
 
-        // Keep the form-before-sections lock order and acquire both seats in id order.
-        if (!selectionIssue && sectionIds.length === 2)
-          for (const id of [...sectionIds].sort((a, b) => a - b))
-            await tx.$queryRaw`SELECT id FROM course_section WHERE id = ${id} FOR UPDATE`
-
-        const results: RegistrationResult[] = []
+        const checked: CheckedSection[] = []
         for (const sectionId of sectionIds) {
           failedId = sectionId
-          results.push(
-            await this.registerSection(
+          checked.push(
+            await this.checkSection(
               tx,
               context.student,
               term,
@@ -773,9 +823,22 @@ export class RegistrationService {
               sectionId,
               sections.get(sectionId),
               selectionIssue,
+              checked,
             ),
           )
         }
+        // DK-09 last (ADR-0005): the conditional UPDATE is the only seat allocator. Both rows of a
+        // pair are taken in id order, after every other rule, so a hot row stays locked briefly.
+        for (const { section } of [...checked].sort((a, b) => a.section.id - b.section.id)) {
+          failedId = section.id
+          const won = await tx.$executeRaw`
+            UPDATE course_section SET enrolled_count = enrolled_count + 1, updated_at = now()
+            WHERE id = ${section.id} AND enrolled_count < capacity`
+          if (won !== 1) throw new RuleFailure('DK-09', { code: section.code })
+        }
+        const results: RegistrationResult[] = []
+        for (const item of checked)
+          results.push(await this.enroll(tx, context.student, term, form.id, item))
         return results
       })
     } catch (error) {
@@ -797,7 +860,8 @@ export class RegistrationService {
     }
   }
 
-  private async registerSection(
+  /** Every rule up to DK-08; `pair` holds the other half of the cluster, not yet written. */
+  private async checkSection(
     tx: Prisma.TransactionClient,
     student: StudentRecord,
     term: TermRecord,
@@ -805,7 +869,8 @@ export class RegistrationService {
     sectionId: number,
     section: RegistrationSection | undefined,
     selectionIssue: ReturnType<typeof practiceSelectionIssue>,
-  ): Promise<RegistrationResult> {
+    pair: readonly CheckedSection[],
+  ): Promise<CheckedSection> {
     const detail = { code: section?.code ?? String(sectionId) }
     if (!section || section.offeredCourse.termId !== term.id) throw new RuleFailure('DK-03', detail)
     if (section.trainingSystemId !== student.trainingSystem.id)
@@ -820,8 +885,17 @@ export class RegistrationService {
     const duplicate = await tx.enrollment.findFirst({
       where: { formId, status: { not: 'CANCELLED' }, courseId: { in: groupIds } },
     })
-    if (duplicate) throw new RuleFailure('DK-04', { ...detail, courseCode: course.code })
-    if (selectionIssue) throw new RuleFailure('DK-11', { ...detail, selectionIssue })
+    if (duplicate || pair.some((item) => groupIds.includes(item.section.offeredCourse.courseId)))
+      throw new RuleFailure('DK-04', { ...detail, courseCode: course.code })
+    if (selectionIssue)
+      throw new RuleFailure('DK-11', {
+        ...detail,
+        selectionIssue:
+          selectionIssue === 'missingTheory' &&
+          (await this.holdsTheoryAlone(tx, formId, section.parentSectionId))
+            ? 'theoryAlone'
+            : selectionIssue,
+      })
 
     const attemptType = await this.attemptFor(student.id, course, groupIds, tx)
     // DK-05 after DK-04, before seat allocation: a missing grade allows a conditional line.
@@ -839,7 +913,10 @@ export class RegistrationService {
     })
     const clash = findScheduleClash(
       { code: section.code, meetings: section.meetings },
-      active.map((row) => ({ code: row.section.code, meetings: row.section.meetings })),
+      [...active, ...pair].map((row) => ({
+        code: row.section.code,
+        meetings: row.section.meetings,
+      })),
     )
     if (clash)
       throw new RuleFailure('DK-07', {
@@ -851,7 +928,8 @@ export class RegistrationService {
     // DK-08: the summer cap lives on the term (12 credits) and is read under the form lock.
     const left = remainingCredits(
       term.maxCredits,
-      active.reduce((sum, row) => sum + row.credits, 0),
+      active.reduce((sum, row) => sum + row.credits, 0) +
+        pair.reduce((sum, item) => sum + item.section.offeredCourse.credits, 0),
       section.offeredCourse.credits,
     )
     if (left < 0)
@@ -860,15 +938,39 @@ export class RegistrationService {
         remaining: String(Math.max(0, left + section.offeredCourse.credits)),
       })
 
-    // DK-09 last: the conditional UPDATE is the only seat allocator (ADR-0005).
-    const won = await tx.$executeRaw`
-      UPDATE course_section SET enrolled_count = enrolled_count + 1, updated_at = now()
-      WHERE id = ${section.id} AND enrolled_count < capacity`
-    if (won !== 1) throw new RuleFailure('DK-09', detail)
-
     const rates = await this.rates(tx, student)
     const rate = course.type === CourseType.THEORY ? rates.theory : rates.practice
-    const surcharge = surchargeFor(term.type, attemptType, section.offeredCourse.credits, rate)
+    return {
+      section,
+      attemptType,
+      conditional: prerequisite.state === 'CONDITIONAL',
+      rate,
+      surcharge: surchargeFor(term.type, attemptType, section.offeredCourse.credits, rate),
+    }
+  }
+
+  /** A form from before ADR-0028 may hold the LT without a group; the way out is a different one. */
+  private async holdsTheoryAlone(
+    tx: Prisma.TransactionClient,
+    formId: number,
+    theoryId: number | null,
+  ): Promise<boolean> {
+    if (theoryId === null) return false
+    return (
+      (await tx.enrollment.count({
+        where: { formId, sectionId: theoryId, status: { not: 'CANCELLED' } },
+      })) > 0
+    )
+  }
+
+  private async enroll(
+    tx: Prisma.TransactionClient,
+    student: StudentRecord,
+    term: TermRecord,
+    formId: number,
+    { section, attemptType, conditional, rate, surcharge }: CheckedSection,
+  ): Promise<RegistrationResult> {
+    const course = section.offeredCourse.course
     const enrollment = await tx.enrollment.create({
       data: {
         formId,
@@ -876,7 +978,7 @@ export class RegistrationService {
         courseId: course.id,
         status: EnrollmentStatus.REGISTERED,
         attemptType,
-        pendingPrerequisite: prerequisite.state === 'CONDITIONAL',
+        pendingPrerequisite: conditional,
         credits: section.offeredCourse.credits,
         creditRate: rate,
         surcharge,
@@ -892,7 +994,7 @@ export class RegistrationService {
       registeredAt: enrollment.registeredAt,
     })
     return {
-      sectionId,
+      sectionId: section.id,
       sectionCode: section.code,
       ok: true,
       enrollmentId: enrollment.id,
@@ -914,10 +1016,15 @@ export class RegistrationService {
       include: {
         lecturer: { select: { fullName: true } },
         meetings: true,
-        offeredCourse: { include: { course: true } },
+        offeredCourse: {
+          include: { course: { include: { practiceCourse: { select: { id: true } } } } },
+        },
+        _count: { select: { practiceSections: true } },
       },
       orderBy: { code: 'asc' },
     })
+    // `rows` is still unfiltered, so this sees every group the student could pick.
+    const theoriesWithGroups = new Set(rows.map((row) => row.parentSectionId))
     const registeredCourses = new Set(form.rows.map((row) => row.courseCode))
     const enrolled = form.rows.length
       ? await this.prisma.courseSection.findMany({
@@ -945,6 +1052,12 @@ export class RegistrationService {
         note: row.note,
         practiceMode: row.practiceMode,
         parentSectionId: row.parentSectionId,
+        requiresPractice: requiresPractice(row),
+        pairingIssue: isUnlinkedPractice(row)
+          ? 'Nhóm TH này chưa gắn với lớp LT nên chưa đăng ký được.'
+          : requiresPractice(row) && !theoriesWithGroups.has(row.id)
+            ? 'Lớp LT này chưa mở nhóm TH nên chưa đăng ký được.'
+            : null,
         days: [...new Set(row.meetings.map((meeting) => meeting.dayOfWeek))].sort(),
         meetings: row.meetings.map((meeting) => ({
           dayOfWeek: meeting.dayOfWeek,
