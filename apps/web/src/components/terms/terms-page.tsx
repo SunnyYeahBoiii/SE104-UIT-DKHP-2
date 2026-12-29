@@ -16,6 +16,7 @@ import {
   type TermsResponse,
 } from '@/lib/terms'
 import { Banner, Button, Card, Field, Input, Modal, PageHeader } from '@/components/ui'
+import { ExtensionPanel } from './extension-panel'
 import { TermTimeline } from './term-timeline'
 
 const MILESTONES: { field: MilestoneField; label: string }[] = [
@@ -418,10 +419,12 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
               {MILESTONES.map(({ field, label }) => {
                 const locked = !term.editable[field]
                 const tip = locked
-                  ? field.endsWith('StartAt') &&
-                    !term.editable[field.replace('StartAt', 'EndAt') as MilestoneField]
-                    ? 'Khoảng đã kết thúc, không sửa được.'
-                    : 'Đã bắt đầu, chỉ sửa được ngày kết thúc.'
+                  ? field === 'tuitionDeadline'
+                    ? 'Hạn chung được khóa từ khi mở đăng ký.'
+                    : field.endsWith('StartAt') &&
+                        !term.editable[field.replace('StartAt', 'EndAt') as MilestoneField]
+                      ? 'Khoảng đã kết thúc, không sửa được.'
+                      : 'Đã bắt đầu, chỉ sửa được ngày kết thúc.'
                   : null
                 return (
                   <Field key={field} label={label}>
@@ -480,6 +483,12 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
             </div>
           </Card>
 
+          <ExtensionPanel
+            key={term.code}
+            term={term}
+            reload={reload}
+            unsaved={draft.tuitionDeadline !== term.milestones.tuitionDeadline}
+          />
           <Card>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
