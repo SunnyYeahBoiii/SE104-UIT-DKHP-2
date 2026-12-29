@@ -70,3 +70,98 @@ test('the post-chốt tab lists students below the minimum credits and exports t
   ])
   expect(download.suggestedFilename()).toBe('duoi-tin-chi-toi-thieu_20261.xlsx')
 })
+
+test('LHP-02: cancelling is not offered while registration is still running', async ({ page }) => {
+  await loginAsStaff(page)
+  await page.goto('/staff/registration?tab=underfilled')
+  await page.getByLabel('Học kỳ', { exact: true }).selectOption('20262')
+  await expect(page.getByRole('row', { name: /SE104\.P21 / })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /Dưới sĩ số tối thiểu/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Huỷ cụm/ })).toHaveCount(0)
+})
+
+test('LHP-02/04: staff confirm a cancellation with a reason; the tab goes away at ADJUSTMENT', async ({
+  page,
+}) => {
+  let state: 'OPEN' | 'CLOSED' = 'OPEN'
+  let refuse = true
+  let sent: unknown
+  const cluster = {
+    id: 9101,
+    code: 'SE104.P21',
+    courseCode: 'SE104',
+    courseName: 'Nhập môn Công nghệ phần mềm',
+    minEnrollment: 20,
+    students: 3,
+    sections: [
+      { id: 9101, code: 'SE104.P21', capacity: 80, enrolledCount: 3 },
+      { id: 9102, code: 'SE104.P21.1', capacity: 40, enrolledCount: 3 },
+    ],
+  }
+  await page.route('**/api/monitor/*/underfilled-clusters', (route) => {
+    const code = new URL(route.request().url()).pathname.split('/').at(-2)!
+    return route.fulfill({
+      json: {
+        now: '2027-01-10T03:00:00.000Z',
+        term: { code, phase: 'REGISTRATION' },
+        window: {
+          state,
+          opensAt: '2027-01-08T10:00:00.000Z',
+          closesAt: '2027-01-18T01:00:00.000Z',
+        },
+        withoutMinimum: state === 'OPEN' ? 2 : 0,
+        clusters: state === 'OPEN' && sent === undefined ? [cluster] : [],
+      },
+    })
+  })
+  await page.route('**/api/monitor/*/sections/9101/cancel-cluster', (route) => {
+    if (refuse) {
+      refuse = false
+      return route.fulfill({
+        status: 409,
+        json: { code: 'CLUSTER_CHANGED', message: 'Danh sách đăng ký của cụm vừa thay đổi.' },
+      })
+    }
+    sent = route.request().postDataJSON()
+    return route.fulfill({
+      json: {
+        code: 'SE104.P21',
+        sectionCodes: ['SE104.P21', 'SE104.P21.1'],
+        students: 3,
+        cancelledEnrollments: 6,
+        cancelledAt: '2027-01-10T03:00:00.000Z',
+        reason: 'Chỉ có 3 sinh viên',
+      },
+    })
+  })
+  await loginAsStaff(page)
+  await page.goto('/staff/registration?tab=underfilled')
+  await expect(page.getByRole('tab', { name: 'Dưới sĩ số tối thiểu (1)' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await expect(page.getByRole('row', { name: /SE104\.P21/ })).toContainText('3 / 20')
+  await expect(page.getByText('2 cụm chưa đặt sĩ số tối thiểu')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Huỷ cụm SE104.P21' }).click()
+  const dialog = page.getByRole('alertdialog', { name: 'Huỷ cụm lớp SE104.P21' })
+  const confirm = dialog.getByRole('button', { name: 'Xác nhận huỷ cụm' })
+  await expect(dialog).toContainText('SE104.P21.1')
+  await expect(confirm).toBeDisabled()
+  await dialog.getByLabel('Lý do huỷ').fill('   ')
+  await expect(confirm).toBeDisabled()
+  await dialog.getByLabel('Lý do huỷ').fill(' Chỉ có 3 sinh viên ')
+  await confirm.click()
+  await expect(dialog).toContainText('Danh sách đăng ký của cụm vừa thay đổi.')
+  await confirm.click()
+  await expect(dialog).toHaveCount(0)
+  expect(sent).toEqual({ reason: 'Chỉ có 3 sinh viên' })
+  await expect(page.getByText('Đã huỷ cụm SE104.P21: 2 lớp, 3 sinh viên.')).toBeVisible()
+  await expect(page.getByText('Không có cụm lớp nào dưới sĩ số tối thiểu.')).toBeVisible()
+
+  state = 'CLOSED'
+  await expect(page.getByRole('tab', { name: /Dưới sĩ số tối thiểu/ })).toHaveCount(0, {
+    timeout: 15_000,
+  })
+  await expect(page.getByRole('region', { name: 'Bảng theo dõi đăng ký' })).toBeVisible()
+})

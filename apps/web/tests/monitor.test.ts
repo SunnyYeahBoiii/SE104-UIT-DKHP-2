@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
-import { filterSections, secondsSince, updatedLabel, type MonitorSection } from '../src/lib/monitor'
+import {
+  filterSections,
+  monitorTab,
+  secondsSince,
+  updatedLabel,
+  type MonitorSection,
+} from '../src/lib/monitor'
 
 const section = (over: Partial<MonitorSection>): MonitorSection => ({
   id: 1,
@@ -12,6 +18,8 @@ const section = (over: Partial<MonitorSection>): MonitorSection => ({
   capacity: 80,
   enrolledCount: 1,
   fillPercent: 1,
+  cancelledAt: null,
+  cancellationReason: null,
   ...over,
 })
 
@@ -55,6 +63,25 @@ describe('monitoring filters', () => {
       'CS106.P21',
       'IT004.P21',
     ])
+  })
+
+  it('keeps a cancelled class in the full table but out of the size chips', () => {
+    const cancelled = section({
+      id: 5,
+      code: 'IT002.P22',
+      enrolledCount: 0,
+      cancelledAt: '2027-01-10T03:00:00.000Z',
+      cancellationReason: 'Chỉ có 2 sinh viên',
+    })
+    expect(filterSections([cancelled], 'all', '', '')).toHaveLength(1)
+    expect(filterSections([cancelled], 'small', '', '')).toHaveLength(0)
+  })
+
+  it('opens the tab named by the overview to-do links', () => {
+    expect(monitorTab('underfilled')).toBe('underfilled')
+    expect(monitorTab('under-credits')).toBe('under')
+    expect(monitorTab(null)).toBe('sections')
+    expect(monitorTab('khac')).toBe('sections')
   })
 
   it('combines the class-size chip with the course and system selects', () => {

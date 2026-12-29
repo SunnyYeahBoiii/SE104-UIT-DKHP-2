@@ -759,6 +759,11 @@ export function TimetablePage() {
                       <tr key={section.id} className="border-t border-line">
                         <td data-cell="title" className={`${TD} font-mono`}>
                           {section.code}
+                          {section.cancelledAt ? (
+                            <span className="mt-1 block font-sans text-xs text-danger-700">
+                              Đã huỷ: {section.cancellationReason}
+                            </span>
+                          ) : null}
                         </td>
                         <td data-label="Môn" className={TD}>
                           {section.courseCode}
@@ -803,9 +808,11 @@ export function TimetablePage() {
                           )}
                         </td>
                         <td data-cell="actions" className={TD}>
-                          <Button variant="link" onClick={() => openSection(section)}>
-                            Sửa
-                          </Button>
+                          {section.cancelledAt ? null : (
+                            <Button variant="link" onClick={() => openSection(section)}>
+                              Sửa
+                            </Button>
+                          )}
                           <Link
                             aria-label={`BB01 ${section.code}`}
                             href={`/staff/sections/${section.code}?term=${code}`}
@@ -828,7 +835,7 @@ export function TimetablePage() {
           ) : (
             <div role="tabpanel" className="pt-4">
               <ScheduleGrid
-                sections={sections}
+                sections={sections.filter((section) => section.cancelledAt === null)}
                 rooms={editor?.options.rooms ?? []}
                 lecturers={editor?.options.lecturers ?? []}
               />

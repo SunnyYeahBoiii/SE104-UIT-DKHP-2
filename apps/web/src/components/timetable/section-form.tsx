@@ -75,6 +75,7 @@ export function SectionForm({
       code: `${draft.code}.${nextGroupNumber}`,
       courseCode: companion.code,
       parentCode: draft.code,
+      minEnrollment: null,
       practiceMode: draft.practiceMode ?? 'SCHEDULED',
       meetings: [],
     })
@@ -178,6 +179,24 @@ export function SectionForm({
               onChange={(event) => set('capacity', Number(event.target.value))}
             />
           </Field>
+          {draft.parentCode === null ? (
+            <Field
+              label="Sĩ số tối thiểu của cụm"
+              hint="Đếm mỗi sinh viên một lần trong cả LT và TH; đặt trước khi mở đăng ký"
+            >
+              <Input
+                aria-label="Sĩ số tối thiểu của cụm"
+                type="number"
+                min={1}
+                placeholder="Chưa đặt"
+                value={draft.minEnrollment ?? ''}
+                disabled={!canEdit}
+                onChange={(event) =>
+                  set('minEnrollment', event.target.value ? Number(event.target.value) : null)
+                }
+              />
+            </Field>
+          ) : null}
           <Field label="Khoá dành cho">
             <select
               aria-label="Khoá dành cho"
