@@ -54,8 +54,8 @@ async function main() {
         ...(termCode === '20262' && { curricula }),
       })),
     })
-    const enrollments = await seedAcademics(db, catalog, people, terms)
-    await seedTuition(db, catalog, people, terms, enrollments)
+    await seedAcademics(db, catalog, people, terms)
+    await seedTuition(db, catalog, people, terms)
     await seedParameters(db, people.finance)
     await seedReconciliation(db)
 

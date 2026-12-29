@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, Optional } from '@nestjs/common'
+import { Inject, Injectable, Logger } from '@nestjs/common'
 
 import { Clock } from '../academics/clock'
 import { lockCourseCatalog } from '../academics/course-catalog'
@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service'
 export const TERM_REGISTRATION_HOOK = 'TERM_REGISTRATION_HOOK'
 
 export interface TermRegistrationHook {
+  onFinalize(tx: Prisma.TransactionClient, term: Term, now: Date): Promise<void>
   onEnterRegistration(tx: Prisma.TransactionClient, term: Term): Promise<void>
 }
 
@@ -31,7 +32,7 @@ export class TermPhaseService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
-    @Optional() @Inject(TERM_REGISTRATION_HOOK) private readonly hook?: TermRegistrationHook,
+    @Inject(TERM_REGISTRATION_HOOK) private readonly hook: TermRegistrationHook,
   ) {}
 
   /** `termId` is only used by tests to keep their fixture away from the seeded terms. */
@@ -60,32 +61,39 @@ export class TermPhaseService {
         const next = nextTermPhase(phase, milestones, now)
         if (!next) break
 
-        const won = await this.prisma.$transaction(async (tx) => {
-          if (next === 'REGISTRATION') {
-            await lockCourseCatalog(tx)
-            // A term whose catalog was locked late may reach this step while a later term is still open.
-            const open = await tx.term.findFirst({
-              where: { phase: { in: ['REGISTRATION', 'ADJUSTMENT'] } },
-              select: { id: true },
+        const won = await this.prisma.$transaction(
+          async (tx) => {
+            if (next === 'REGISTRATION') {
+              await lockCourseCatalog(tx)
+              // A term whose catalog was locked late may reach this step while a later term is still open.
+              const open = await tx.term.findFirst({
+                where: { phase: { in: ['REGISTRATION', 'ADJUSTMENT'] } },
+                select: { id: true },
+              })
+              if (open) return false
+            }
+            const updated = await tx.term.updateMany({
+              where: {
+                id: term.id,
+                phase,
+                ...(next === 'REGISTRATION' && {
+                  catalogSnapshot: { isNot: null },
+                  feeLockedAt: { not: null },
+                  registrationStartAt: term.registrationStartAt,
+                }),
+              },
+              data: { phase: next },
             })
-            if (open) return false
-          }
-          const updated = await tx.term.updateMany({
-            where: {
-              id: term.id,
-              phase,
-              ...(next === 'REGISTRATION' && {
-                catalogSnapshot: { isNot: null },
-                registrationStartAt: term.registrationStartAt,
-              }),
-            },
-            data: { phase: next },
-          })
-          if (updated.count === 0) return false
-          if (next === 'REGISTRATION') await this.hook?.onEnterRegistration(tx, term)
-          if (next === 'IN_PROGRESS') await this.finalize(tx, term, now)
-          return true
-        })
+            if (updated.count === 0) return false
+            if (next === 'REGISTRATION') await this.hook.onEnterRegistration(tx, term)
+            if (next === 'IN_PROGRESS') {
+              await this.finalize(tx, term, now)
+              await this.hook.onFinalize(tx, term, now)
+            }
+            return true
+          },
+          { timeout: 120_000 },
+        )
         if (!won) {
           if (next === 'REGISTRATION') await this.reportBlocked(term)
           break
@@ -102,13 +110,15 @@ export class TermPhaseService {
   private async reportBlocked(term: Term): Promise<void> {
     const current = await this.prisma.term.findUnique({
       where: { id: term.id },
-      select: { phase: true, catalogSnapshot: { select: { termId: true } } },
+      select: { phase: true, feeLockedAt: true, catalogSnapshot: { select: { termId: true } } },
     })
     // Another worker may have opened it between our read and the conditional update.
     if (current?.phase !== 'PREPARATION') return
-    const reason = current.catalogSnapshot
-      ? 'một học kỳ khác còn đang mở hoặc mốc đăng ký vừa thay đổi'
-      : 'chưa chốt danh mục môn học BM2'
+    const missing = [
+      ...(current.catalogSnapshot ? [] : ['chưa chốt danh mục môn học BM2']),
+      ...(current.feeLockedAt ? [] : ['chưa khóa bảng phí']),
+    ]
+    const reason = missing.join(', ') || 'một học kỳ khác còn đang mở hoặc mốc đăng ký vừa thay đổi'
     const key = `${term.id}:${reason}`
     if (this.reported.has(key)) return
     this.reported.add(key)

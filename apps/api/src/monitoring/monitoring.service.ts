@@ -279,37 +279,13 @@ export class MonitoringService {
       terms.find((term) => term.phase === TermPhase.IN_PROGRESS) ??
       terms.find((term) => term.phase === TermPhase.PREPARATION)
 
-    const [withTimetable, students, feeSchedules, underCredits] = await Promise.all([
+    const [withTimetable, totalStudents, underCredits] = await Promise.all([
       this.prisma.offeredCourse.findMany({ select: { termId: true } }),
-      this.prisma.student.findMany({
-        select: {
-          cohortId: true,
-          trainingSystemId: true,
-          cohort: { select: { code: true } },
-          trainingSystem: { select: { code: true } },
-        },
-      }),
-      this.prisma.feeSchedule.findMany({ select: { cohortId: true, trainingSystemId: true } }),
+      this.prisma.student.count(),
       this.underCreditRows(),
     ])
 
     const timetableTermIds = new Set(withTimetable.map((row) => row.termId))
-    const feeKeys = new Set(feeSchedules.map((fee) => `${fee.cohortId}:${fee.trainingSystemId}`))
-    const missingFees = new Map<string, { cohortCode: string; systemCode: string; count: number }>()
-    for (const student of students) {
-      const key = `${student.cohortId}:${student.trainingSystemId}`
-      if (feeKeys.has(key)) continue
-      const label = `${student.cohort.code}:${student.trainingSystem.code}`
-      const entry = missingFees.get(label)
-      if (entry) entry.count += 1
-      else
-        missingFees.set(label, {
-          cohortCode: student.cohort.code,
-          systemCode: student.trainingSystem.code,
-          count: 1,
-        })
-    }
-
     let clashCount = 0
     let sections: { capacity: number; enrolledCount: number }[] = []
     let offeringCount = 0
@@ -363,7 +339,7 @@ export class MonitoringService {
       missingTimetable: terms
         .filter((term) => term.phase === TermPhase.PREPARATION && !timetableTermIds.has(term.id))
         .map((term) => ({ code: term.termCode })),
-      missingFeeSchedules: [...missingFees.values()],
+
       fullSectionCount: registrationOpen ? fullSections : 0,
       clashCount,
       underCreditCount: underCredits.length,
@@ -378,7 +354,7 @@ export class MonitoringService {
         sections: sections.length,
         clashes: clashCount,
         studentsWithForm: formCount,
-        totalStudents: students.length,
+        totalStudents,
         fullSections,
         smallSections,
         underCredits: underCredits.length,

@@ -56,7 +56,6 @@ export type StudentDetailResponse = Catalogs & {
       attemptType: string
       credits: number
       creditRate: number
-      surcharge: number
       cancelledAt: string | null
     }[]
   }[]
@@ -78,11 +77,10 @@ export type StudentPayload = {
 }
 
 export type BeforeAfterRow = {
-  baseTuition: number
-  surcharge: number
+  theoryAmount: number
+  practiceAmount: number
   discount: number
   netAmount: number
-  outstandingAmount: number
 }
 
 export type TuitionPreviewTerm = {
@@ -92,8 +90,8 @@ export type TuitionPreviewTerm = {
   reason: string
   before: BeforeAfterRow
   after: BeforeAfterRow
-  creditBalance: number
-  blocked: { code: string; message: string } | null
+  waitingBefore: boolean
+  waitingAfter: boolean
 }
 
 export type TuitionPreview = {
@@ -122,11 +120,10 @@ export function profileChanged(current: Student, proposed: StudentPayload): bool
 }
 
 const BEFORE_AFTER_FIELDS: [keyof BeforeAfterRow, string][] = [
-  ['baseTuition', 'Học phí cố định'],
-  ['surcharge', 'Phụ thu'],
+  ['theoryAmount', 'Tiền lý thuyết'],
+  ['practiceAmount', 'Tiền thực hành'],
   ['discount', 'Giảm trừ'],
-  ['netAmount', 'Số tiền phải đóng'],
-  ['outstandingAmount', 'Số tiền còn lại'],
+  ['netAmount', 'Dự kiến sau giảm'],
 ]
 
 export function beforeAfterRows(term: TuitionPreviewTerm) {

@@ -63,6 +63,7 @@ model TrainingSystem {
   students       Student[]
   courseSections CourseSection[]
   feeSchedules   FeeSchedule[]
+  termFees       TermFee[]
   curricula      Curriculum[]
 
   @@map("training_system")
@@ -76,6 +77,7 @@ model Cohort {
 
   students          Student[]
   feeSchedules      FeeSchedule[]
+  termFees          TermFee[]
   registrationSlots RegistrationSlotCohort[]
   curricula         Curriculum[]
 
@@ -288,6 +290,8 @@ model Term {
   type                TermType
   /// HK-01: start year of the academic year + 1/2/3, e.g. "20261".
   termCode            String    @unique @map("term_code")
+  feeLockedAt         DateTime? @map("fee_locked_at") @db.Timestamptz(3)
+  fees                TermFee[]
   phase               TermPhase @default(PREPARATION)
   /// Monday of week 1; Meeting.weeks counts from here.
   startDate           DateTime  @map("start_date") @db.Date
@@ -435,15 +439,20 @@ model Meeting {
 
 /// BM5 / DK-01: at most one form per (student, term). Its row is the per-student lock in ADR-0005.
 model RegistrationForm {
-  id          Int          @id @default(autoincrement())
-  studentId   Int          @map("student_id")
-  termId      Int          @map("term_id")
-  finalizedAt DateTime?    @map("finalized_at") @db.Timestamptz(3)
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
-  student     Student      @relation(fields: [studentId], references: [id])
-  term        Term         @relation(fields: [termId], references: [id])
-  enrollments Enrollment[]
+  billingCohortId     Int?         @map("billing_cohort_id")
+  billingSystemId     Int?         @map("billing_system_id")
+  billingDiscountRate Int?         @map("billing_discount_rate")
+  billingDiscountName String?      @map("billing_discount_name")
+  billedAt            DateTime?    @map("billed_at") @db.Timestamptz(3)
+  id                  Int          @id @default(autoincrement())
+  studentId           Int          @map("student_id")
+  termId              Int          @map("term_id")
+  finalizedAt         DateTime?    @map("finalized_at") @db.Timestamptz(3)
+  createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  student             Student      @relation(fields: [studentId], references: [id])
+  term                Term         @relation(fields: [termId], references: [id])
+  enrollments         Enrollment[]
 
   @@unique([studentId, termId])
   @@index([termId])
@@ -465,7 +474,7 @@ enum AttemptType {
 
 /// One seat in one section. `courseId` duplicates section → offered course → course so the partial unique
 /// index can enforce DK-04 for the same course; equivalent courses are checked by the application.
-/// `credits`, `creditRate` and `surcharge` are frozen at registration time (HP-04).
+/// Credits freeze on registration. Rate follows the locked pair until billing (0 if pending).
 model Enrollment {
   id                  Int              @id @default(autoincrement())
   formId              Int              @map("form_id")
@@ -476,7 +485,7 @@ model Enrollment {
   pendingPrerequisite Boolean          @default(false) @map("pending_prerequisite")
   credits             Int
   creditRate          BigInt           @map("credit_rate")
-  /// credits × creditRate when HP-03 applies, else 0.
+  /// Historical surcharge only (before ADR-0020).
   surcharge           BigInt           @default(0)
   /// KQ-01/ADR-0018: read-only score of the attempt, imported from the university's grading system.
   courseScore         Decimal?         @map("course_score") @db.Decimal(3, 1)
@@ -538,15 +547,29 @@ model TakenCourse {
 
 // ────────────────────────────── Tuition ──────────────────────────────
 
-/// HP-01: one fee schedule per (cohort, training system). Rates are copied onto enrollments, so edits are
-/// not retroactive. The default rates and the receiving account live in SystemParameter.
+/// Immutable, complete price pairs for a single registration window.
+model TermFee {
+  termId             Int            @map("term_id")
+  cohortId           Int            @map("cohort_id")
+  trainingSystemId   Int            @map("training_system_id")
+  theoryCreditRate   BigInt         @map("theory_credit_rate")
+  practiceCreditRate BigInt         @map("practice_credit_rate")
+  term               Term           @relation(fields: [termId], references: [id], onDelete: Cascade)
+  cohort             Cohort         @relation(fields: [cohortId], references: [id])
+  trainingSystem     TrainingSystem @relation(fields: [trainingSystemId], references: [id])
+
+  @@id([termId, cohortId, trainingSystemId])
+  @@map("term_fee")
+}
+
+/// Editable template for future locks. baseTuition is retained for historical imports only.
 model FeeSchedule {
   id                 Int      @id @default(autoincrement())
   cohortId           Int      @map("cohort_id")
   trainingSystemId   Int      @map("training_system_id")
-  baseTuition        BigInt   @map("base_tuition")
-  theoryCreditRate   BigInt   @default(27000) @map("theory_credit_rate")
-  practiceCreditRate BigInt   @default(37000) @map("practice_credit_rate")
+  baseTuition        BigInt   @default(0) @map("base_tuition")
+  theoryCreditRate   BigInt?  @default(27000) @map("theory_credit_rate")
+  practiceCreditRate BigInt?  @default(37000) @map("practice_credit_rate")
   updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   cohort         Cohort         @relation(fields: [cohortId], references: [id])
@@ -564,6 +587,7 @@ enum LedgerDirection {
 /// HP-13/ADR-0019: no ADJUSTMENT and no REFUND; corrections are reversals, a missing fee schedule is a
 /// warning, and overpayment becomes a credit balance carried to the next term.
 enum LedgerEntryType {
+  CREDIT_TUITION
   BASE_TUITION
   BASE_TUITION_REVERSAL
   SURCHARGE

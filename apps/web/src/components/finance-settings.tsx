@@ -18,9 +18,8 @@ type FeeSchedule = {
   trainingSystemId: number
   trainingSystemCode: string
   trainingSystemName: string
-  baseTuition: number
-  theoryCreditRate: number
-  practiceCreditRate: number
+  theoryCreditRate: number | null
+  practiceCreditRate: number | null
   studentCount: number
   updatedAt: string
 }
@@ -33,7 +32,22 @@ type MissingFee = {
   trainingSystemName: string
   studentCount: number
 }
-type Deadline = { id: number; termCode: string; type: string; tuitionDeadline: string }
+type Deadline = {
+  phase: string
+  feeLockedAt: string | null
+  lockedFees: {
+    cohortCode: string
+    trainingSystemCode: string
+    theoryCreditRate: number
+    practiceCreditRate: number
+  }[]
+  waiting: string[]
+  canSupplement: boolean
+  id: number
+  termCode: string
+  type: string
+  tuitionDeadline: string
+}
 type History = {
   id: number
   action: string
@@ -45,6 +59,8 @@ type History = {
   after: Record<string, number | string | null> | null
 }
 type Settings = {
+  cohorts: { id: number; code: string }[]
+  trainingSystems: { id: number; code: string }[]
   defaults: CreditRates
   feeSchedules: FeeSchedule[]
   missingFeeSchedules: MissingFee[]
@@ -56,7 +72,6 @@ type Settings = {
 type FeeForm = {
   cohortId: string
   trainingSystemId: string
-  baseTuition: string
   theoryCreditRate: string
   practiceCreditRate: string
 }
@@ -65,13 +80,14 @@ type Confirmation = { title: string; message: string; run: () => Promise<void> }
 const EMPTY_FEE: FeeForm = {
   cohortId: '',
   trainingSystemId: '',
-  baseTuition: '',
   theoryCreditRate: '',
   practiceCreditRate: '',
 }
 const TH = 'px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted'
 const TD = 'px-4 py-3 text-sm text-ink'
 const ACTION_LABELS: Record<string, string> = {
+  TERM_FEES_LOCK: 'Khóa bảng phí',
+  TERM_FEES_SUPPLEMENT: 'Bổ sung giá',
   FEE_SCHEDULE_CREATE: 'Thêm bảng phí',
   FEE_SCHEDULE_UPDATE: 'Sửa bảng phí',
   DEFAULT_CREDIT_RATE_UPDATE: 'Đổi đơn giá mặc định',
@@ -139,9 +155,8 @@ export function FinanceSettings() {
       setFee({
         cohortId: String(row.cohortId),
         trainingSystemId: String(row.trainingSystemId),
-        baseTuition: String(row.baseTuition),
-        theoryCreditRate: String(row.theoryCreditRate),
-        practiceCreditRate: String(row.practiceCreditRate),
+        theoryCreditRate: String(row.theoryCreditRate ?? ''),
+        practiceCreditRate: String(row.practiceCreditRate ?? ''),
       })
     } else {
       setFee({
@@ -155,12 +170,12 @@ export function FinanceSettings() {
   }
 
   const validFee = () => {
-    const values = [fee.baseTuition, fee.theoryCreditRate, fee.practiceCreditRate]
-    if (!fee.cohortId || !fee.trainingSystemId || values.some((value) => value === ''))
-      return 'Vui lòng điền đầy đủ thông tin bảng phí.'
+    const values = [fee.theoryCreditRate, fee.practiceCreditRate]
+    if (!fee.cohortId || !fee.trainingSystemId || values.every((value) => value === ''))
+      return 'Chọn khóa, hệ và nhập ít nhất một đơn giá.'
     if (values.some((value) => !Number.isSafeInteger(Number(value)) || Number(value) < 0))
       return 'Tiền phải là số nguyên đồng, không âm.'
-    if (Number(fee.theoryCreditRate) <= 0 || Number(fee.practiceCreditRate) <= 0)
+    if (values.some((value) => value !== '' && Number(value) <= 0))
       return 'Đơn giá tín chỉ phải lớn hơn 0.'
     return ''
   }
@@ -168,9 +183,8 @@ export function FinanceSettings() {
   const feeBody = () => ({
     cohortId: Number(fee.cohortId),
     trainingSystemId: Number(fee.trainingSystemId),
-    baseTuition: Number(fee.baseTuition),
-    theoryCreditRate: Number(fee.theoryCreditRate),
-    practiceCreditRate: Number(fee.practiceCreditRate),
+    theoryCreditRate: fee.theoryCreditRate ? Number(fee.theoryCreditRate) : null,
+    practiceCreditRate: fee.practiceCreditRate ? Number(fee.practiceCreditRate) : null,
   })
 
   const askSaveFee = () => {
@@ -182,8 +196,7 @@ export function FinanceSettings() {
     const id = drawer?.id
     setConfirmation({
       title: id ? 'Xác nhận sửa bảng phí' : 'Xác nhận thêm bảng phí',
-      message:
-        'Thay đổi không hồi tố. Dòng đăng ký đã chốt đơn giá lúc đăng ký; học phí cố định đã ghi nợ không đổi.',
+      message: 'Đơn giá mới chỉ áp dụng cho các cặp khóa và hệ chưa chốt giá.',
       run: async () => {
         await api(`/finance/fee-schedules${id ? `/${id}` : ''}`, {
           method: id ? 'PATCH' : 'POST',
@@ -295,8 +308,7 @@ export function FinanceSettings() {
                   Bảng phí theo (khoá, hệ)
                 </h2>
                 <p className="mt-1 text-sm text-muted">
-                  Thay đổi không hồi tố. Dòng đăng ký đã chốt đơn giá lúc đăng ký; học phí cố định
-                  đã ghi nợ không đổi.
+                  Đơn giá mới chỉ áp dụng cho các cặp khóa và hệ chưa chốt giá.
                 </p>
               </div>
               <Button onClick={() => openFee()}>
@@ -308,7 +320,7 @@ export function FinanceSettings() {
                 {missing.map((item) => (
                   <div key={`${item.cohortId}:${item.trainingSystemId}`}>
                     {item.cohortCode} · {item.trainingSystemCode} có {item.studentCount} sinh viên
-                    nhưng chưa có bảng phí. Học kỳ chính kế tiếp sẽ không chuyển sang Đăng ký được.
+                    đang thiếu đơn giá. Sinh viên vẫn được đăng ký và chờ bổ sung giá.
                   </div>
                 ))}
               </Banner>
@@ -319,7 +331,6 @@ export function FinanceSettings() {
                   <tr>
                     <th className={TH}>Khoá</th>
                     <th className={TH}>Hệ đào tạo</th>
-                    <th className={TH}>Học phí cố định / học kỳ chính</th>
                     <th className={TH}>Đơn giá LT</th>
                     <th className={TH}>Đơn giá TH</th>
                     <th className={TH}>Số sinh viên</th>
@@ -335,17 +346,11 @@ export function FinanceSettings() {
                       <td data-label="Hệ đào tạo" className={TD}>
                         {row.trainingSystemCode}
                       </td>
-                      <td
-                        data-label="Học phí cố định / học kỳ chính"
-                        className={`${TD} tabular whitespace-nowrap`}
-                      >
-                        {money(row.baseTuition)}
-                      </td>
                       <td data-label="Đơn giá LT" className={`${TD} tabular whitespace-nowrap`}>
-                        {money(row.theoryCreditRate)}
+                        {row.theoryCreditRate ? money(row.theoryCreditRate) : 'Chưa có'}
                       </td>
                       <td data-label="Đơn giá TH" className={`${TD} tabular whitespace-nowrap`}>
-                        {money(row.practiceCreditRate)}
+                        {row.practiceCreditRate ? money(row.practiceCreditRate) : 'Chưa có'}
                       </td>
                       <td data-label="Số sinh viên" className={TD}>
                         {row.studentCount}
@@ -361,31 +366,99 @@ export function FinanceSettings() {
                       </td>
                     </tr>
                   ))}
-                  {missing.map((item) => (
-                    <tr
-                      key={`missing-${item.cohortId}-${item.trainingSystemId}`}
-                      className="border-t border-danger-600/30 bg-danger-50"
-                    >
-                      <td data-cell="title" className={`${TD} font-medium text-danger-700`}>
-                        {item.cohortCode}
-                      </td>
-                      <td data-label="Hệ đào tạo" className={`${TD} text-danger-700`}>
-                        {item.trainingSystemCode}
-                      </td>
-                      <td className={TD} colSpan={4}>
-                        <span className="inline-flex items-center gap-2 text-danger-700">
-                          <AlertTriangle size={16} /> Chưa có bảng phí. Học kỳ chính kế tiếp sẽ
-                          không chuyển sang Đăng ký được.
-                        </span>
-                      </td>
-                      <td className={TD} />
-                    </tr>
-                  ))}
+                  {missing
+                    .filter(
+                      (item) =>
+                        !settings.feeSchedules.some(
+                          (f) =>
+                            item.cohortId === f.cohortId &&
+                            item.trainingSystemId === f.trainingSystemId,
+                        ),
+                    )
+                    .map((item) => (
+                      <tr
+                        key={`missing-${item.cohortId}-${item.trainingSystemId}`}
+                        className="border-t border-danger-600/30 bg-danger-50"
+                      >
+                        <td data-cell="title" className={`${TD} font-medium text-danger-700`}>
+                          {item.cohortCode}
+                        </td>
+                        <td data-label="Hệ đào tạo" className={`${TD} text-danger-700`}>
+                          {item.trainingSystemCode}
+                        </td>
+                        <td className={TD} colSpan={3}>
+                          <span className="inline-flex items-center gap-2 text-danger-700">
+                            <AlertTriangle size={16} /> Chưa có bảng phí. Sinh viên vẫn được đăng ký
+                            và chờ bổ sung giá.
+                          </span>
+                        </td>
+                        <td className={TD} />
+                      </tr>
+                    ))}
                 </tbody>
               </table>
             </div>
           </Card>
 
+          <Card className="space-y-4">
+            <h2 className="text-base font-semibold text-ink md:text-lg">
+              Khóa bảng phí theo học kỳ
+            </h2>
+            <p className="text-sm text-muted">
+              Khóa trước khi mở đăng ký. Chỉ các cặp đủ cả hai đơn giá được chốt. Sau đó chỉ có thể
+              bổ sung cặp còn thiếu.
+            </p>
+            {settings.tuitionDeadlines
+              .filter((t) => t.phase === 'PREPARATION' || t.feeLockedAt)
+              .map((t) => {
+                const label = t.feeLockedAt ? 'Bổ sung giá' : 'Khóa bảng phí'
+                return (
+                  <div key={t.id} className="space-y-2 border-t border-line pt-3 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <strong>
+                        Kỳ {t.termCode} ·{' '}
+                        {t.feeLockedAt ? 'Đã khóa ' + datetime(t.feeLockedAt) : 'Chưa khóa'}
+                      </strong>
+                      {(!t.feeLockedAt || t.canSupplement) && (
+                        <Button
+                          disabled={saving}
+                          onClick={() =>
+                            setConfirmation({
+                              title: label + ' kỳ ' + t.termCode,
+                              message:
+                                'Xác nhận chốt các cặp đủ giá trong bảng trên? Giá đã khóa sẽ giữ nguyên suốt kỳ. Phiếu đã chốt đang chờ giá sẽ được ghi sổ khi đủ giá.',
+                              run: async () => {
+                                await api('/finance/terms/' + t.id + '/lock-fees', {
+                                  method: 'POST',
+                                })
+                              },
+                            })
+                          }
+                        >
+                          {label}
+                        </Button>
+                      )}
+                    </div>
+                    {t.waiting.length > 0 && (
+                      <p className="text-danger-700">Chờ bảng phí · {t.waiting.join(', ')}</p>
+                    )}
+                    {t.lockedFees.length > 0 && (
+                      <details>
+                        <summary className="cursor-pointer text-brand-700">
+                          Xem đơn giá đã khóa
+                        </summary>
+                        {t.lockedFees.map((f) => (
+                          <p key={f.cohortCode + ':' + f.trainingSystemCode}>
+                            {f.cohortCode} · {f.trainingSystemCode} — LT {money(f.theoryCreditRate)}{' '}
+                            · TH {money(f.practiceCreditRate)}
+                          </p>
+                        ))}
+                      </details>
+                    )}
+                  </div>
+                )
+              })}
+          </Card>
           <Card className="space-y-4">
             <div>
               <h2 className="text-base font-semibold text-ink md:text-lg">
@@ -527,17 +600,9 @@ export function FinanceSettings() {
                 className={fieldClass}
               >
                 <option value="">Chọn khoá</option>
-                {settings?.feeSchedules.map((row) => (
-                  <option key={`fee-${row.cohortId}-${row.trainingSystemId}`} value={row.cohortId}>
-                    {row.cohortCode}
-                  </option>
-                ))}
-                {settings?.missingFeeSchedules.map((row) => (
-                  <option
-                    key={`missing-${row.cohortId}-${row.trainingSystemId}`}
-                    value={row.cohortId}
-                  >
-                    {row.cohortCode}
+                {settings?.cohorts.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.code}
                   </option>
                 ))}
               </select>
@@ -550,33 +615,12 @@ export function FinanceSettings() {
                 className={fieldClass}
               >
                 <option value="">Chọn hệ</option>
-                {settings?.feeSchedules.map((row) => (
-                  <option
-                    key={`fee-${row.cohortId}-${row.trainingSystemId}`}
-                    value={row.trainingSystemId}
-                  >
-                    {row.trainingSystemCode}
-                  </option>
-                ))}
-                {settings?.missingFeeSchedules.map((row) => (
-                  <option
-                    key={`missing-${row.cohortId}-${row.trainingSystemId}`}
-                    value={row.trainingSystemId}
-                  >
-                    {row.trainingSystemCode}
+                {settings?.trainingSystems.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.code}
                   </option>
                 ))}
               </select>
-            </Field>
-            <Field label="Học phí cố định mỗi học kỳ chính (đồng)">
-              <Input
-                aria-label="Học phí cố định"
-                type="number"
-                min={0}
-                step={1}
-                value={fee.baseTuition}
-                onChange={(event) => setFee({ ...fee, baseTuition: event.target.value })}
-              />
             </Field>
             <Field
               label="Đơn giá tín chỉ LT (đồng)"
@@ -604,6 +648,12 @@ export function FinanceSettings() {
                 onChange={(event) => setFee({ ...fee, practiceCreditRate: event.target.value })}
               />
             </Field>
+            <p className="text-sm text-muted">
+              {!fee.theoryCreditRate || !fee.practiceCreditRate
+                ? 'Chờ bảng phí cho đến khi có đủ đơn giá LT và TH.'
+                : 'Ví dụ 3 tín chỉ LT và 1 tín chỉ TH trước giảm trừ · ' +
+                  money(3 * Number(fee.theoryCreditRate) + Number(fee.practiceCreditRate))}
+            </p>
           </div>
         </Modal>
       ) : null}

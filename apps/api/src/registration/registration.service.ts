@@ -20,9 +20,9 @@ import {
   type RegistrationSlot,
   type RegistrationSlotCohort,
   type Term,
-  TermType,
 } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { lockedRates, quote } from '../tuition/credit-pricing'
 import { findScheduleClash, type ScheduleClash } from './clash'
 import { TuitionService } from '../tuition/tuition.service'
 import { RegistrationIdempotency } from './idempotency'
@@ -141,6 +141,7 @@ export type StudentTimetableView = {
 }
 
 export type FormRowView = {
+  courseType: CourseType
   id: number
   sectionId: number
   sectionCode: string
@@ -208,7 +209,6 @@ type CheckedSection = {
   attemptType: AttemptType
   conditional: boolean
   rate: bigint
-  surcharge: bigint
 }
 
 function practiceSelectionIssue(
@@ -252,16 +252,6 @@ const milestonesOf = (term: Term): MilestoneValues => ({
   adjustmentEndAt: term.adjustmentEndAt,
   tuitionDeadline: term.tuitionDeadline,
 })
-
-/** HP-03: retake/improvement in a main term and every summer line are charged per credit. */
-export function surchargeFor(
-  termType: TermType,
-  attempt: AttemptType,
-  credits: number,
-  rate: bigint,
-): bigint {
-  return termType === TermType.SUMMER || attempt !== AttemptType.FIRST ? BigInt(credits) * rate : 0n
-}
 
 const termName = (term: TermRecord): string => {
   const kind = term.type === 'SUMMER' ? 'HK hè' : term.type === 'FIRST' ? 'HK1' : 'HK2'
@@ -379,7 +369,27 @@ export class RegistrationService {
   async overview(userId: number, filters: SectionFilters) {
     const { student, term, permission, form } = await this.context(userId)
     const sections = term ? await this.sections(term, student, form, filters) : []
+    let tuitionPreview: { netAmount: number | null } | null = null
+    if (
+      term &&
+      (term.phase === 'REGISTRATION' || term.phase === 'ADJUSTMENT') &&
+      !form.finalizedAt
+    ) {
+      const rates = await lockedRates(this.prisma, term.id, {
+        cohortId: student.cohort.id,
+        trainingSystemId: student.trainingSystem.id,
+      })
+      const policy = await this.tuition.discountFor(this.prisma, student.id)
+      const lines = form.rows.map((row) => ({
+        course: { type: row.courseType },
+        credits: row.credits,
+      }))
+      tuitionPreview = {
+        netAmount: rates ? Number(quote(lines, rates, policy?.rate ?? 0).net) : null,
+      }
+    }
     return {
+      tuitionPreview,
       now: this.clock.now().toISOString(),
       term: term
         ? {
@@ -696,7 +706,16 @@ export class RegistrationService {
   }
 
   private async formContext(student: StudentRecord, term: TermRecord): Promise<Context> {
-    const permission = permissionFor(term, student, this.clock.now())
+    // Past its milestone but still PREPARATION: staff has not locked the catalog or the fees yet.
+    const permission: ReturnType<typeof permissionFor> =
+      term.phase === 'PREPARATION' && this.clock.now() >= term.registrationStartAt
+        ? {
+            state: 'NO_TERM',
+            phase: 'PREPARATION',
+            countdownTo: null,
+            message: 'Học kỳ chưa mở đăng ký.',
+          }
+        : permissionFor(term, student, this.clock.now())
     const row = await this.prisma.registrationForm.findUnique({
       where: { studentId_termId: { studentId: student.id, termId: term.id } },
       include: {
@@ -754,35 +773,6 @@ export class RegistrationService {
     return attemptTypeOf(effectiveResult(attempts, groupIds))
   }
 
-  private async rates(db: Prisma.TransactionClient, student: StudentRecord) {
-    const schedule = await db.feeSchedule.findUnique({
-      where: {
-        cohortId_trainingSystemId: {
-          cohortId: student.cohort.id,
-          trainingSystemId: student.trainingSystem.id,
-        },
-      },
-    })
-    if (schedule)
-      return {
-        theory: schedule.theoryCreditRate,
-        practice: schedule.practiceCreditRate,
-      }
-    const parameters = await db.systemParameter.findMany({
-      where: {
-        key: { in: ['tuition.theoryCreditRate', 'tuition.practiceCreditRate'] },
-      },
-    })
-    const read = (key: string) => {
-      const value = parameters.find((parameter) => parameter.key === key)?.value
-      return typeof value === 'number' ? BigInt(value) : 0n
-    }
-    return {
-      theory: read('tuition.theoryCreditRate'),
-      practice: read('tuition.practiceCreditRate'),
-    }
-  }
-
   private async registerCluster(
     context: Context,
     parentId: number,
@@ -798,6 +788,11 @@ export class RegistrationService {
         if (permission.state !== 'OPEN') throw new RuleFailure('DK-02')
         if (!term || term.id !== context.term.id) throw new RuleFailure('DK-02')
 
+        // Serialize first-time form creation with the worker closing the registration window.
+        const open = await tx.$queryRaw<
+          { id: number }[]
+        >`SELECT id FROM term WHERE id = ${term.id} AND phase IN ('REGISTRATION','ADJUSTMENT') FOR SHARE`
+        if (!open.length) throw new RuleFailure('DK-02')
         // ADR-0005: the form row is the per-student lock. It must exist first; ON CONFLICT DO
         // NOTHING lets two parallel first registrations share the same row instead of one failing.
         await tx.registrationForm.createMany({
@@ -847,8 +842,7 @@ export class RegistrationService {
           if (won !== 1) throw new RuleFailure('DK-09', { code: section.code })
         }
         const results: RegistrationResult[] = []
-        for (const item of checked)
-          results.push(await this.enroll(tx, context.student, term, catalog, form.id, item))
+        for (const item of checked) results.push(await this.enroll(tx, form.id, item))
         return results
       })
     } catch (error) {
@@ -949,14 +943,17 @@ export class RegistrationService {
         remaining: String(Math.max(0, left + section.offeredCourse.credits)),
       })
 
-    const rates = await this.rates(tx, student)
-    const rate = course.type === CourseType.THEORY ? rates.theory : rates.practice
+    const rates = await lockedRates(tx, term.id, {
+      cohortId: student.cohort.id,
+      trainingSystemId: student.trainingSystem.id,
+    })
+    const rate =
+      course.type === CourseType.THEORY ? rates?.theoryCreditRate : rates?.practiceCreditRate
     return {
       section,
       attemptType,
       conditional: prerequisite.state === 'CONDITIONAL',
-      rate,
-      surcharge: surchargeFor(term.type, attemptType, section.offeredCourse.credits, rate),
+      rate: rate ?? 0n,
     }
   }
 
@@ -976,34 +973,20 @@ export class RegistrationService {
 
   private async enroll(
     tx: Prisma.TransactionClient,
-    student: StudentRecord,
-    term: TermRecord,
-    catalog: CourseCatalog,
     formId: number,
-    { section, attemptType, conditional, rate, surcharge }: CheckedSection,
+    { section, attemptType, conditional, rate }: CheckedSection,
   ): Promise<RegistrationResult> {
-    const course = catalog.course(section.offeredCourse.courseId)
     const enrollment = await tx.enrollment.create({
       data: {
         formId,
         sectionId: section.id,
-        courseId: course.id,
+        courseId: section.offeredCourse.courseId,
         status: EnrollmentStatus.REGISTERED,
         attemptType,
         pendingPrerequisite: conditional,
         credits: section.offeredCourse.credits,
         creditRate: rate,
-        surcharge,
       },
-    })
-    await this.tuition.postSurcharge(tx, {
-      enrollmentId: enrollment.id,
-      studentId: student.id,
-      termId: term.id,
-      courseCode: course.code,
-      attemptType,
-      surcharge,
-      registeredAt: enrollment.registeredAt,
     })
     return {
       sectionId: section.id,
@@ -1125,6 +1108,7 @@ export class RegistrationService {
       sectionCode: enrollment.section.code,
       courseCode: catalog.course(enrollment.courseId).code,
       courseName: catalog.course(enrollment.courseId).name,
+      courseType: catalog.course(enrollment.courseId).type,
       credits: enrollment.credits,
       attemptType: enrollment.attemptType,
       status: enrollment.status,

@@ -2,6 +2,7 @@ import { HttpException, Injectable } from '@nestjs/common'
 
 import { BankTransactionStatus, PaymentChannel, Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { assertPaymentReady } from '../tuition/credit-pricing'
 import { suggestedStudentCodes } from './bank-transaction.validation'
 import { PaymentService, type PaymentResult } from './payment.service'
 import { TuitionService, termName, type Bm7 } from '../tuition/tuition.service'
@@ -168,6 +169,7 @@ export class BankTransactionService {
         { code: 'STUDENT_OR_TERM_NOT_FOUND', message: 'Sinh viên hoặc học kỳ không hợp lệ.' },
         404,
       )
+    await assertPaymentReady(this.prisma, term, student.id)
     const before = await this.tuition.bm7(this.prisma, student.id, term.id)
     return {
       studentCode: student.studentCode,

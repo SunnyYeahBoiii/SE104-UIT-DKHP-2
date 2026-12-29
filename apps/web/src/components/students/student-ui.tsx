@@ -356,7 +356,7 @@ export function OneTimeSecretDialog({
   )
 }
 
-/** A.3.5 BeforeAfter: the five tuition figures the officer compares before confirming HP-12. */
+/** A.3.5 BeforeAfter: the four tuition figures the officer compares before confirming HP-12. */
 export function BeforeAfter({ term }: { term: TuitionPreviewTerm }) {
   return (
     <div className="overflow-x-auto rounded-sm border border-line">

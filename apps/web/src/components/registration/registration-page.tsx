@@ -1,5 +1,6 @@
 'use client'
 
+import { money } from '@/lib/tuition'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Clock3, Printer, Search, X } from 'lucide-react'
 import Link from 'next/link'
@@ -593,6 +594,13 @@ export function RegistrationPage() {
                 }}
               />
             </div>
+            {data.tuitionPreview && (
+              <p className="mt-3 text-sm font-medium text-ink" data-testid="registration-tuition">
+                {data.tuitionPreview.netAmount === null
+                  ? 'Chờ bảng phí · Bạn vẫn có thể đăng ký.'
+                  : 'Học phí dự kiến · ' + money(data.tuitionPreview.netAmount)}
+              </p>
+            )}
             {data.form.rows.length === 0 ? (
               <p className="mt-4 text-sm text-muted">
                 Bạn chưa đăng ký lớp nào. Tìm môn theo mã hoặc tên để bắt đầu.

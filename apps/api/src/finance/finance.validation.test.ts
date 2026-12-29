@@ -7,19 +7,21 @@ describe('finance input validation (HP-08)', () => {
     const input = feeScheduleInput({
       cohortId: 1,
       trainingSystemId: 2,
-      baseTuition: 15_000_000,
       theoryCreditRate: 27_000,
       practiceCreditRate: 37_000,
     })
-    expect(input.baseTuition).toBe(15_000_000)
+    expect(input.theoryCreditRate).toBe(27_000)
+    expect(
+      feeScheduleInput({ cohortId: 1, trainingSystemId: 2, theoryCreditRate: 27000 })
+        .practiceCreditRate,
+    ).toBeNull()
 
     for (const bad of [15_000_000.5, '15000000', Number.MAX_SAFE_INTEGER + 1]) {
       expect(() =>
         feeScheduleInput({
           cohortId: 1,
           trainingSystemId: 2,
-          baseTuition: bad,
-          theoryCreditRate: 27_000,
+          theoryCreditRate: bad,
           practiceCreditRate: 37_000,
         }),
       ).toThrow()
@@ -28,8 +30,7 @@ describe('finance input validation (HP-08)', () => {
       feeScheduleInput({
         cohortId: 1,
         trainingSystemId: 2,
-        baseTuition: -1,
-        theoryCreditRate: 27_000,
+        theoryCreditRate: -1,
         practiceCreditRate: 37_000,
       }),
     ).toThrow()
@@ -37,7 +38,6 @@ describe('finance input validation (HP-08)', () => {
       feeScheduleInput({
         cohortId: 1,
         trainingSystemId: 2,
-        baseTuition: 0,
         theoryCreditRate: 0,
         practiceCreditRate: 37_000,
       }),

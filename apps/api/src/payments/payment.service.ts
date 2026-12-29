@@ -14,6 +14,7 @@ import {
   type User,
 } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { assertPaymentReady, paymentReady } from '../tuition/credit-pricing'
 import { TuitionService, termName, type Bm7 } from '../tuition/tuition.service'
 import { TUITION_SETTLED, type SettledPayload } from './settled-email'
 import { amountInWords } from './money-in-words'
@@ -143,7 +144,8 @@ export class PaymentService {
     const debts: TermDebt[] = []
     for (const term of terms) {
       const bm7 = await this.tuition.bm7(this.prisma, student.id, term.id)
-      if (bm7.outstandingAmount <= 0) continue
+      if (bm7.outstandingAmount <= 0 || !(await paymentReady(this.prisma, term, student.id)))
+        continue
       debts.push({
         code: term.termCode,
         name: termName(term),
@@ -197,6 +199,7 @@ export class PaymentService {
       // Serialize number allocation per term without a new sequence table; the unique index is the backstop.
       await db.$executeRaw`SELECT pg_advisory_xact_lock(${RECEIPT_LOCK_NAMESPACE}, ${term.id})::text`
 
+      await assertPaymentReady(db, term, student.id)
       const before = await this.tuition.bm7(db, student.id, term.id)
       const used = await db.receipt.findMany({
         where: { termId: term.id },

@@ -19,13 +19,14 @@ test('D.4.1: finance overview shows term stats, daily collections and pending wo
   await expect(page.getByTestId('stat-Đã thu')).toContainText('Chuyển khoản')
   await expect(page.getByTestId('stat-Số tiền còn lại')).toContainText('đ')
   await expect(page.getByTestId('stat-Tỉ lệ đã đóng đủ')).toContainText('%')
+  await page.getByLabel('Chọn học kỳ tổng quan').selectOption('20261')
   await expect(page.getByTestId('finance-daily-chart')).toBeVisible()
   await expect(page.getByTestId('finance-todos')).toContainText('Giao dịch chưa khớp')
   await expect(page.getByTestId('finance-todos')).toContainText('Sinh viên còn nợ sau hạn đóng')
   await expect(page.getByTestId('finance-todos')).toContainText('thiếu bảng phí')
 })
 
-test('D.4.3: ledger covers all 9 types, links receipts and has no write buttons', async ({
+test('D.4.3: ledger covers all ledger types, links receipts and has no write buttons', async ({
   page,
 }) => {
   await loginAsFinance(page)
@@ -34,16 +35,18 @@ test('D.4.3: ledger covers all 9 types, links receipts and has no write buttons'
   await page.getByRole('button', { name: 'Xem công nợ' }).click()
 
   await expect(page.getByTestId('debt-ledger')).toBeVisible()
-  await expect(page.getByTestId('debt-ledger-types').locator('span')).toHaveCount(9)
+  await expect(page.getByTestId('debt-ledger-types').locator('span')).toHaveCount(10)
   await expect(page.getByRole('heading', { name: /24520013/ })).toBeVisible()
   // The seed carries no recalculation since #52; its grouping is covered by the API suites.
   await expect(page.getByTestId('debt-credit')).toContainText('đ')
   await expect(page.getByRole('button', { name: /Sửa|Xoá|Tạo dòng/ })).toHaveCount(0)
 
-  await page.getByLabel('Mã số sinh viên').fill('24520002')
+  await page.getByLabel('Mã số sinh viên').fill('24520005')
   await page.getByRole('button', { name: 'Xem công nợ' }).click()
+  await expect(page.getByRole('heading', { name: /24520005/ })).toBeVisible()
+  await page.getByLabel('Học kỳ công nợ').selectOption('20261')
   await expect(
-    page.getByTestId('debt-ledger').getByRole('link', { name: /PT-20262-/ }),
+    page.getByTestId('debt-ledger').getByRole('link', { name: /PT-20261-/ }),
   ).toBeVisible()
   await expect(
     page.getByTestId('debt-ledger').getByRole('link', { name: /Giao dịch/ }),
@@ -55,20 +58,21 @@ test('D.4.6: receipts filter by term/channel/date and carry the filtered total',
 }) => {
   await loginAsFinance(page)
   await page.goto('/staff/receipts')
-  await expect(page.getByTestId('receipt-row-PT-20262-00012')).toBeVisible()
-  await expect(page.getByTestId('receipts-total')).toContainText('15 phiếu')
+  await expect(page.getByTestId('receipt-row-PT-20261-00006')).toBeVisible()
+  await expect(page.getByTestId('receipts-total')).toContainText('13 phiếu')
 
-  await page.getByLabel('Lọc theo học kỳ').selectOption('20262')
-  await expect(page.getByTestId('receipts-total')).toContainText('2 phiếu')
+  await page.getByLabel('Lọc theo học kỳ').selectOption('20261')
+  await expect(page.getByTestId('receipts-total')).toContainText('13 phiếu')
   await page.getByLabel('Lọc theo kênh thu').selectOption('BANK_TRANSFER')
-  await expect(page.getByTestId('receipt-row-PT-20262-00012')).toBeVisible()
-  await expect(page.getByTestId('receipt-row-PT-20262-00013')).toHaveCount(0)
-  await expect(page.getByTestId('receipts-total')).toContainText('3.000.000 đ')
+  await expect(page.getByTestId('receipt-row-PT-20261-00003')).toBeVisible()
+  await expect(page.getByTestId('receipt-row-PT-20261-00006')).toBeVisible()
+  await expect(page.getByTestId('receipt-row-PT-20261-00013')).toHaveCount(0)
+  await expect(page.getByTestId('receipts-total')).toContainText('18.500.000 đ')
 
   await page.getByLabel('Lọc theo kênh thu').selectOption('')
-  await page.getByLabel('Từ ngày').fill('2027-01-06')
-  await page.getByLabel('Đến ngày').fill('2027-01-06')
-  await expect(page.getByTestId('receipts-total')).toContainText('2 phiếu')
+  await page.getByLabel('Từ ngày').fill('2026-08-18')
+  await page.getByLabel('Đến ngày').fill('2026-08-18')
+  await expect(page.getByTestId('receipts-total')).toContainText('13 phiếu')
   await expect(page.getByText('Không có nút huỷ phiếu thu.')).toBeVisible()
 })
 
@@ -76,19 +80,22 @@ test('D.4.8/D.5: BM7 lists debtors, totals, exports xlsx and previews A4 landsca
   page,
 }) => {
   await loginAsFinance(page)
-  await page.goto('/staff/bm7')
+  await page.goto('/staff/bm7?termCode=20261')
   const table = page.getByTestId('bm7-table')
-  await expect(table).toBeVisible()
-  const initialRows = await table.locator('tbody tr').count()
-  expect(initialRows).toBeGreaterThan(5)
+  // Wait for the 20261 debtor. The total row also renders while switching terms.
+  const studentCodes = table.locator('td[data-label="MSSV"]')
+  await expect(studentCodes).toHaveText(['24520011'])
   await expect(page.getByTestId('bm7-total')).toContainText('TỔNG')
   await expect(page.getByText(/Ba con số luôn tính lại từ sổ cái/)).toBeVisible()
 
-  await page.getByLabel('Lọc theo khoá').selectOption({ label: 'K19' })
-  await expect.poll(async () => table.locator('tbody tr').count()).toBeLessThan(initialRows)
+  await page.getByLabel('Lọc theo khoá').selectOption({ label: 'K18' })
+  await expect(studentCodes).toHaveCount(0)
+  await expect(page.getByTestId('bm7-total')).toBeVisible()
 
+  await page.getByLabel('Lọc theo khoá').selectOption('')
+  await expect(studentCodes).toHaveText(['24520011'])
   const excel = page.getByRole('link', { name: 'Xuất Excel' })
-  await expect(excel).toHaveAttribute('href', /\/api\/finance\/bm7\/export\?termCode=20262/)
+  await expect(excel).toHaveAttribute('href', /\/api\/finance\/bm7\/export\?termCode=20261/)
 
   await page.getByRole('button', { name: 'Xem trước bản in' }).click()
   await expect(page.getByTestId('bm7-page-number').first()).toContainText('Trang 1/')

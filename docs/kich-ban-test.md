@@ -19,16 +19,16 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | `pdt.hang` | Phòng Đào tạo (Đỗ Thu Hằng) |
 | `tv.lan` | Phòng Tài vụ (Ngô Thị Lan) |
 | `tv.viet` | Tài vụ + Phòng Đào tạo (Trịnh Quốc Việt), phải chọn vai trò |
-| 24520001 | Nhân vật chính, nợ 15.000.000 đ, có QR |
+| 24520001 | Dự kiến 118.000 đ ở kỳ 20262 trước B02 |
 | 24520002 | Con liệt sĩ, giảm 80%, đã đóng đủ |
 | 24520003 | Tiên quyết có điều kiện SE100/SE113; dưới tín chỉ tối thiểu kỳ 20261 |
 | 24520004 | Thuộc hai nhóm ưu tiên, áp mức 70% |
 | 24520005 | Dư 500.000 đ chuyển từ kỳ trước |
 | 24520006 | Lớp CS106.P21 đã đầy |
-| 24520009 | Học lại IT002 kèm nhóm TH, nợ 15.118.000 đ |
+| 24520009 | Học lại IT002 kèm nhóm TH, dự kiến 118.000 đ |
 | 24520010 | Học lại hè IT003 |
 | 24520011 | Quá hạn 5.000.000 đ kỳ 20261 |
-| 24520013 | Tính lại học phí CQUI → CLC; có lớp không có lịch cố định |
+| 24520013 | Xem trước khi đổi hệ CQUI → CLC; có lớp không có lịch cố định |
 | 24520014 | K19 CLC, lớp tiếng Anh SE104.P23 |
 | 23520003 | K18, học cải thiện SE113 |
 | 25520001 | K20 CLC, khoá chưa có bảng phí |
@@ -93,16 +93,16 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 
 | ID | Tài khoản | Bước | Kết quả mong đợi | KQ |
 |---|---|---|---|---|
-| D01 | 24520001 | Mở **Học phí** | Kỳ 20262. Còn nợ **15.000.000 đ**. Có ba con số "Số tiền đăng ký / Số tiền phải đóng / Đã thanh toán". Hạn **28/02/2027** | |
-| D02 | 24520001 | Xem sổ cái | 1 dòng "Học phí cố định HK2 2026–2027" | |
-| D03 | 24520001 | Xem khối chuyển khoản | "Nội dung chuyển khoản" = `HP2452000120262`, có ảnh QR, nút lưu QR tải về `QR-HP2452000120262.png` | |
-| D04 | 24520001 | Bấm "Sao chép Nội dung chuyển khoản" | Clipboard có nội dung; hiện "Đang chờ tiền về" và liên kết "Tôi đã chuyển nhưng chưa thấy ghi nhận" | |
-| D05 | 24520002 | Mở Học phí | Đã đóng đủ, có "Con liệt sĩ", phải đóng 12.000.000 đ, còn 0 đ, **không** có QR | |
-| D06 | 24520005 | Mở Học phí | Dòng −500.000 đ "Số dư có chuyển từ HK1 2026–2027"; còn 14.500.000 đ | |
-| D07 | 24520009 | Mở Học phí | 15.118.000 đ, có "Phụ thu IT002", "Phụ thu IT002TH" và các dòng "đảo phụ thu" | |
-| D08 | 24520011 | Chọn kỳ 20261 | Banner "quá hạn", hạn 31/10/2026 | |
-| D09 | 24520004 | Mở Học phí | Áp mức giảm 70% (lấy mức cao nhất giữa hai nhóm, không cộng dồn) | |
-| D10 | 24520013 | Mở Học phí | Học phí tính theo hệ CLC sau khi tính lại | |
+| D01 | 24520001 | Mở **Học phí** kỳ 20262 trước B02 | Dự kiến 118.000 đ cho 3 LT + 1 TH, chưa có QR | |
+| D02 | 24520001 | Kiểm tra lại sau B02, rồi sau B03 | Dự kiến 209.000 đ rồi 155.000 đ, chưa có nợ | |
+| D03 | 24520011 | Chọn kỳ 20261 | Còn nợ 5.000.000 đ, có QR cho `HP2452001120261` | |
+| D04 | 24520011 | Sao chép nội dung chuyển khoản | Hiện trạng thái chờ tiền về | |
+| D05 | 24520002 | Chọn kỳ 20261 | Giảm 12.000.000 đ, đã đóng 3.000.000 đ, còn 0 đ | |
+| D06 | 24520005 | Chọn kỳ 20262 | Hiện riêng 500.000 đ có từ kỳ trước | |
+| D07 | 24520009 | Chọn kỳ 20262 | Chỉ tính cặp IT002/IT002TH còn hiệu lực, dự kiến 118.000 đ | |
+| D08 | 24520011 | Chọn kỳ 20261 | Banner quá hạn, hạn 31/10/2026 | |
+| D09 | 24520004 | Chọn kỳ 20261 | Một mức giảm 70%, không cộng dồn | |
+| D10 | 25520001 | Chọn kỳ 20262 | Chờ bảng phí, không có QR | |
 | D11 | 24520002 | Bấm vào một phiếu trong danh sách phiếu thu | Mở "Chi tiết phiếu thu" (BM6), có số tiền bằng chữ, nút tải PDF | |
 | D12 | 24520002 | Thêm `?copy=1` vào URL phiếu thu | Hiện chữ "BẢN SAO" | |
 
@@ -110,7 +110,7 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 
 | ID | Bước | Kết quả mong đợi | KQ |
 |---|---|---|---|
-| E01 | Mở **Tổng quan** (`/staff`) | Heading "Tổng quan", dòng thời gian học kỳ, thẻ "Lớp đầy"; việc cần làm có "chưa có bảng phí" và "lớp đã đầy" | |
+| E01 | Mở **Tổng quan** (`/staff`) | Heading "Tổng quan", dòng thời gian học kỳ, thẻ "Lớp đầy"; việc cần làm có "lớp đã đầy". Cảnh báo thiếu giá dành cho Tài vụ | |
 | E02 | **Sinh viên** → **Thêm sinh viên**: điền MSSV mới, Họ tên, Email, Khoá "K20 · 2025", Hệ "CQUI · Chính quy", **Lưu** | Dialog "Mật khẩu ban đầu" hiện **một lần**; nút **Đóng** bị khoá tới khi tick "Tôi đã lưu" | |
 | E03 | Đăng xuất, đăng nhập bằng MSSV vừa tạo + mật khẩu tạm | Bị chuyển sang "Đặt mật khẩu mới" | |
 | E04 | Đăng nhập lại `pdt.hang`, gõ `24520001` ở ô topbar "Tìm sinh viên theo MSSV" + Enter | Mở `/staff/students/24520001`, heading "Nguyễn Minh An"; hồ sơ BM1 và phiếu đăng ký theo học kỳ hiển thị cùng trang | |
@@ -139,26 +139,26 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 |---|---|---|---|
 | F01 | **Tổng quan** | Heading "Tổng quan thu học phí"; thẻ "Số tiền phải đóng", "Đã thu" (tách Chuyển khoản), "Số tiền còn lại", "Tỉ lệ đã đóng đủ" (%); biểu đồ thu theo ngày; việc cần làm có "Giao dịch chưa khớp", "Sinh viên còn nợ sau hạn đóng", "thiếu bảng phí" | |
 | F02 | **Thu tại quầy** (`/staff/counter`) | Ô tìm được focus sẵn; bấm ra ngoài rồi nhấn `/` thì focus lại | |
-| F03 | Nhập `24520001` | Hiện thẻ sinh viên; ô số tiền điền sẵn bằng số nợ | |
+| F03 | Nhập `24520011`, chọn kỳ 20261 | Hiện thẻ sinh viên; ô số tiền điền sẵn bằng số nợ | |
 | F04 | Sửa số tiền lớn hơn số nợ | Cảnh báo thu thừa; "còn lại" hiện số âm | |
 | F05 | Nhấn **Ctrl+Enter** | Mở hộp xác nhận, có số tiền bằng chữ. Nhấn **Esc** thì huỷ, chưa ghi gì | |
 | F06 | Ctrl+Enter lần nữa → xác nhận | Có phiếu `PT-…`, tổng ca tăng, bản in A5; **Ctrl+P** in; có nút "In (80 mm)"; **Esc** về form trống | |
-| F07 | Đăng nhập 24520001 → Học phí | Số còn nợ giảm đúng số vừa thu; phiếu mới có trong danh sách phiếu thu | |
-| F08 | **Công nợ sinh viên** (`/staff/debts`): "Mã số sinh viên" = 24520013 → **Xem công nợ** | Sổ cái hiện, chú giải đủ 9 loại dòng; heading có 24520013; có số dư có; **không** có nút Sửa/Xoá/Tạo dòng | |
-| F09 | Xem công nợ 24520002 | Sổ cái có liên kết `PT-20262-…` và liên kết "Giao dịch" | |
+| F07 | Đăng nhập 24520011 → Học phí kỳ 20261 | Số còn nợ giảm đúng số vừa thu; phiếu mới có trong danh sách phiếu thu | |
+| F08 | **Công nợ sinh viên** (`/staff/debts`): "Mã số sinh viên" = 24520013 → **Xem công nợ** | Sổ cái hiện, chú giải đủ 10 loại dòng; heading có 24520013; có số dư có; **không** có nút Sửa/Xoá/Tạo dòng | |
+| F09 | Xem công nợ 24520005 kỳ 20261 | Sổ cái có liên kết `PT-20261-…` và liên kết "Giao dịch" | |
 | F10 | **Giao dịch ngân hàng** (`/staff/bank`) | Badge trên sidebar = số giao dịch chưa khớp; tab Chưa khớp / Tất cả / Bỏ qua lọc đúng | |
 | F11 | Bấm một giao dịch chưa khớp | Mở drawer: JSON gốc, lịch sử thao tác, gợi ý MSSV | |
-| F12 | Chọn gợi ý MSSV, chọn học kỳ | Xem trước số nợ trước/sau; nếu thừa thì hiện số dư có | |
+| F12 | Chọn gợi ý MSSV, chọn kỳ 20261 | Xem trước số nợ trước/sau; nếu thừa thì hiện số dư có | |
 | F13 | Bấm gán → xác nhận | Sinh phiếu `PT-…`, giao dịch thành đã khớp, badge giảm 1 | |
 | F14 | Giao dịch khác → bỏ qua | Nút bỏ qua khoá tới khi nhập lý do; lưu xong hiện lý do và lịch sử `BANK_TRANSACTION_IGNORED` | |
 | F15 | **Đối soát** (`/staff/reconciliation`) | Heading "Đối soát", ghi chú "Đối soát chạy tự động hằng ngày… xử lý ngoài hệ thống"; bảng lượt chạy có số đếm và trạng thái "Có lệch"; **không** có nút Chạy/Sửa/Xoá/Ghi bù | |
 | F16 | Bấm ngày 05/01/2027 | "Chi tiết đối soát 05/01/2027": danh sách phiếu ghi bù có link `PT-`; mục chênh lệch có "Lệch số tiền" 1.200.000 đ; chỉ đọc | |
-| F17 | **Phiếu thu** (`/staff/receipts`) | Tổng ghi số phiếu. Lọc học kỳ 20262, kênh Chuyển khoản, khoảng ngày 06/01/2027 → tổng số phiếu và số tiền đổi theo bộ lọc. Có dòng "Không có nút huỷ phiếu thu." | |
-| F18 | **Bảng phí và tham số** (`/staff/fees`) | Ba thẻ. "Đơn giá LT mặc định" = 27000, "Đơn giá TH mặc định" = 37000. Dòng K19 CQUI 15.000.000 đ. Cảnh báo "K20 · CLC có 1 sinh viên nhưng chưa có bảng phí". Hạn đóng chỉ đọc, ghi "Do Phòng Đào tạo đặt." | |
+| F17 | **Phiếu thu** (`/staff/receipts`) | Tổng ghi số phiếu. Lọc học kỳ 20261, kênh Chuyển khoản, khoảng ngày 18/08/2026 → tổng số phiếu và số tiền đổi theo bộ lọc. Có dòng "Không có nút huỷ phiếu thu." | |
+| F18 | **Bảng phí và tham số** (`/staff/fees`) | K19 CQUI có giá LT 27.000 đ và TH 37.000 đ. Kỳ 20262 đã khóa, K20 CLC chờ bảng phí | |
 | F19 | **Thêm bảng phí** | Drawer "Bảng phí", đơn giá LT/TH điền sẵn từ mặc định. Đóng không lưu | |
 | F20 | **Lưu đơn giá mặc định** | Hộp xác nhận "Bảng phí đã có không đổi theo." | |
 | F21 | Đổi "Số tài khoản" → **Lưu tài khoản nhận** → Xác nhận | Lưu được; lịch sử có dòng "Đổi tài khoản nhận". **Đổi lại số cũ sau khi test** | |
-| F22 | **Báo cáo công nợ (BM7)** (`/staff/bm7`) | Bảng có dòng TỔNG; ghi chú "Ba con số luôn tính lại từ sổ cái". Lọc theo khoá K19 được | |
+| F22 | **Báo cáo công nợ (BM7)** (`/staff/bm7`) | Chọn kỳ 20261 trước F03. Bảng có dòng TỔNG; ghi chú "Ba con số luôn tính lại từ sổ cái". Lọc theo khoá K19 được | |
 | F23 | BM7 → **Xuất Excel** | Tải `.xlsx` | |
 | F24 | BM7 → **Xem trước bản in** | A4 ngang, tiêu đề "BÁO CÁO SINH VIÊN CHƯA HOÀN THÀNH HỌC PHÍ", số trang "Trang 1/…", có nút Xuất PDF | |
 
@@ -167,8 +167,8 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | ID | Bước | Kết quả mong đợi | KQ |
 |---|---|---|---|
 | G01 | `pdt.hang` sửa sĩ số một lớp kỳ 20262 → 24520001 vào trang Đăng ký | Sinh viên thấy sĩ số mới | |
-| G02 | 24520001 đăng ký thêm 1 lớp → `tv.lan` xem công nợ 24520001 | Sổ cái và số phải đóng cập nhật theo (nếu chính sách là học phí theo tín chỉ) hoặc giữ nguyên (nếu học phí cố định) | |
-| G03 | `tv.lan` thu tại quầy cho 24520009 → 24520009 mở Học phí | Có phiếu thu mới, số nợ giảm đúng | |
+| G02 | 24520001 đăng ký thêm lớp kỳ 20262 → `tv.lan` kiểm tra BM7 | Số tiền dự kiến đổi, BM7 chưa có nợ cho kỳ này | |
+| G03 | `tv.lan` thử thu học phí 24520009 kỳ 20262 | Kỳ chưa chốt không có trong danh sách thu tại quầy | |
 | G04 | `tv.viet` đổi vai trò qua lại khi đang ở trang chi tiết | Không bị văng phiên; trang sai vai trò chuyển `/forbidden` | |
 
 ## H. Phi chức năng

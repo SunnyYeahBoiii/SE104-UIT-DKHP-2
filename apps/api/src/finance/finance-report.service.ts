@@ -27,6 +27,7 @@ const CHANNEL_LABEL: Record<PaymentChannel, string> = {
 }
 
 export const LEDGER_TYPE_LABEL: Record<LedgerEntryType, string> = {
+  CREDIT_TUITION: 'Học phí tín chỉ',
   BASE_TUITION: 'Học phí cố định',
   BASE_TUITION_REVERSAL: 'Đảo học phí cố định',
   SURCHARGE: 'Phụ thu',
@@ -415,6 +416,11 @@ export class FinanceReportService {
       },
       orderBy: { studentCode: 'asc' },
     })
+    const billing = await this.prisma.registrationForm.findMany({
+      where: { termId: term.id, billedAt: { not: null } },
+      select: { studentId: true, billingDiscountName: true },
+    })
+    const frozenNames = new Map(billing.map((f) => [f.studentId, f.billingDiscountName]))
     const figures = await this.bm7ForTerm(term.id)
     const rows: Bm7Row[] = []
     for (const student of students) {
@@ -427,7 +433,11 @@ export class FinanceReportService {
         fullName: student.fullName,
         cohortCode: student.cohort.code,
         systemCode: student.trainingSystem.code,
-        priorityName: priority && priority.discountRate > 0 ? priority.name : null,
+        priorityName: frozenNames.has(student.id)
+          ? (frozenNames.get(student.id) ?? null)
+          : priority && priority.discountRate > 0
+            ? priority.name
+            : null,
         ...bm7,
       })
     }
@@ -482,7 +492,12 @@ export class FinanceReportService {
     const [unmatched, pairs, schedules] = await Promise.all([
       this.prisma.bankTransaction.count({ where: { status: BankTransactionStatus.UNMATCHED } }),
       this.prisma.student.groupBy({ by: ['cohortId', 'trainingSystemId'] }),
-      this.prisma.feeSchedule.findMany({ select: { cohortId: true, trainingSystemId: true } }),
+      term.feeLockedAt
+        ? this.prisma.termFee.findMany({ where: { termId: term.id } })
+        : this.prisma.feeSchedule.findMany({
+            where: { theoryCreditRate: { gt: 0 }, practiceCreditRate: { gt: 0 } },
+            select: { cohortId: true, trainingSystemId: true },
+          }),
     ])
     const covered = new Set(schedules.map((item) => `${item.cohortId}:${item.trainingSystemId}`))
     const missing = pairs.filter(
@@ -525,7 +540,7 @@ export class FinanceReportService {
           key: 'fees',
           title: '(Khoá, hệ) thiếu bảng phí',
           count: missing.length,
-          detail: 'Học kỳ chính kế tiếp sẽ không chuyển sang Đăng ký được.',
+          detail: 'Sinh viên vẫn được đăng ký. Bổ sung và khóa giá trước khi thu học phí.',
           href: '/staff/fees',
         },
       ],
@@ -555,7 +570,8 @@ export class FinanceReportService {
       const detail =
         entry.type === LedgerEntryType.SURCHARGE && entry.enrollment
           ? `${ATTEMPT_LABEL[entry.enrollment.attemptType]} · ${entry.enrollment.credits} tín chỉ × ${Number(entry.enrollment.creditRate).toLocaleString('vi-VN')} đ`
-          : entry.type === LedgerEntryType.BASE_TUITION
+          : entry.type === LedgerEntryType.BASE_TUITION ||
+              entry.type === LedgerEntryType.CREDIT_TUITION
             ? entry.description
             : entry.discountRate
               ? `Giảm ${entry.discountRate}%`

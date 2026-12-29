@@ -13,14 +13,8 @@ import {
   type Term,
 } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import {
-  missingFeeScheduleMessage,
-  projectAfter,
-  recalculationGroup,
-  recalculationReason,
-  recalculationGroupOf,
-  type ProfileFacts,
-} from './recalculation'
+import { activeLines, bestPolicy, lockedRates, pricedLines, quote } from './credit-pricing'
+import { recalculationReason, recalculationGroupOf, type ProfileFacts } from './recalculation'
 
 type Db = Prisma.TransactionClient | PrismaService
 
@@ -42,11 +36,10 @@ type StudentWithProfile = {
 }
 
 export type BeforeAfterRow = {
-  baseTuition: number
-  surcharge: number
+  theoryAmount: number
+  practiceAmount: number
   discount: number
   netAmount: number
-  outstandingAmount: number
 }
 
 export type TuitionPreviewTerm = {
@@ -56,25 +49,14 @@ export type TuitionPreviewTerm = {
   reason: string
   before: BeforeAfterRow
   after: BeforeAfterRow
-  /** Amount moved to the next term when the new net amount is below what was already paid. */
-  creditBalance: number
-  blocked: { code: string; message: string } | null
+  waitingBefore: boolean
+  waitingAfter: boolean
 }
 
 export type TuitionPreview = {
   student: { studentCode: string; fullName: string }
   terms: TuitionPreviewTerm[]
 }
-
-/** HP-01: a missing pair blocks the whole phase transition, so the warning travels with the error. */
-export class MissingFeeScheduleError extends Error {
-  constructor(readonly pairs: string[]) {
-    super(`Thiếu bảng phí cho ${pairs.join(', ')}. Học kỳ không chuyển sang Đăng ký.`)
-  }
-}
-
-/** HP-06: BigInt division truncates towards zero, i.e. rounds down for amounts ≥ 0. */
-export const discountOf = (amount: bigint, rate: number) => (amount * BigInt(rate)) / 100n
 
 export function termName(term: Term & { academicYear?: AcademicYear }): string {
   const kind =
@@ -127,6 +109,16 @@ export type TuitionOverview = {
     type: TermType
     phase: string
     tuitionDeadline: string
+    preview: {
+      theory: number
+      practice: number
+      theoryRate: number
+      practiceRate: number
+      grossAmount: number
+      discountAmount: number
+      netAmount: number
+    } | null
+    pending: boolean
     paymentCode: string
     bm7: Bm7
     priority: { name: string; rate: number } | null
@@ -146,36 +138,6 @@ export type LedgerTotals = {
   paid: bigint
 }
 
-type DebitType = typeof LedgerEntryType.BASE_TUITION | typeof LedgerEntryType.SURCHARGE
-
-type OldDebit = {
-  id: number
-  type: DebitType
-  amount: bigint
-  enrollmentId: number | null
-  courseCode: string | null
-  attemptType: AttemptType | null
-  discount: { id: number; amount: bigint; discountRate: number | null } | null
-}
-
-type NewDebit = {
-  type: DebitType
-  amount: bigint
-  enrollmentId: number | null
-  description: string
-}
-
-/** HP-12: everything the confirm step needs, computed once so preview and write cannot disagree. */
-export type RecalculationPlan = {
-  term: Term
-  reason: string
-  old: OldDebit[]
-  next: NewDebit[]
-  discount: { rate: number; name: string } | null
-  before: BeforeAfterRow
-  after: BeforeAfterRow
-}
-
 /** HP-09: the one fold used by the student portal and by the finance office's BM7 report. */
 export function ledgerTotals(
   rows: readonly { type: LedgerEntryType; direction: LedgerDirection; amount: bigint }[],
@@ -193,7 +155,11 @@ export function ledgerTotals(
   for (const row of rows) {
     if (row.direction === LedgerDirection.DEBIT) {
       totals.debits += row.amount
-      if (row.type === LedgerEntryType.BASE_TUITION || row.type === LedgerEntryType.SURCHARGE)
+      if (
+        row.type === LedgerEntryType.CREDIT_TUITION ||
+        row.type === LedgerEntryType.BASE_TUITION ||
+        row.type === LedgerEntryType.SURCHARGE
+      )
         totals.charges += row.amount
       if (row.type === LedgerEntryType.DISCOUNT_REVERSAL) totals.discountReversals += row.amount
       if (row.type === LedgerEntryType.BALANCE_CARRY_OUT) totals.carriedOut += row.amount
@@ -236,7 +202,7 @@ const ATTEMPT_LABEL: Record<AttemptType, string> = {
 }
 
 /**
- * ADR-0003/0004 + HP-02..06, HP-09, HP-11: the single place that turns registration/profile facts into
+ * ADR-0020/0004 + HP-02..06, HP-09, HP-11: the single place that turns registration/profile facts into
  * append-only ledger rows, and turns those rows back into the three BM7 figures. Every write takes the
  * caller's transaction so it commits (or rolls back) with the business event that caused it.
  */
@@ -252,107 +218,8 @@ export class TuitionService {
     const links = await db.studentPriorityGroup.findMany({
       where: { studentId },
       include: { priorityGroup: true },
-      orderBy: [
-        { priorityGroup: { priority: 'desc' } },
-        { priorityGroup: { discountRate: 'desc' } },
-      ],
     })
-    const best = links[0]?.priorityGroup
-    return best && best.discountRate > 0 ? { rate: best.discountRate, name: best.name } : null
-  }
-
-  /** One debit plus its HP-06 discount credit, both pointing at each other. */
-  async debit(
-    db: Db,
-    args: {
-      studentId: number
-      termId: number
-      type: typeof LedgerEntryType.BASE_TUITION | typeof LedgerEntryType.SURCHARGE
-      amount: bigint
-      description: string
-      enrollmentId?: number
-      relatedEntryId?: number
-      createdAt?: Date
-      /** HP-12: shared heading so every row of one recalculation groups in the ledger. */
-      group?: string
-      discount?: { rate: number; name: string } | null
-    },
-  ): Promise<{ entryId: number; net: bigint }> {
-    const label = (text: string) => (args.group ? `${args.group} — ${text}` : text)
-    const debit = await db.ledgerEntry.create({
-      data: {
-        studentId: args.studentId,
-        termId: args.termId,
-        type: args.type,
-        direction: LedgerDirection.DEBIT,
-        amount: args.amount,
-        description: label(args.description),
-        enrollmentId: args.enrollmentId ?? null,
-        relatedEntryId: args.relatedEntryId ?? null,
-        createdAt: args.createdAt ?? new Date(),
-      },
-    })
-    const discount =
-      args.discount === undefined ? await this.discountFor(db, args.studentId) : args.discount
-    const amount = discount ? discountOf(args.amount, discount.rate) : 0n
-    if (discount && amount > 0n) {
-      await db.ledgerEntry.create({
-        data: {
-          studentId: args.studentId,
-          termId: args.termId,
-          type: LedgerEntryType.DISCOUNT,
-          direction: LedgerDirection.CREDIT,
-          amount,
-          discountRate: discount.rate,
-          description: label(`Giảm ${discount.rate}% · ${discount.name} — ${args.description}`),
-          enrollmentId: args.enrollmentId ?? null,
-          relatedEntryId: debit.id,
-          createdAt: args.createdAt ?? new Date(),
-        },
-      })
-    }
-    return { entryId: debit.id, net: args.amount - amount }
-  }
-
-  /** HP-02: fixed tuition for one main term. Returns false only when the caller chose to skip a pair. */
-  async postBaseTuition(
-    db: Db,
-    term: Term,
-    student: { id: number; cohortId: number; trainingSystemId: number },
-    schedule: { baseTuition: bigint },
-  ): Promise<void> {
-    await this.debit(db, {
-      studentId: student.id,
-      termId: term.id,
-      type: LedgerEntryType.BASE_TUITION,
-      amount: schedule.baseTuition,
-      description: `Học phí cố định ${termName(term)}`,
-    })
-  }
-
-  /** HP-03/04: credits and unit price were frozen on the enrollment; only the discount is resolved now. */
-  async postSurcharge(
-    db: Db,
-    args: {
-      enrollmentId: number
-      studentId: number
-      termId: number
-      courseCode: string
-      attemptType: AttemptType
-      surcharge: bigint
-      registeredAt: Date
-    },
-  ): Promise<void> {
-    if (args.surcharge <= 0n) return
-    await this.debit(db, {
-      studentId: args.studentId,
-      termId: args.termId,
-      type: LedgerEntryType.SURCHARGE,
-      amount: args.surcharge,
-      description: `Phụ thu ${args.courseCode} (${ATTEMPT_LABEL[args.attemptType]})`,
-      enrollmentId: args.enrollmentId,
-      createdAt: args.registeredAt,
-    })
+    return bestPolicy(links.map((link) => link.priorityGroup))
   }
 
   /** HP-05: reversals are new rows; retries never add a second pair. Safe for manual and automatic cancels. */
@@ -421,39 +288,6 @@ export class TuitionService {
     })
   }
 
-  /** HP-11: a negative previous-term balance becomes a DEBIT there and a CREDIT in the new term. */
-  async carryBalance(
-    db: Db,
-    term: Term,
-    previous: Term & { academicYear?: AcademicYear },
-    studentId: number,
-  ): Promise<void> {
-    const totals = await this.totals(db, studentId, previous.id)
-    const balance = totals.credits - totals.debits
-    if (balance <= 0n) return
-    const out = await db.ledgerEntry.create({
-      data: {
-        studentId,
-        termId: previous.id,
-        type: LedgerEntryType.BALANCE_CARRY_OUT,
-        direction: LedgerDirection.DEBIT,
-        amount: balance,
-        description: `Chuyển số dư có sang ${termName(term)}`,
-      },
-    })
-    await db.ledgerEntry.create({
-      data: {
-        studentId,
-        termId: term.id,
-        type: LedgerEntryType.BALANCE_CARRY_IN,
-        direction: LedgerDirection.CREDIT,
-        amount: balance,
-        description: `Số dư có chuyển từ ${termName(previous)}`,
-        relatedEntryId: out.id,
-      },
-    })
-  }
-
   private async totals(db: Db, studentId: number, termId: number): Promise<LedgerTotals> {
     const rows = await db.ledgerEntry.findMany({
       where: { studentId, termId },
@@ -494,144 +328,46 @@ export class TuitionService {
     const reason = recalculationReason(this.currentFacts(student), facts)
     if (!reason) return base
 
-    for (const term of await this.openTerms(this.prisma)) {
-      const planned = await this.planTerm(this.prisma, student, facts, term, reason)
-      if (!planned) continue
-      if ('blocked' in planned) {
-        const before = await this.beforeRow(this.prisma, student.id, term.id, 0n, 0n)
-        base.terms.push({
-          termCode: term.termCode,
-          termName: termName(term),
-          phase: term.phase,
-          reason,
-          before,
-          after: before,
-          creditBalance: 0,
-          blocked: planned.blocked,
-        })
-        continue
+    const groups = await this.prisma.priorityGroup.findMany({
+      where: { id: { in: draft.priorityGroupIds } },
+    })
+    const terms = await this.prisma.term.findMany({
+      where: { phase: { in: ['REGISTRATION', 'ADJUSTMENT'] } },
+    })
+    for (const term of terms) {
+      const form = await this.prisma.registrationForm.findUnique({
+        where: { studentId_termId: { studentId: student.id, termId: term.id } },
+        include: { enrollments: activeLines },
+      })
+      if (!form || form.finalizedAt) continue
+      const lines = pricedLines(await readTermCatalog(this.prisma, term.id), form.enrollments)
+      const before = await lockedRates(this.prisma, term.id, student)
+      const after = await lockedRates(this.prisma, term.id, draft)
+      const row = (rates: typeof before, policy: ReturnType<typeof bestPolicy>) => {
+        const price = quote(
+          lines,
+          rates ?? { theoryCreditRate: 0n, practiceCreditRate: 0n },
+          policy?.rate ?? 0,
+        )
+        return {
+          theoryAmount: price.theory * Number(rates?.theoryCreditRate ?? 0),
+          practiceAmount: price.practice * Number(rates?.practiceCreditRate ?? 0),
+          discount: Number(price.discount),
+          netAmount: Number(price.net),
+        }
       }
       base.terms.push({
         termCode: term.termCode,
         termName: termName(term),
         phase: term.phase,
         reason,
-        before: planned.before,
-        after: planned.after,
-        creditBalance: Math.max(0, -planned.after.outstandingAmount),
-        blocked: null,
+        before: row(before, bestPolicy(student.priorityGroups.map((link) => link.priorityGroup))),
+        after: row(after, bestPolicy(groups)),
+        waitingBefore: !before,
+        waitingAfter: !after,
       })
     }
     return base
-  }
-
-  /**
-   * Called inside the profile-edit transaction. A missing fee table blocks the whole PATCH; the
-   * exception travels back to the officer with the exact "Liên hệ Phòng Tài vụ" wording.
-   */
-  async plansForUpdate(
-    db: Prisma.TransactionClient,
-    student: StudentWithProfile,
-    draft: ProfileDraft,
-    reason: string,
-  ): Promise<RecalculationPlan[]> {
-    const facts = await this.profileFacts(db, draft)
-    const plans: RecalculationPlan[] = []
-    for (const term of await this.openTerms(db)) {
-      const planned = await this.planTerm(db, student, facts, term, reason)
-      if (!planned) continue
-      if ('blocked' in planned) {
-        throw new HttpException(
-          { code: planned.blocked.code, message: planned.blocked.message, termCode: term.termCode },
-          409,
-        )
-      }
-      plans.push(planned)
-    }
-    return plans
-  }
-
-  /** All rows of one run share a heading; the profile edit and these rows commit together. */
-  async applyPlan(
-    db: Prisma.TransactionClient,
-    student: StudentWithProfile,
-    plan: RecalculationPlan,
-    audit: { actorId?: number; requestId?: string; ip?: string },
-  ): Promise<void> {
-    const actorId = audit.actorId ?? null
-    const at = new Date()
-    const group = recalculationGroup(plan.reason, at)
-    for (const old of plan.old) {
-      const reversalType =
-        old.type === LedgerEntryType.BASE_TUITION
-          ? LedgerEntryType.BASE_TUITION_REVERSAL
-          : LedgerEntryType.SURCHARGE_REVERSAL
-      await db.ledgerEntry.create({
-        data: {
-          studentId: student.id,
-          termId: plan.term.id,
-          type: reversalType,
-          direction: LedgerDirection.CREDIT,
-          amount: old.amount,
-          description: `${group} — Đảo ${old.type === LedgerEntryType.BASE_TUITION ? 'học phí cố định' : 'phụ thu'}`,
-          enrollmentId: old.enrollmentId,
-          relatedEntryId: old.id,
-          createdById: actorId,
-          createdAt: at,
-        },
-      })
-      if (!old.discount) continue
-      await db.ledgerEntry.create({
-        data: {
-          studentId: student.id,
-          termId: plan.term.id,
-          type: LedgerEntryType.DISCOUNT_REVERSAL,
-          direction: LedgerDirection.DEBIT,
-          amount: old.discount.amount,
-          discountRate: old.discount.discountRate,
-          description: `${group} — Đảo giảm trừ`,
-          enrollmentId: old.enrollmentId,
-          relatedEntryId: old.discount.id,
-          createdById: actorId,
-          createdAt: at,
-        },
-      })
-    }
-    for (const next of plan.next) {
-      await this.debit(db, {
-        studentId: student.id,
-        termId: plan.term.id,
-        type: next.type,
-        amount: next.amount,
-        description: next.description,
-        enrollmentId: next.enrollmentId ?? undefined,
-        createdAt: at,
-        group,
-        discount: plan.discount,
-      })
-    }
-    // HP-11: a negative outstanding amount is a credit balance. Payments are never reversed, and the
-    // existing term-transition hook carries that surplus to the next term.
-    await db.auditLog.create({
-      data: {
-        actorId,
-        action: 'TUITION_RECALCULATED',
-        entityType: 'Student',
-        entityId: student.studentCode,
-        payload: JSON.parse(
-          JSON.stringify({
-            termCode: plan.term.termCode,
-            reason: plan.reason,
-            group,
-            before: plan.before,
-            after: plan.after,
-          }),
-        ) as Prisma.InputJsonValue,
-        requestId: audit.requestId ?? null,
-        ip: audit.ip ?? null,
-        createdAt: at,
-      },
-    })
   }
 
   private currentFacts(student: StudentWithProfile): ProfileFacts {
@@ -658,187 +394,6 @@ export class TuitionService {
     }
   }
 
-  private async openTerms(db: Db): Promise<Term[]> {
-    return db.term.findMany({
-      where: { phase: { in: [TermPhase.REGISTRATION, TermPhase.ADJUSTMENT] } },
-      orderBy: { registrationStartAt: 'asc' },
-    })
-  }
-
-  private async discountForDraft(db: Db, ids: number[]) {
-    const groups = await db.priorityGroup.findMany({
-      where: { id: { in: ids } },
-      orderBy: [{ priority: 'desc' }, { discountRate: 'desc' }],
-    })
-    const best = groups[0]
-    return best && best.discountRate > 0 ? { rate: best.discountRate, name: best.name } : null
-  }
-
-  private async activeDebits(db: Db, studentId: number, termId: number): Promise<OldDebit[]> {
-    const debits = await db.ledgerEntry.findMany({
-      where: {
-        studentId,
-        termId,
-        type: { in: [LedgerEntryType.BASE_TUITION, LedgerEntryType.SURCHARGE] },
-        direction: LedgerDirection.DEBIT,
-      },
-      include: { enrollment: true },
-      orderBy: { id: 'asc' },
-    })
-    const reversals = await db.ledgerEntry.findMany({
-      where: {
-        studentId,
-        termId,
-        type: { in: [LedgerEntryType.BASE_TUITION_REVERSAL, LedgerEntryType.SURCHARGE_REVERSAL] },
-        direction: LedgerDirection.CREDIT,
-      },
-      select: { relatedEntryId: true },
-    })
-    const discounts = await db.ledgerEntry.findMany({
-      where: {
-        studentId,
-        termId,
-        type: LedgerEntryType.DISCOUNT,
-        direction: LedgerDirection.CREDIT,
-      },
-      include: {
-        relatedFrom: { where: { type: LedgerEntryType.DISCOUNT_REVERSAL }, select: { id: true } },
-      },
-    })
-    const catalog = await readTermCatalog(db, termId)
-    const reversed = new Set(reversals.map((row) => row.relatedEntryId))
-    return debits
-      .filter((debit) => !reversed.has(debit.id))
-      .map((debit) => {
-        const discount = discounts.find(
-          (row) => row.relatedEntryId === debit.id && row.relatedFrom.length === 0,
-        )
-        return {
-          id: debit.id,
-          type: debit.type as DebitType,
-          amount: debit.amount,
-          enrollmentId: debit.enrollmentId,
-          courseCode: debit.enrollment ? catalog.course(debit.enrollment.courseId).code : null,
-          attemptType: debit.enrollment?.attemptType ?? null,
-          discount: discount
-            ? { id: discount.id, amount: discount.amount, discountRate: discount.discountRate }
-            : null,
-        }
-      })
-  }
-
-  private async beforeRow(
-    db: Db,
-    studentId: number,
-    termId: number,
-    base: bigint,
-    surcharge: bigint,
-  ) {
-    const bm7 = await this.bm7(db, studentId, termId)
-    return {
-      baseTuition: Number(base),
-      surcharge: Number(surcharge),
-      discount: bm7.discountAmount,
-      netAmount: bm7.netAmount,
-      outstandingAmount: bm7.outstandingAmount,
-    }
-  }
-
-  private async planTerm(
-    db: Db,
-    student: StudentWithProfile,
-    facts: ProfileFacts,
-    term: Term,
-    reason: string,
-  ): Promise<RecalculationPlan | { blocked: { code: string; message: string } } | null> {
-    const old = await this.activeDebits(db, student.id, term.id)
-    // A profile created after the window opened has no charges in it; there is nothing to reverse or
-    // re-post, so the edit is a plain save (and a missing fee table cannot block it).
-    if (old.length === 0) return null
-    const schedule =
-      term.type === TermType.SUMMER
-        ? null
-        : await db.feeSchedule.findUnique({
-            where: {
-              cohortId_trainingSystemId: {
-                cohortId: facts.cohortId,
-                trainingSystemId: facts.trainingSystemId,
-              },
-            },
-          })
-    if (term.type !== TermType.SUMMER && !schedule)
-      return {
-        blocked: {
-          code: 'MISSING_FEE_SCHEDULE',
-          message: missingFeeScheduleMessage(facts.cohortCode, facts.trainingSystemCode),
-        },
-      }
-
-    const oldBase = old.reduce(
-      (sum, row) => sum + (row.type === LedgerEntryType.BASE_TUITION ? row.amount : 0n),
-      0n,
-    )
-    const oldSurcharge = old.reduce(
-      (sum, row) => sum + (row.type === LedgerEntryType.SURCHARGE ? row.amount : 0n),
-      0n,
-    )
-    const oldDiscount = old.reduce((sum, row) => sum + (row.discount?.amount ?? 0n), 0n)
-    const before = await this.beforeRow(db, student.id, term.id, oldBase, oldSurcharge)
-
-    const discount = await this.discountForDraft(db, facts.priorityGroupIds)
-    const next: NewDebit[] = []
-    let newBase = 0n
-    let newSurcharge = 0n
-    if (schedule) {
-      newBase = schedule.baseTuition
-      next.push({
-        type: LedgerEntryType.BASE_TUITION,
-        amount: newBase,
-        enrollmentId: null,
-        description: `Học phí cố định ${termName(term)} (hồ sơ mới)`,
-      })
-    }
-    for (const row of old) {
-      if (row.type !== LedgerEntryType.SURCHARGE) continue
-      const attempt = row.attemptType ? ATTEMPT_LABEL[row.attemptType] : 'Học lại'
-      next.push({
-        type: LedgerEntryType.SURCHARGE,
-        amount: row.amount,
-        enrollmentId: row.enrollmentId,
-        description: `Phụ thu ${row.courseCode ?? ''} (${attempt})`,
-      })
-      newSurcharge += row.amount
-    }
-    const newDiscount = next.reduce(
-      (sum, row) => sum + (discount ? discountOf(row.amount, discount.rate) : 0n),
-      0n,
-    )
-
-    const bm7 = await this.bm7(db, student.id, term.id)
-    const afterBm7 = projectAfter(
-      bm7,
-      oldBase + oldSurcharge,
-      oldDiscount,
-      newBase + newSurcharge,
-      newDiscount,
-    )
-    return {
-      term,
-      reason,
-      old,
-      next,
-      discount,
-      before,
-      after: {
-        baseTuition: Number(newBase),
-        surcharge: Number(newSurcharge),
-        discount: Number(newDiscount),
-        netAmount: afterBm7.netAmount,
-        outstandingAmount: afterBm7.outstandingAmount,
-      },
-    }
-  }
-
   /** B.4.4: newest first, plain-language labels, payment code and deadline for the student portal. */
   async overview(userId: number, termCode?: string): Promise<TuitionOverview> {
     const student = await this.prisma.student.findUnique({
@@ -857,7 +412,18 @@ export class TuitionService {
       )
 
     const terms = await this.prisma.term.findMany({
-      include: { academicYear: true },
+      include: {
+        academicYear: true,
+        registrationForms: {
+          where: {
+            studentId: student.id,
+            finalizedAt: { not: null },
+            billedAt: null,
+            billingCohortId: { not: null },
+          },
+          select: { id: true },
+        },
+      },
       orderBy: { registrationStartAt: 'desc' },
     })
     const withTotals: { term: (typeof terms)[number]; bm7: Bm7 }[] = []
@@ -866,6 +432,7 @@ export class TuitionService {
     const visible = withTotals.filter(
       ({ term, bm7 }) =>
         bm7.outstandingAmount !== 0 ||
+        term.registrationForms.length > 0 ||
         ['REGISTRATION', 'ADJUSTMENT', 'IN_PROGRESS'].includes(term.phase),
     )
     const options: TuitionTermOption[] = visible.map(({ term, bm7 }) => ({
@@ -898,10 +465,35 @@ export class TuitionService {
       include: { enrollment: { include: { section: true } }, receipt: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     })
-    const priorityGroups = student.priorityGroups
-      .map((link) => link.priorityGroup)
-      .sort((a, b) => b.priority - a.priority || b.discountRate - a.discountRate)
-    const best = priorityGroups[0]
+    const form = await this.prisma.registrationForm.findUnique({
+      where: { studentId_termId: { studentId: student.id, termId: term.id } },
+      include: { enrollments: activeLines },
+    })
+    const open = term.phase === 'REGISTRATION' || term.phase === 'ADJUSTMENT'
+    const rates = open ? await lockedRates(this.prisma, term.id, student) : null
+    const pending = open ? !rates : Boolean(term.feeLockedAt && form?.finalizedAt && !form.billedAt)
+    const priority = open
+      ? bestPolicy(student.priorityGroups.map((link) => link.priorityGroup))
+      : form?.billingDiscountRate
+        ? { rate: form.billingDiscountRate, name: form.billingDiscountName ?? '' }
+        : !term.feeLockedAt && chosen.bm7.discountAmount > 0
+          ? bestPolicy(student.priorityGroups.map((link) => link.priorityGroup))
+          : null
+    const price = rates
+      ? quote(pricedLines(catalog, form?.enrollments ?? []), rates, priority?.rate ?? 0)
+      : null
+    const preview =
+      price && rates
+        ? {
+            theory: price.theory,
+            practice: price.practice,
+            theoryRate: Number(rates.theoryCreditRate),
+            practiceRate: Number(rates.practiceCreditRate),
+            grossAmount: Number(price.gross),
+            discountAmount: Number(price.discount),
+            netAmount: Number(price.net),
+          }
+        : null
     const account = await this.accounts.current()
 
     return {
@@ -919,10 +511,11 @@ export class TuitionService {
         type: term.type,
         phase: term.phase,
         tuitionDeadline: term.tuitionDeadline.toISOString(),
-        paymentCode: `HP${student.studentCode}${term.termCode}`,
+        paymentCode: open || pending ? '' : `HP${student.studentCode}${term.termCode}`,
         bm7: chosen.bm7,
-        priority:
-          best && best.discountRate > 0 ? { name: best.name, rate: best.discountRate } : null,
+        priority,
+        preview,
+        pending,
         ledger: entries.map((entry): LedgerRow => {
           const course = entry.enrollment ? catalog.course(entry.enrollment.courseId) : null
           const section = entry.enrollment?.section
@@ -962,6 +555,8 @@ export class TuitionService {
 
   private defaultLabel(type: LedgerEntryType): string {
     switch (type) {
+      case LedgerEntryType.CREDIT_TUITION:
+        return 'Học phí tín chỉ'
       case LedgerEntryType.BASE_TUITION:
         return 'Học phí cố định'
       case LedgerEntryType.SURCHARGE:

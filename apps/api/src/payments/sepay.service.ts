@@ -5,6 +5,7 @@ import type { Queue } from 'bullmq'
 import { ReceivingAccountService } from '../finance/receiving-account.service'
 import { BankTransactionStatus, PaymentChannel, Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { paymentReady } from '../tuition/credit-pricing'
 import { PaymentService } from './payment.service'
 import { environmentApiKey, MOCK_SEPAY_API_KEY, sepayProvider } from './sepay.config'
 import {
@@ -120,6 +121,7 @@ export class SepayService {
     if (
       !student ||
       !term ||
+      !(await paymentReady(this.prisma, term, student.id)) ||
       !isWithinTuitionWindow(transaction.transactionDate, term.tuitionDeadline)
     ) {
       await this.prisma.bankTransaction.update({

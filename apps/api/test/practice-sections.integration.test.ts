@@ -550,12 +550,23 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
     const standalone = await sectionId('CE119.P21.1')
     const pair = [freeParentId, freeChildId]
     const before = await Promise.all(pair.map(seats))
-    const broken = new RegistrationService(prisma, new FakeClock(), idempotency, {
-      postSurcharge: (_db: unknown, args: { courseCode: string }) =>
-        args.courseCode === `${code}TH`
-          ? Promise.reject(new Error('simulated ledger outage'))
-          : Promise.resolve(),
-    } as unknown as TuitionService)
+    // Fail while writing the group, after the LT of the same pair has been written.
+    const failing = prisma.$extends({
+      query: {
+        enrollment: {
+          create: ({ args, query }) =>
+            args.data.sectionId === freeChildId
+              ? Promise.reject(new Error('simulated write outage'))
+              : query(args),
+        },
+      },
+    }) as unknown as PrismaService
+    const broken = new RegistrationService(
+      failing,
+      new FakeClock(),
+      idempotency,
+      new TuitionService(prisma, new ReceivingAccountService(prisma)),
+    )
 
     const result = await broken.register(userIds[8]!, key(), { sectionIds: [standalone, ...pair] })
     expect(result.results).toMatchObject([
@@ -571,7 +582,7 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
     const failure = await broken
       .register(userIds[8]!, retryKey, { sectionIds: pair })
       .catch((error: unknown) => error)
-    expect((failure as Error).message).toBe('simulated ledger outage')
+    expect((failure as Error).message).toBe('simulated write outage')
     const retried = await service.register(userIds[8]!, retryKey, { sectionIds: pair })
     expect(retried.results.map((item) => item.ok)).toEqual([true, true])
   })

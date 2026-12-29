@@ -1,7 +1,6 @@
 /** C.4.1/C.4.8: pure read-model rules shared by the staff overview and monitoring table. */
 
-export type TodoType =
-  'MISSING_TIMETABLE' | 'MISSING_FEE_SCHEDULE' | 'FULL_SECTION' | 'SCHEDULE_CLASH' | 'UNDER_CREDIT'
+export type TodoType = 'MISSING_TIMETABLE' | 'FULL_SECTION' | 'SCHEDULE_CLASH' | 'UNDER_CREDIT'
 
 export type TodoItem = {
   type: TodoType
@@ -15,7 +14,6 @@ export type TodoItem = {
 export type TodoInput = {
   termCode: string
   missingTimetable: { code: string }[]
-  missingFeeSchedules: { cohortCode: string; systemCode: string; count: number }[]
   fullSectionCount: number
   clashCount: number
   underCreditCount: number
@@ -38,15 +36,6 @@ export function buildTodos(input: TodoInput): TodoItem[] {
       detail: 'Học kỳ sắp vào Đăng ký. Nhập thời khoá biểu để mở đăng ký.',
       count: 1,
       href: `/staff/terms/${term.code}`,
-    })
-  for (const fee of input.missingFeeSchedules)
-    todos.push({
-      type: 'MISSING_FEE_SCHEDULE',
-      key: `fee:${fee.cohortCode}:${fee.systemCode}`,
-      title: `Khoá ${fee.cohortCode.replace(/^K/, '')} · ${fee.systemCode} chưa có bảng phí`,
-      detail: 'Học kỳ sẽ không chuyển sang Đăng ký được. Liên hệ Phòng Tài vụ.',
-      count: fee.count,
-      href: '/staff/fees',
     })
   if (input.fullSectionCount > 0)
     todos.push({

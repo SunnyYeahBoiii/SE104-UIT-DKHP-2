@@ -7,6 +7,7 @@ export type Bm7 = {
 }
 
 export type LedgerEntryType =
+  | 'CREDIT_TUITION'
   | 'BASE_TUITION'
   | 'BASE_TUITION_REVERSAL'
   | 'SURCHARGE'
@@ -52,6 +53,16 @@ export type TuitionOverview = {
     type: 'FIRST' | 'SECOND' | 'SUMMER'
     phase: string
     tuitionDeadline: string
+    preview: {
+      theory: number
+      practice: number
+      theoryRate: number
+      practiceRate: number
+      grossAmount: number
+      discountAmount: number
+      netAmount: number
+    } | null
+    pending: boolean
     paymentCode: string
     bm7: Bm7
     priority: { name: string; rate: number } | null

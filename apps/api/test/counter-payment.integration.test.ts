@@ -196,6 +196,22 @@ describe('counter payment (integration: Postgres dkhp_w53 + Redis DB 5)', () => 
     expect(((await missing.json()) as ApiError).code).toBe('CSRF_REQUIRED')
   })
 
+  it('HP-02: rejects direct payment for an open term, including pending prices', async () => {
+    const count = await prisma.receipt.count()
+    for (const studentCode of ['24520001', '25520001']) {
+      const idempotencyKey = key()
+      usedKeys.push(idempotencyKey)
+      const response = await send(
+        '/counter/payments',
+        { studentCode, termCode: '20262', amount: 118000 },
+        { csrf: true, key: idempotencyKey },
+      )
+      expect(response.status).toBe(409)
+      expect(await response.json()).toMatchObject({ code: 'TUITION_NOT_READY' })
+    }
+    expect(await prisma.receipt.count()).toBe(count)
+  })
+
   it('TT-01/TT-06: an underpayment writes one receipt and one credit row in one transaction', async () => {
     underpayKey = key()
     const response = await pay(codes[0]!, 1_000_000, underpayKey, 'Thu đợt 1')

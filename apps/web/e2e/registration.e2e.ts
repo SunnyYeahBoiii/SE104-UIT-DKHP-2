@@ -53,6 +53,7 @@ function section(id: number, code: string, overrides: Partial<Section> = {}): Se
 function overview(sections: Section[]): RegistrationOverview {
   return {
     now: NOW,
+    tuitionPreview: null,
     term: { code: '20262', name: 'HK2 2026–2027', phase: 'REGISTRATION' },
     permission: {
       state: 'OPEN',
@@ -100,6 +101,8 @@ test('sinh viên: đăng nhập → đăng ký 2 lớp → thấy phiếu → hu
   await expect(page.getByTestId('section-SE121.P21')).toBeVisible()
   await expect(page.getByTestId('section-CE119.P21.1')).toBeVisible()
 
+  const estimate = page.getByTestId('registration-tuition')
+  await expect(estimate).toContainText('118.000 đ')
   await choose(page, 'SE121.P21').click()
   await choose(page, 'CE119.P21.1').click()
   const confirm = submit(page, 2)
@@ -110,6 +113,7 @@ test('sinh viên: đăng nhập → đăng ký 2 lớp → thấy phiếu → hu
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await confirm.click()
 
+  await expect(estimate).toContainText('209.000 đ')
   await expect(page.getByTestId('active-SE121.P21')).toBeVisible()
   await expect(page.getByTestId('active-CE119.P21.1')).toBeVisible()
   await expect(page.getByText('Đã đăng ký 2 lớp.', { exact: true })).toBeVisible()
@@ -121,6 +125,7 @@ test('sinh viên: đăng nhập → đăng ký 2 lớp → thấy phiếu → hu
   await dialog.getByRole('button', { name: 'Xác nhận huỷ' }).click()
 
   await expect(page.getByTestId('active-SE121.P21')).toHaveCount(0)
+  await expect(estimate).toContainText('155.000 đ')
   await page.getByTestId('cancelled-list').locator('summary').click()
   await expect(page.getByTestId('cancelled-SE121.P21')).toBeVisible()
   await expect(page.getByTestId('active-CE119.P21.1')).toBeVisible()

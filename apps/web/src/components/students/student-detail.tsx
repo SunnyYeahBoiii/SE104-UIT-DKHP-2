@@ -15,14 +15,7 @@ import {
   type TuitionPreview,
   type TuitionPreviewTerm,
 } from '@/lib/students'
-import {
-  BeforeAfter,
-  ConfirmDialog,
-  Drawer,
-  NoticeDialog,
-  OneTimeSecretDialog,
-  StudentForm,
-} from './student-ui'
+import { BeforeAfter, ConfirmDialog, Drawer, OneTimeSecretDialog, StudentForm } from './student-ui'
 
 export function StudentDetail({ code }: { code: string }) {
   const [data, setData] = useState<StudentDetailResponse | null>(null)
@@ -35,7 +28,6 @@ export function StudentDetail({ code }: { code: string }) {
     value: StudentPayload
     term: TuitionPreviewTerm | null
   } | null>(null)
-  const [notice, setNotice] = useState('')
 
   const reload = useCallback(async () => {
     try {
@@ -82,10 +74,6 @@ export function StudentDetail({ code }: { code: string }) {
         body: JSON.stringify(value),
       })
       const term = preview.terms[0] ?? null
-      if (term?.blocked) {
-        setNotice(term.blocked.message)
-        return
-      }
       setPending({ value, term })
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Không xem trước được học phí.')
@@ -253,7 +241,6 @@ export function StudentDetail({ code }: { code: string }) {
                         <th className="p-2">Môn</th>
                         <th className="p-2">Tín chỉ</th>
                         <th className="p-2">Đơn giá</th>
-                        <th className="p-2">Phụ thu</th>
                         <th className="p-2">Trạng thái</th>
                       </tr>
                     </thead>
@@ -267,10 +254,7 @@ export function StudentDetail({ code }: { code: string }) {
                             {line.credits}
                           </td>
                           <td data-label="Đơn giá" className="tabular p-2">
-                            {formatMoney(line.creditRate)}
-                          </td>
-                          <td data-label="Phụ thu" className="tabular p-2">
-                            {formatMoney(line.surcharge)}
+                            {line.creditRate ? formatMoney(line.creditRate) : 'Chờ bảng phí'}
                           </td>
                           <td data-label="Trạng thái" className="p-2">
                             {line.status === 'CANCELLED'
@@ -332,19 +316,18 @@ export function StudentDetail({ code }: { code: string }) {
           message={
             pending.term ? (
               <div className="space-y-3">
-                <BeforeAfter term={pending.term} />
-                <p>
-                  Hệ thống sẽ ghi dòng đảo cho các khoản nợ và giảm trừ của học kỳ này rồi ghi lại
-                  theo hồ sơ mới. Thanh toán đã có giữ nguyên. Các học kỳ trước không đổi.
-                </p>
+                {pending.term.waitingAfter || pending.term.waitingBefore ? (
+                  <p>
+                    {pending.term.waitingAfter
+                      ? 'Chờ bảng phí cho hồ sơ mới.'
+                      : 'Hồ sơ cũ chưa có giá.'}
+                  </p>
+                ) : (
+                  <BeforeAfter term={pending.term} />
+                )}
+                <p>Chỉ cập nhật học phí dự kiến. Các khoản đã ghi sổ giữ nguyên.</p>
                 {pending.term.reason.includes('hệ') ? (
                   <p>Các lớp đã đăng ký giữ nguyên dù khác hệ mới.</p>
-                ) : null}
-                {pending.term.creditBalance > 0 ? (
-                  <p>
-                    Số dư có {formatMoney(pending.term.creditBalance)} sẽ được chuyển sang học kỳ
-                    sau.
-                  </p>
                 ) : null}
               </div>
             ) : (
@@ -352,10 +335,6 @@ export function StudentDetail({ code }: { code: string }) {
             )
           }
         />
-      ) : null}
-
-      {notice ? (
-        <NoticeDialog title="Chưa thể lưu hồ sơ" message={notice} onClose={() => setNotice('')} />
       ) : null}
 
       {secret ? <OneTimeSecretDialog password={secret} onClose={() => setSecret(null)} /> : null}
