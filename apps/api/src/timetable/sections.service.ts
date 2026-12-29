@@ -1,3 +1,5 @@
+import type { Prisma } from '../generated/prisma/client'
+import { lockCatalogTerm, lockCourseCatalog, readTermCatalog } from '../academics/course-catalog'
 import { HttpException, Injectable, NotFoundException } from '@nestjs/common'
 
 import type { Actor } from '../academics/academics.service'
@@ -23,7 +25,13 @@ type ReferenceRows = {
   offerings: { id: number; courseId: number; courseCode: string; credits: number }[]
   courseById: Map<
     number,
-    { code: string; name: string; type: string; companionTheoryCourseId: number | null }
+    {
+      code: string
+      name: string
+      type: string
+      credits: number
+      companionTheoryCourseId: number | null
+    }
   >
   companionByCourseId: Map<number, number>
   systems: Map<string, number>
@@ -85,8 +93,8 @@ function fail(code: string, message: string, status = 400, fieldErrors: FieldErr
 export class SectionsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async term(code: string): Promise<TermRow> {
-    const term = await this.prisma.term.findUnique({
+  private async term(code: string, db: Prisma.TransactionClient = this.prisma): Promise<TermRow> {
+    const term = await db.term.findUnique({
       where: { termCode: code },
       select: { id: true, termCode: true, phase: true, startDate: true },
     })
@@ -95,29 +103,31 @@ export class SectionsService {
     return term
   }
 
-  private async references(termId: number): Promise<ReferenceRows> {
-    const [offerings, courses, systems, lecturers, rooms, cohorts, sections] = await Promise.all([
-      this.prisma.offeredCourse.findMany({
+  private async lockedTerm(tx: Prisma.TransactionClient, code: string) {
+    await lockCourseCatalog(tx)
+    const { id } = await this.term(code, tx)
+    await lockCatalogTerm(tx, id)
+    return this.term(code, tx)
+  }
+
+  private async references(
+    termId: number,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<ReferenceRows> {
+    const [offerings, catalog, systems, lecturers, rooms, cohorts, sections] = await Promise.all([
+      db.offeredCourse.findMany({
         where: { termId },
-        select: { id: true, courseId: true, credits: true, course: { select: { code: true } } },
+        select: { id: true, courseId: true, credits: true },
       }),
-      this.prisma.course.findMany({
-        select: {
-          id: true,
-          code: true,
-          name: true,
-          type: true,
-          companionTheoryCourseId: true,
-        },
-      }),
-      this.prisma.trainingSystem.findMany({ select: { id: true, code: true } }),
-      this.prisma.lecturer.findMany({ select: { id: true, lecturerCode: true, fullName: true } }),
-      this.prisma.room.findMany({ select: { code: true } }),
-      this.prisma.cohort.findMany({
+      readTermCatalog(db, termId),
+      db.trainingSystem.findMany({ select: { id: true, code: true } }),
+      db.lecturer.findMany({ select: { id: true, lecturerCode: true, fullName: true } }),
+      db.room.findMany({ select: { code: true } }),
+      db.cohort.findMany({
         select: { admissionYear: true },
         orderBy: { admissionYear: 'asc' },
       }),
-      this.prisma.courseSection.findMany({
+      db.courseSection.findMany({
         where: { offeredCourse: { termId } },
         select: {
           id: true,
@@ -128,6 +138,7 @@ export class SectionsService {
         },
       }),
     ])
+    const { courses } = catalog.data
     const courseById = new Map(courses.map((course) => [course.id, course]))
     const companionByCourseId = new Map<number, number>()
     for (const course of courses) {
@@ -138,7 +149,7 @@ export class SectionsService {
       offerings: offerings.map((offering) => ({
         id: offering.id,
         courseId: offering.courseId,
-        courseCode: offering.course.code,
+        courseCode: catalog.course(offering.courseId).code,
         credits: offering.credits,
       })),
       courseById,
@@ -206,7 +217,7 @@ export class SectionsService {
       this.prisma.courseSection.findMany({
         where: { offeredCourse: { termId: term.id } },
         include: {
-          offeredCourse: { include: { course: true } },
+          offeredCourse: true,
           trainingSystem: true,
           lecturer: true,
           parentSection: { select: { code: true, practiceMode: true } },
@@ -217,8 +228,7 @@ export class SectionsService {
       }),
       this.prisma.offeredCourse.findMany({
         where: { termId: term.id },
-        include: { course: true, sections: { select: { id: true, capacity: true } } },
-        orderBy: { course: { code: 'asc' } },
+        include: { sections: { select: { id: true, capacity: true } } },
       }),
     ])
     const systemCodes = new Map([...refs.systems].map(([code, id]) => [id, code]))
@@ -239,8 +249,8 @@ export class SectionsService {
       return {
         id: section.id,
         code: section.code,
-        courseCode: section.offeredCourse.course.code,
-        courseName: section.offeredCourse.course.name,
+        courseCode: refs.courseById.get(section.offeredCourse.courseId)!.code,
+        courseName: refs.courseById.get(section.offeredCourse.courseId)!.name,
         systemCode: systemCodes.get(section.trainingSystemId) ?? '',
         lecturerCode: section.lecturer?.lecturerCode ?? null,
         lecturerName: section.lecturer?.fullName ?? null,
@@ -270,15 +280,20 @@ export class SectionsService {
             : 'Từ giai đoạn Đăng ký chỉ sửa được sĩ số và điền giảng viên, phòng còn trống.',
       },
       options: {
-        offerings: offerings.map((offering) => ({
-          id: offering.id,
-          code: offering.course.code,
-          name: offering.course.name,
-          type: offering.course.type,
-          credits: offering.credits,
-          defaultCredits: offering.course.credits,
-          sectionCount: offering.sections.length,
-        })),
+        offerings: offerings
+          .map((offering) => {
+            const course = refs.courseById.get(offering.courseId)!
+            return {
+              id: offering.id,
+              code: course.code,
+              name: course.name,
+              type: course.type,
+              credits: offering.credits,
+              defaultCredits: course.credits,
+              sectionCount: offering.sections.length,
+            }
+          })
+          .sort((left, right) => left.code.localeCompare(right.code)),
         lecturers: [...refs.lecturers].map(([code, lecturer]) => ({
           code,
           fullName: lecturer.fullName,
@@ -306,6 +321,8 @@ export class SectionsService {
     const errors: FieldErrors = {}
     const offering = refs.offerings.find((item) => item.courseCode === input.courseCode)
     if (!offering) errors.courseCode = 'Môn mở không tồn tại trong học kỳ này.'
+    else if (refs.courseById.get(offering.courseId)?.companionTheoryCourseId && !input.parentCode)
+      errors.parentCode = 'Chọn lớp LT cha cho môn TH đi kèm.'
     const systemId = refs.systems.get(input.systemCode)
     if (!systemId) errors.systemCode = 'Hệ đào tạo không có trong danh mục.'
     const lecturerCode = input.lecturerCode?.toUpperCase() ?? null
@@ -335,7 +352,6 @@ export class SectionsService {
       note: string | null
       practiceMode: string | null
       enrolledCount: number
-      offeredCourse: { course: { code: string } }
       trainingSystem: { code: string }
       lecturer: { lecturerCode: string } | null
       parentSection: { code: string; practiceMode: string | null } | null
@@ -348,10 +364,11 @@ export class SectionsService {
       }[]
     },
     termStart: Date,
+    courseCode: string,
   ): SectionSnapshot & { enrolledCount: number } {
     return {
       code: section.code,
-      courseCode: section.offeredCourse.course.code,
+      courseCode,
       systemCode: section.trainingSystem.code,
       lecturerCode: section.lecturer?.lecturerCode ?? null,
       capacity: section.capacity,
@@ -379,11 +396,11 @@ export class SectionsService {
     }
   }
 
-  private async section(sectionId: number, termId: number) {
-    const row = await this.prisma.courseSection.findFirst({
+  private async section(sectionId: number, termId: number, db: Prisma.TransactionClient) {
+    const row = await db.courseSection.findFirst({
       where: { id: sectionId, offeredCourse: { termId } },
       include: {
-        offeredCourse: { include: { course: true } },
+        offeredCourse: true,
         trainingSystem: true,
         lecturer: true,
         parentSection: true,
@@ -398,13 +415,13 @@ export class SectionsService {
   async create(code: string, body: unknown, actor: Actor) {
     return this.prisma.$transaction(
       async (tx) => {
-        const term = await this.term(code)
+        const term = await this.lockedTerm(tx, code)
         assertPreparation(term.phase, 'thêm lớp học phần')
         const rooms = new Set(
           (await tx.room.findMany({ select: { code: true } })).map((r) => r.code),
         )
         const input = parseSectionInput(body, term.startDate, (room) => rooms.has(room))
-        const refs = await this.references(term.id)
+        const refs = await this.references(term.id, tx)
         const parent = input.parentCode
           ? refs.sections.find(
               (section) => section.code === input.parentCode && section.parentSectionId === null,
@@ -494,15 +511,19 @@ export class SectionsService {
   async update(code: string, sectionId: number, body: unknown, actor: Actor) {
     return this.prisma.$transaction(
       async (tx) => {
-        const term = await this.term(code)
-        const current = await this.section(sectionId, term.id)
+        const term = await this.lockedTerm(tx, code)
+        const current = await this.section(sectionId, term.id, tx)
         const rooms = new Set(
           (await tx.room.findMany({ select: { code: true } })).map((r) => r.code),
         )
         const input = parseSectionInput(body, term.startDate, (room) => rooms.has(room))
-        const snapshot = this.snapshot(current, term.startDate)
+        const refs = await this.references(term.id, tx)
+        const snapshot = this.snapshot(
+          current,
+          term.startDate,
+          refs.courseById.get(current.offeredCourse.courseId)!.code,
+        )
         phaseFieldErrors(term.phase, snapshot, input, current.enrolledCount)
-        const refs = await this.references(term.id)
         const parent = input.parentCode
           ? refs.sections.find(
               (section) => section.code === input.parentCode && section.parentSectionId === null,
@@ -599,9 +620,9 @@ export class SectionsService {
   async remove(code: string, sectionId: number, actor: Actor) {
     return this.prisma.$transaction(
       async (tx) => {
-        const term = await this.term(code)
+        const term = await this.lockedTerm(tx, code)
         assertPreparation(term.phase, 'xoá lớp học phần')
-        const current = await this.section(sectionId, term.id)
+        const current = await this.section(sectionId, term.id, tx)
         const ids = new Set<number>([current.id, ...current.practiceSections.map((row) => row.id)])
         if (current.parentSectionId) {
           const siblings = await tx.courseSection.findMany({
@@ -648,7 +669,7 @@ export class SectionsService {
   async updateCredits(code: string, offeringId: number, body: unknown, actor: Actor) {
     return this.prisma.$transaction(
       async (tx) => {
-        const term = await this.term(code)
+        const term = await this.lockedTerm(tx, code)
         assertCreditsPreparation(term.phase)
         const value = (body as { credits?: unknown } | null)?.credits
         if (typeof value !== 'number' || !Number.isInteger(value) || value < 0)

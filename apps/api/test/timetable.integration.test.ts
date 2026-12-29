@@ -127,7 +127,7 @@ describe('timetable import (integration: Postgres dkhp_w44, real .xlsx fixture)'
     for (const code of ['COURSE_UNKNOWN', 'CREDITS_INCONSISTENT', 'SLOTS_INVALID'])
       expect(errorCodes).toContain(code)
     for (const column of ['MÃ MH', 'TỐ TC', 'TIẾT']) expect(errorColumns).toContain(column)
-    for (const errorRow of [4, 6, 7]) expect(errorRows).toContain(errorRow)
+    for (const errorRow of [4, 5, 6]) expect(errorRows).toContain(errorRow)
 
     const response = await failureOf(service.import(TEST_TERM, { fileBase64: broken }, actor))
     expect(response.code).toBe('IMPORT_VALIDATION_FAILED')

@@ -13,6 +13,7 @@ import { PrismaService } from '../src/prisma/prisma.service'
 import { DEMO_NOW } from '../prisma/seed/scenarios'
 import { ReceivingAccountService } from '../src/finance/receiving-account.service'
 import { TuitionService } from '../src/tuition/tuition.service'
+import { addCoursesToFixtureSnapshot } from './fixtures/course-catalog'
 import { clearRegistrationRateLimits } from './fixtures/rate-limit'
 
 class FakeClock extends RegistrationClock {
@@ -31,6 +32,7 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
   let idempotency: RegistrationIdempotency
   let redis: Redis
   let termId: number
+  let restoreSnapshot: (() => Promise<unknown>) | undefined
   let userIds: number[] = []
   let studentIds: number[] = []
   let fullParentId: number
@@ -106,6 +108,10 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
     })
     theoryCourseId = theory.id
     practiceCourseId = practice.id
+    restoreSnapshot = await addCoursesToFixtureSnapshot(prisma, termId, [
+      theoryCourseId,
+      practiceCourseId,
+    ])
     theoryOfferedId = (
       await prisma.offeredCourse.create({ data: { termId, courseId: theory.id, credits: 3 } })
     ).id
@@ -215,6 +221,7 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
   })
 
   afterAll(async () => {
+    await restoreSnapshot?.()
     const forms = await prisma.registrationForm.findMany({
       where: { studentId: { in: studentIds } },
       select: { id: true },
