@@ -267,7 +267,12 @@ huỷ rồi đăng ký lại.
 _Tránh_: rút môn, drop (khái niệm rút môn sau khi chốt không tồn tại), đổi lớp, chuyển lớp
 
 **Huỷ lớp do không đủ sĩ số**:
-Thao tác của Phòng Đào tạo sau khi kết thúc Đăng ký đầu và trước khi bắt đầu Điều chỉnh. Lớp bị huỷ cùng các dòng đăng ký của sinh viên, theo dõi được lý do và trả chỗ.
+Thao tác của Phòng Đào tạo sau khi kết thúc Đăng ký đầu và trước khi bắt đầu Điều chỉnh. Huỷ cả cụm LT–TH cùng các dòng đăng ký của sinh viên, theo dõi được lý do và trả chỗ. Không tự động và không mở lại.
+
+**Sĩ số tối thiểu** (`minEnrollment`):
+Số sinh viên khác nhau ít nhất mà một cụm LT–TH cần có, đặt ở lớp LT trước khi mở đăng ký. Khác với sĩ số tối đa
+(`capacity`), vốn riêng cho từng lớp LT và từng nhóm TH.
+_Tránh_: ngưỡng Đạt (là ngưỡng điểm)
 
 **Đăng ký có điều kiện** (`pendingPrerequisite`):
 Dòng đăng ký được chấp nhận trong khi lần học của môn tiên quyết chưa có điểm. Khi điểm về là Không đạt: nếu còn
