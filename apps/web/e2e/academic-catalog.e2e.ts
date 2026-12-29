@@ -63,6 +63,10 @@ test('C.4.4: trùng độ ưu tiên chỉ cảnh báo; thêm sửa xoá khoá r�
   const added = page.getByRole('row', { name: /Nhóm cảnh báo/ })
   await expect(added).toContainText('30%')
   await added.getByRole('button', { name: 'Xoá Nhóm cảnh báo' }).click()
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Xoá đối tượng', exact: true })
+    .click()
   await expect(page.getByRole('row', { name: /Nhóm cảnh báo/ })).toHaveCount(0)
 
   await page.getByRole('tab', { name: 'Khoá tuyển sinh' }).click()

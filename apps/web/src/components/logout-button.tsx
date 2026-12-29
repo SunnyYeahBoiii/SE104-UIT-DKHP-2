@@ -4,7 +4,7 @@ import { LogOut } from 'lucide-react'
 import { useState } from 'react'
 
 import { api, ApiError } from '@/lib/auth'
-import { Button, Modal } from './ui'
+import { AlertDialog, Button } from './ui'
 
 export function LogoutButton({ className = '' }: { className?: string }) {
   const [pending, setPending] = useState(false)
@@ -38,25 +38,28 @@ export function LogoutButton({ className = '' }: { className?: string }) {
         Đăng xuất
       </button>
       {failed ? (
-        <Modal
-          role="alertdialog"
-          label="Chưa thể đăng xuất"
+        <AlertDialog
           title="Chưa thể đăng xuất"
           onClose={() => setFailed(false)}
           footer={
-            <Button
-              type="button"
-              onClick={() => {
-                setFailed(false)
-                void logout()
-              }}
-            >
-              Thử lại
-            </Button>
+            <>
+              <Button type="button" variant="secondary" onClick={() => setFailed(false)}>
+                Đóng
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  setFailed(false)
+                  void logout()
+                }}
+              >
+                Thử lại
+              </Button>
+            </>
           }
         >
           Phiên đăng nhập có thể vẫn còn hiệu lực. Hãy kiểm tra kết nối và thử lại.
-        </Modal>
+        </AlertDialog>
       ) : null}
     </>
   )

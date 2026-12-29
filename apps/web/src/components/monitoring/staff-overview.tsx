@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { TermTimeline } from '@/components/terms/term-timeline'
 import { TodoList } from '@/components/todo-list'
 import { StaffOverviewBody } from '@/components/skeletons/staff'
-import { Banner, buttonClass, Card, PageHeader, StatCard, StatGrid } from '@/components/ui'
+import { buttonClass, Card, LoadError, PageHeader, StatCard, StatGrid } from '@/components/ui'
 import { api } from '@/lib/auth'
 import type { OverviewResponse } from '@/lib/monitor'
 import type { TermsResponse, TermView } from '@/lib/terms'
@@ -62,7 +62,7 @@ export function StaffOverview() {
   return (
     <div className="space-y-4 lg:space-y-6">
       <PageHeader title="Tổng quan" />
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? <LoadError>{error}</LoadError> : null}
       {!overview && !error ? <StaffOverviewBody /> : null}
       {overview ? (
         <StatGrid label="Thống kê theo giai đoạn">

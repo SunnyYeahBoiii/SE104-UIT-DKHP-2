@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { StudentDetailSkeleton } from '@/components/skeletons/staff'
-import { Banner, Button, Card, PageHeader } from '@/components/ui'
+import { Button, Card, ConfirmDialog, LoadError, PageHeader } from '@/components/ui'
 import { api, ApiError } from '@/lib/auth'
+import { isTemporaryError, notifyApiError, notifySuccess } from '@/lib/notifications'
 import {
   formatDate,
   formatMoney,
@@ -15,11 +16,12 @@ import {
   type TuitionPreview,
   type TuitionPreviewTerm,
 } from '@/lib/students'
-import { BeforeAfter, ConfirmDialog, Drawer, OneTimeSecretDialog, StudentForm } from './student-ui'
+import { BeforeAfter, Drawer, OneTimeSecretDialog, StudentForm } from './student-ui'
 
 export function StudentDetail({ code }: { code: string }) {
   const [data, setData] = useState<StudentDetailResponse | null>(null)
   const [error, setError] = useState('')
+  const [formError, setFormError] = useState('')
   const [editing, setEditing] = useState(false)
   const [resetting, setResetting] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -42,17 +44,20 @@ export function StudentDetail({ code }: { code: string }) {
     void Promise.resolve().then(() => reload())
   }, [reload])
 
-  const update = async (value: StudentPayload): Promise<boolean> => {
+  const update = async (value: StudentPayload) => {
     setBusy(true)
-    setError('')
+    setFormError('')
     try {
       await api(`/students/${code}`, { method: 'PATCH', body: JSON.stringify(value) })
+      setPending(null)
       setEditing(false)
+      notifySuccess('Đã lưu hồ sơ sinh viên.')
       await reload()
-      return true
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Không lưu được hồ sơ.')
-      return false
+      setFormError(
+        notifyApiError(caught, () => void update(value), 'Chưa lưu được hồ sơ sinh viên', true),
+      )
+      if (!isTemporaryError(caught)) setPending(null)
     } finally {
       setBusy(false)
     }
@@ -67,7 +72,7 @@ export function StudentDetail({ code }: { code: string }) {
       return
     }
     setBusy(true)
-    setError('')
+    setFormError('')
     try {
       const preview = await api<TuitionPreview>(`/students/${code}/tuition-preview`, {
         method: 'POST',
@@ -76,20 +81,21 @@ export function StudentDetail({ code }: { code: string }) {
       const term = preview.terms[0] ?? null
       setPending({ value, term })
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Không xem trước được học phí.')
+      setFormError(
+        notifyApiError(caught, () => void submit(value), 'Chưa xem trước được học phí', true),
+      )
     } finally {
       setBusy(false)
     }
   }
 
-  const confirmPending = async () => {
-    if (!pending) return
-    if (await update(pending.value)) setPending(null)
+  const openEditor = () => {
+    setFormError('')
+    setEditing(true)
   }
 
   const resetPassword = async () => {
     setBusy(true)
-    setError('')
     try {
       const result = await api<{ temporaryPassword: string }>(`/students/${code}/reset-password`, {
         method: 'POST',
@@ -98,13 +104,14 @@ export function StudentDetail({ code }: { code: string }) {
       setSecret(result.temporaryPassword)
       await reload()
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Không đặt lại được mật khẩu.')
+      notifyApiError(caught, () => void resetPassword(), 'Chưa đặt lại được mật khẩu')
+      if (!isTemporaryError(caught)) setResetting(false)
     } finally {
       setBusy(false)
     }
   }
 
-  if (error && !data) return <Banner tone="danger">{error}</Banner>
+  if (error && !data) return <LoadError onRetry={() => void reload()}>{error}</LoadError>
   if (!data) return <StudentDetailSkeleton />
 
   const student: Student = data.item
@@ -137,7 +144,7 @@ export function StudentDetail({ code }: { code: string }) {
         }
         actions={
           <>
-            <Button variant="secondary" onClick={() => setEditing(true)}>
+            <Button variant="secondary" onClick={openEditor}>
               Sửa hồ sơ
             </Button>
             <Button variant="secondary" onClick={() => setResetting(true)}>
@@ -146,7 +153,7 @@ export function StudentDetail({ code }: { code: string }) {
           </>
         }
       />
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? <LoadError onRetry={() => void reload()}>{error}</LoadError> : null}
 
       <Card>
         <dl className="grid gap-4 wrap-anywhere md:grid-cols-2 xl:grid-cols-3">
@@ -281,7 +288,7 @@ export function StudentDetail({ code }: { code: string }) {
             catalogs={catalogs}
             editing
             busy={busy}
-            error={error}
+            error={formError}
             onSubmit={(value) => void submit(value)}
             onCancel={() => setEditing(false)}
           />
@@ -311,7 +318,7 @@ export function StudentDetail({ code }: { code: string }) {
           tone="primary"
           confirmLabel="Xác nhận"
           busy={busy}
-          onConfirm={() => void confirmPending()}
+          onConfirm={() => void update(pending.value)}
           onCancel={() => setPending(null)}
           message={
             pending.term ? (

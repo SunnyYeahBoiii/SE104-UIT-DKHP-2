@@ -315,6 +315,96 @@ html:has(dialog[open]) {
 }
 
 /*
+ * Toasts (ADR-0032). The class adds specificity over the sheet Sonner injects at runtime; colours
+ * come from the shared tints, so dark mode needs no extra rules.
+ */
+.app-toaster {
+  font-family: var(--font-sans);
+}
+
+.app-toaster [data-sonner-toast][data-styled='true'] {
+  gap: 12px;
+  align-items: center;
+  min-height: 56px;
+  padding: 12px 52px 12px 16px;
+  border: 1px solid var(--toast-edge, var(--line));
+  border-radius: var(--radius-md);
+  background: var(--toast-tint, var(--surface));
+  box-shadow: 0 12px 32px rgb(17 24 39 / 0.16);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.app-toaster [data-sonner-toast][data-type='success'] {
+  --toast-tint: var(--tint-success-50);
+  --toast-tone: var(--on-success-700);
+  --toast-edge: color-mix(in srgb, var(--color-success-600) 35%, transparent);
+}
+
+.app-toaster [data-sonner-toast][data-type='error'] {
+  --toast-tint: var(--tint-danger-50);
+  --toast-tone: var(--on-danger-700);
+  --toast-edge: color-mix(in srgb, var(--color-danger-600) 35%, transparent);
+}
+
+.app-toaster [data-sonner-toast][data-styled='true'] [data-icon] {
+  align-self: flex-start;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  color: var(--toast-tone);
+}
+
+.app-toaster [data-sonner-toast][data-styled='true'] [data-content] {
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.app-toaster [data-sonner-toast][data-styled='true'] [data-title] {
+  color: var(--toast-tone);
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.app-toaster [data-sonner-toast][data-styled='true'] [data-description] {
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.app-toaster [data-sonner-toast][data-styled='true'] [data-button] {
+  flex-shrink: 0;
+  height: 36px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--toast-edge);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--toast-tone);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.app-toaster [data-sonner-toast][data-styled='true'] [data-close-button] {
+  top: 50%;
+  right: 4px;
+  left: auto;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  transform: translateY(-50%);
+}
+
+.app-toaster [data-sonner-toast][data-styled='true'] [data-close-button]:hover {
+  background: transparent;
+  color: var(--ink);
+}
+
+/*
  * One table, two shapes. From tablet up it is a real table that scrolls inside its own frame with
  * the identifying column pinned; on mobile every row becomes a card whose labels come from
  * `data-label`. These rules are unlayered so they win over the cell utilities, and limited to

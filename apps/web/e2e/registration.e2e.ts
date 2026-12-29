@@ -267,9 +267,10 @@ test('sinh viên: đăng ký một phần hiện kết quả từng lớp và gi
   const error = dialog.getByTestId('result-DK-09')
   await expect(error.getByText(failure.code, { exact: true })).toBeVisible()
   await expect(error.getByText(message, { exact: true })).toBeVisible()
-  await expect(error.getByText(`Lối ra: ${exit}`, { exact: true })).toBeVisible()
+  // The message already says what to do next, so `exit` is not repeated below it.
+  await expect(error.getByText(exit)).toHaveCount(0)
 
-  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Đã hiểu' }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.getByTestId(`active-${success.code}`)).toBeVisible()
   await expect(page.getByTestId(`active-${failure.code}`)).toHaveCount(0)

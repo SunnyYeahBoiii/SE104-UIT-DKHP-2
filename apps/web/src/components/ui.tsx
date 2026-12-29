@@ -1,7 +1,7 @@
 'use client'
 
 import type { ButtonHTMLAttributes, ComponentProps, InputHTMLAttributes, ReactNode } from 'react'
-import { Eye, EyeOff, X } from 'lucide-react'
+import { CircleAlert, Eye, EyeOff, TriangleAlert, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'link'
@@ -212,8 +212,8 @@ export function Modal({
     role === 'alertdialog' && placement === 'center'
       ? 'sheet m-auto max-h-[88dvh] max-w-[min(92vw,30rem)] rounded-lg'
       : placement === 'right'
-        ? `drawer my-0 mr-0 ml-auto h-dvh ${wide ? 'md:w-[min(56rem,92vw)]' : 'md:w-[min(36rem,85vw)]'} md:border-l md:border-line`
-        : `sheet mx-0 mt-auto mb-0 max-h-[92dvh] rounded-t-lg md:m-auto md:max-h-[86dvh] md:rounded-lg ${wide ? 'md:max-w-3xl' : 'md:max-w-lg'}`
+        ? `drawer max-w-none my-0 mr-0 ml-auto h-dvh ${wide ? 'md:w-[min(56rem,92vw)]' : 'md:w-[min(36rem,85vw)]'} md:border-l md:border-line`
+        : `sheet max-w-none mx-0 mt-auto mb-0 max-h-[92dvh] rounded-t-lg md:m-auto md:max-h-[86dvh] md:rounded-lg ${wide ? 'md:max-w-3xl' : 'md:max-w-lg'}`
 
   return (
     <dialog
@@ -233,7 +233,7 @@ export function Modal({
         if (onClose) onClose()
         else ref.current.showModal()
       }}
-      className={`w-full max-w-none flex-col overflow-hidden bg-surface p-0 text-ink shadow-lg backdrop:bg-neutral-950/50 open:flex ${placement === 'right' ? 'max-h-none' : ''} ${shape}`}
+      className={`w-full flex-col overflow-hidden bg-surface p-0 text-ink shadow-lg backdrop:bg-neutral-950/50 open:flex ${placement === 'right' ? 'max-h-none' : ''} ${shape}`}
     >
       {title ? (
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line py-2 pr-2 pl-4 md:pl-6">
@@ -258,6 +258,80 @@ export function Modal({
         </div>
       ) : null}
     </dialog>
+  )
+}
+
+/** Short message that needs an answer: what happened, why, and what to do next. */
+export function AlertDialog({
+  title,
+  tone = 'danger',
+  onClose,
+  footer,
+  children,
+}: {
+  title: string
+  tone?: 'danger' | 'warning'
+  onClose?: () => void
+  footer: ReactNode
+  children: ReactNode
+}) {
+  const Icon = tone === 'danger' ? CircleAlert : TriangleAlert
+  return (
+    <Modal role="alertdialog" label={title} onClose={onClose} footer={footer}>
+      <div className="flex items-start gap-3 md:gap-4">
+        <span
+          aria-hidden="true"
+          className={`flex size-10 shrink-0 items-center justify-center rounded-full ${tone === 'danger' ? 'bg-danger-50 text-danger-700' : 'bg-warning-50 text-warning-700'}`}
+        >
+          <Icon size={22} />
+        </span>
+        <div className="min-w-0 flex-1 pt-1.5">
+          <h2 className="text-lg leading-snug font-semibold wrap-break-word text-ink">{title}</h2>
+          <div className="mt-2 text-sm leading-relaxed wrap-anywhere whitespace-pre-line text-muted">
+            {children}
+          </div>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+/** Asks before a change that is hard to undo. The safe choice comes first and gets the focus. */
+export function ConfirmDialog({
+  title,
+  message,
+  confirmLabel,
+  busy,
+  tone = 'danger',
+  onConfirm,
+  onCancel,
+}: {
+  title: string
+  message: ReactNode
+  confirmLabel: string
+  busy: boolean
+  tone?: 'primary' | 'danger'
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  return (
+    <AlertDialog
+      title={title}
+      tone={tone === 'danger' ? 'danger' : 'warning'}
+      onClose={busy ? undefined : onCancel}
+      footer={
+        <>
+          <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
+            Huỷ
+          </Button>
+          <Button type="button" variant={tone} loading={busy} onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
+        </>
+      }
+    >
+      {message}
+    </AlertDialog>
   )
 }
 
@@ -301,6 +375,26 @@ export function Banner({
       <span className="min-w-0">{children}</span>
       {action}
     </div>
+  )
+}
+
+/** A page or section that could not load: always offers a way forward (ADR-0032). */
+export function LoadError({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
+  return (
+    <Banner
+      tone="danger"
+      action={
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={onRetry ?? (() => window.location.reload())}
+        >
+          Thử lại
+        </Button>
+      }
+    >
+      {children}
+    </Banner>
   )
 }
 

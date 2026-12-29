@@ -1,10 +1,10 @@
 'use client'
 
 import { LockKeyhole, Pencil, Plus } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { useEffect, useState } from 'react'
 
 import { api, ApiError } from '@/lib/auth'
+import { isTemporaryError, notifyApiError, notifySuccess } from '@/lib/notifications'
 import {
   Banner,
   Button,
@@ -15,6 +15,7 @@ import {
   PageHeader,
   tabClass,
   tabListClass,
+  LoadError,
 } from './ui'
 
 import { CurriculumPanel } from './curriculum'
@@ -108,7 +109,6 @@ function CourseCatalogPanel() {
   const [editing, setEditing] = useState<Course | null>(null)
   const [confirmLock, setConfirmLock] = useState(false)
   const [locking, setLocking] = useState(false)
-  const [lockError, setLockError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -128,16 +128,16 @@ function CourseCatalogPanel() {
 
   async function lock() {
     setLocking(true)
-    setLockError('')
     try {
       await api(`/academics/terms/${encodeURIComponent(termCode)}/course-catalog`, {
         method: 'PUT',
       })
       setReload((version) => version + 1)
       setConfirmLock(false)
-      toast.success(`Đã chốt danh mục học kỳ ${termCode}.`)
+      notifySuccess(`Đã chốt danh mục học kỳ ${termCode}.`)
     } catch (cause) {
-      setLockError(cause instanceof ApiError ? cause.message : 'Không chốt được danh mục.')
+      notifyApiError(cause, () => void lock(), `Chưa chốt được danh mục học kỳ ${termCode}`)
+      if (!isTemporaryError(cause)) setConfirmLock(false)
     } finally {
       setLocking(false)
     }
@@ -202,7 +202,6 @@ function CourseCatalogPanel() {
               <Button
                 variant="secondary"
                 onClick={() => {
-                  setLockError('')
                   setConfirmLock(true)
                 }}
               >
@@ -228,16 +227,7 @@ function CourseCatalogPanel() {
           </Banner>
         )}
         {error ? (
-          <Banner
-            tone="danger"
-            action={
-              <Button variant="secondary" onClick={() => setReload((version) => version + 1)}>
-                Thử lại
-              </Button>
-            }
-          >
-            {error}
-          </Banner>
+          <LoadError onRetry={() => setReload((version) => version + 1)}>{error}</LoadError>
         ) : !catalog ? (
           <Banner>Đang tải danh mục môn học…</Banner>
         ) : (
@@ -348,11 +338,6 @@ function CourseCatalogPanel() {
             Kỳ {term.code} sẽ sử dụng danh mục hiện hành. Các chỉnh sửa tiếp theo sẽ áp dụng cho kỳ
             tương lai chưa chốt.
           </p>
-          {lockError && (
-            <div className="mt-3">
-              <Banner tone="danger">{lockError}</Banner>
-            </div>
-          )}
         </Modal>
       )}
     </div>
@@ -388,8 +373,7 @@ function CourseForm({
       </span>
     ) : null
 
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function save() {
     setFields({})
     setError('')
     setSaving(true)
@@ -403,13 +387,20 @@ function CourseForm({
           newEquivalenceName: group === 'new' ? groupName : undefined,
         }),
       })
-      toast.success(course.id ? 'Đã cập nhật môn học.' : 'Đã thêm môn học.')
+      notifySuccess(course.id ? 'Đã cập nhật môn học.' : 'Đã thêm môn học.')
       onSaved()
     } catch (cause) {
       if (cause instanceof ApiError && cause.body.fieldErrors) {
         setFields(cause.body.fieldErrors as Record<string, string>)
       } else {
-        setError(cause instanceof ApiError ? cause.message : 'Không lưu được môn học.')
+        setError(
+          notifyApiError(
+            cause,
+            () => void save(),
+            course.id ? 'Chưa lưu được môn học' : 'Chưa thêm được môn học',
+            true,
+          ),
+        )
       }
     } finally {
       setSaving(false)
@@ -433,7 +424,14 @@ function CourseForm({
         </>
       }
     >
-      <form id="bm2-course-form" className="space-y-4" onSubmit={(event) => void save(event)}>
+      <form
+        id="bm2-course-form"
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void save()
+        }}
+      >
         {error && <Banner tone="danger">{error}</Banner>}
         <Field label="Mã môn">
           <input

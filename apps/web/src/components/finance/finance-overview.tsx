@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 
 import { TodoList } from '@/components/todo-list'
 import { FinanceOverviewBody } from '@/components/skeletons/staff'
-import { Banner, Card, fieldClass, PageHeader, StatCard, StatGrid } from '@/components/ui'
+import { Card, fieldClass, LoadError, PageHeader, StatCard, StatGrid } from '@/components/ui'
 import { api } from '@/lib/auth'
 import { EMPTY_FILTERS, type FinanceFilters, type FinanceOverview } from '@/lib/finance'
 import { money } from '@/lib/tuition'
@@ -64,7 +64,7 @@ export function FinanceOverview() {
           </select>
         }
       />
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? <LoadError>{error}</LoadError> : null}
       {!overview && !error ? <FinanceOverviewBody /> : null}
       {overview && stats ? (
         <>

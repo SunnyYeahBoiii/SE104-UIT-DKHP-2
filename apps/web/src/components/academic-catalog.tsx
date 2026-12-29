@@ -5,8 +5,21 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { SkeletonRows } from '@/components/skeletons/primitives'
 import { COHORT_COLUMNS, GROUP_COLUMNS } from '@/components/skeletons/staff'
-import { api, ApiError } from '@/lib/auth'
-import { Banner, Button, Card, Field, Input, Modal, PageHeader, tabClass, tabListClass } from './ui'
+import { api } from '@/lib/auth'
+import { isTemporaryError, notifyApiError, notifySuccess } from '@/lib/notifications'
+import {
+  Banner,
+  Button,
+  Card,
+  ConfirmDialog,
+  Field,
+  Input,
+  LoadError,
+  Modal,
+  PageHeader,
+  tabClass,
+  tabListClass,
+} from './ui'
 
 type PriorityGroup = {
   id: number
@@ -57,6 +70,8 @@ export function AcademicCatalog() {
   const [loading, setLoading] = useState(true)
   const [drawer, setDrawer] = useState<Drawer>(null)
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  const [formError, setFormError] = useState('')
+  const [removing, setRemoving] = useState<PriorityGroup | null>(null)
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
@@ -86,7 +101,7 @@ export function AcademicCatalog() {
           }
         : EMPTY_FORM,
     )
-    setError('')
+    setFormError('')
     setDrawer({ kind: 'priorityGroup', id: group?.id })
   }
 
@@ -102,7 +117,7 @@ export function AcademicCatalog() {
           }
         : EMPTY_FORM,
     )
-    setError('')
+    setFormError('')
     setDrawer({ kind: 'cohort', id: cohort?.id })
   }
 
@@ -114,18 +129,18 @@ export function AcademicCatalog() {
     const priority = Number(form.priority)
     const year = Number(form.admissionYear)
     if (!code || (isGroup && !form.name.trim())) {
-      setError('Mã và tên không được để trống.')
+      setFormError('Mã và tên không được để trống.')
       return
     }
     if (
       isGroup &&
       (!Number.isInteger(rate) || rate < 0 || rate > 100 || !Number.isInteger(priority))
     ) {
-      setError('Tỉ lệ giảm phải là số nguyên từ 0 đến 100; độ ưu tiên phải là số nguyên.')
+      setFormError('Tỉ lệ giảm phải là số nguyên từ 0 đến 100; độ ưu tiên phải là số nguyên.')
       return
     }
     if (!isGroup && !Number.isInteger(year)) {
-      setError('Năm nhập học phải là số nguyên.')
+      setFormError('Năm nhập học phải là số nguyên.')
       return
     }
 
@@ -133,29 +148,43 @@ export function AcademicCatalog() {
       ? { code, name: form.name.trim(), discountRate: rate, priority }
       : { code, admissionYear: year }
     const path = isGroup ? 'priority-groups' : 'cohorts'
+    const subject = `${isGroup ? 'đối tượng' : 'khoá'} ${code}`
     setSaving(true)
+    setFormError('')
     try {
       await api(`/academic-catalog/${path}${drawer.id ? `/${drawer.id}` : ''}`, {
         method: drawer.id ? 'PATCH' : 'POST',
         body: JSON.stringify(body),
       })
       setDrawer(null)
+      notifySuccess(`${drawer.id ? 'Đã lưu' : 'Đã thêm'} ${subject}.`)
       await load()
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : 'Không lưu được. Vui lòng thử lại.')
+      setFormError(
+        notifyApiError(
+          cause,
+          () => void save(),
+          `Chưa ${drawer.id ? 'lưu' : 'thêm'} được ${subject}`,
+          true,
+        ),
+      )
     } finally {
       setSaving(false)
     }
   }
 
-  const remove = async (kind: 'priorityGroup', id: number) => {
-    const path = kind === 'priorityGroup' ? 'priority-groups' : 'cohorts'
+  const remove = async (group: PriorityGroup) => {
+    setSaving(true)
     try {
-      await api(`/academic-catalog/${path}/${id}`, { method: 'DELETE' })
-      setError('')
+      await api(`/academic-catalog/priority-groups/${group.id}`, { method: 'DELETE' })
+      setRemoving(null)
+      notifySuccess(`Đã xoá đối tượng ${group.name}.`)
       await load()
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : 'Không xoá được. Vui lòng thử lại.')
+      notifyApiError(cause, () => void remove(group), `Chưa xoá được đối tượng ${group.name}`)
+      if (!isTemporaryError(cause)) setRemoving(null)
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -180,7 +209,7 @@ export function AcademicCatalog() {
         }
       />
 
-      {error && !drawer ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? <LoadError onRetry={() => void load()}>{error}</LoadError> : null}
 
       {duplicates.length > 0 ? (
         <Banner tone="warning">
@@ -204,10 +233,7 @@ export function AcademicCatalog() {
               type="button"
               role="tab"
               aria-selected={tab === value}
-              onClick={() => {
-                setTab(value)
-                setError('')
-              }}
+              onClick={() => setTab(value)}
               className={tabClass(tab === value)}
             >
               {label}
@@ -263,7 +289,7 @@ export function AcademicCatalog() {
                             aria-label={`Xoá ${group.name}`}
                             title={reason || 'Xoá đối tượng'}
                             disabled={Boolean(reason)}
-                            onClick={() => void remove('priorityGroup', group.id)}
+                            onClick={() => setRemoving(group)}
                           >
                             <Trash2 size={16} /> Xoá
                           </Button>
@@ -344,7 +370,7 @@ export function AcademicCatalog() {
           }
         >
           <div className="space-y-5">
-            {error ? <Banner tone="danger">{error}</Banner> : null}
+            {formError ? <Banner tone="danger">{formError}</Banner> : null}
             <Field label={drawer.kind === 'priorityGroup' ? 'Mã đối tượng' : 'Mã khoá'}>
               <Input
                 aria-label="Mã"
@@ -403,6 +429,17 @@ export function AcademicCatalog() {
             )}
           </div>
         </Modal>
+      ) : null}
+
+      {removing ? (
+        <ConfirmDialog
+          title="Xoá đối tượng ưu tiên"
+          message={`Xoá đối tượng ${removing.name} (${removing.code}) khỏi danh mục?`}
+          confirmLabel="Xoá đối tượng"
+          busy={saving}
+          onConfirm={() => void remove(removing)}
+          onCancel={() => setRemoving(null)}
+        />
       ) : null}
     </div>
   )

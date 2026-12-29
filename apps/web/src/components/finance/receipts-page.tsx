@@ -5,7 +5,15 @@ import { useEffect, useState } from 'react'
 
 import { Line, SkeletonRows } from '@/components/skeletons/primitives'
 import { RECEIPT_COLUMNS } from '@/components/skeletons/staff'
-import { Banner, Button, Card, cellLinkClass, fieldClass, Input, PageHeader } from '@/components/ui'
+import {
+  Button,
+  Card,
+  cellLinkClass,
+  fieldClass,
+  Input,
+  LoadError,
+  PageHeader,
+} from '@/components/ui'
 import { api } from '@/lib/auth'
 import { EMPTY_FILTERS, type FinanceFilters, type ReceiptList } from '@/lib/finance'
 import { money } from '@/lib/tuition'
@@ -56,7 +64,7 @@ export function ReceiptsPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Phiếu thu" />
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? <LoadError>{error}</LoadError> : null}
       <Card>
         <div className="grid grid-cols-2 gap-3 max-md:*:first:col-span-2 md:grid-cols-6 md:*:col-span-2 md:*:nth-4:col-span-3 md:*:nth-5:col-span-3 xl:grid-cols-5 xl:*:col-span-1!">
           <label className="space-y-1">

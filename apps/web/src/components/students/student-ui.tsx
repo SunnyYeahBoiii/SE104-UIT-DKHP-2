@@ -1,6 +1,6 @@
 'use client'
 
-import { Copy } from 'lucide-react'
+import { Check, Copy } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 
 import { Banner, Button, Field, fieldClass, Input, Modal } from '@/components/ui'
@@ -52,8 +52,13 @@ export function StudentForm({
 
   const checkDuplicate = async (code: string) => {
     if (!editing && /^\d{8}$/.test(code)) {
-      const { exists } = await (await fetch(`/api/students/exists/${code}`)).json()
-      setDuplicate(Boolean(exists))
+      try {
+        const { exists } = await (await fetch(`/api/students/exists/${code}`)).json()
+        setDuplicate(Boolean(exists))
+      } catch {
+        // Only an early hint: saving checks the code again.
+        setDuplicate(false)
+      }
     }
   }
 
@@ -311,6 +316,15 @@ export function OneTimeSecretDialog({
   onClose: () => void
 }) {
   const [saved, setSaved] = useState(false)
+  const [copy, setCopy] = useState<'idle' | 'done' | 'failed'>('idle')
+  const copyPassword = async () => {
+    try {
+      await navigator.clipboard.writeText(password)
+      setCopy('done')
+    } catch {
+      setCopy('failed')
+    }
+  }
   return (
     // No onClose: the password is shown once, so Escape must not throw it away.
     <Modal
@@ -334,14 +348,16 @@ export function OneTimeSecretDialog({
             value={password}
             className="h-11 w-full min-w-0 rounded-sm border border-neutral-200 bg-neutral-50 px-3 font-mono text-base text-ink"
           />
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => void navigator.clipboard?.writeText(password)}
-          >
-            <Copy size={16} /> Sao chép
+          <Button type="button" variant="secondary" onClick={() => void copyPassword()}>
+            {copy === 'done' ? <Check size={16} /> : <Copy size={16} />}{' '}
+            {copy === 'done' ? 'Đã sao chép' : 'Sao chép'}
           </Button>
         </div>
+        {copy === 'failed' ? (
+          <p role="alert" className="text-sm text-danger-700">
+            Trình duyệt không cho sao chép. Hãy chọn mật khẩu trong ô rồi sao chép thủ công.
+          </p>
+        ) : null}
         <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
           <input
             type="checkbox"
@@ -395,85 +411,5 @@ export function BeforeAfter({ term }: { term: TuitionPreviewTerm }) {
         </tbody>
       </table>
     </div>
-  )
-}
-
-export function NoticeDialog({
-  title,
-  message,
-  onClose,
-}: {
-  title: string
-  message: ReactNode
-  onClose: () => void
-}) {
-  return (
-    <Modal
-      label={title}
-      title={title}
-      onClose={onClose}
-      footer={
-        <Button type="button" onClick={onClose}>
-          Đã hiểu
-        </Button>
-      }
-    >
-      <Banner tone="warning">{message}</Banner>
-    </Modal>
-  )
-}
-
-export function ConfirmDialog({
-  title,
-  message,
-  confirmLabel,
-  requireCode,
-  busy,
-  tone = 'danger',
-  onConfirm,
-  onCancel,
-}: {
-  title: string
-  message: ReactNode
-  confirmLabel: string
-  requireCode?: string
-  busy: boolean
-  tone?: 'primary' | 'danger'
-  onConfirm: () => void
-  onCancel: () => void
-}) {
-  const [typed, setTyped] = useState('')
-  const ready = !requireCode || typed === requireCode
-  return (
-    <Modal
-      label={title}
-      title={title}
-      onClose={onCancel}
-      footer={
-        <>
-          <Button type="button" variant="secondary" onClick={onCancel}>
-            Huỷ
-          </Button>
-          <Button type="button" variant={tone} disabled={!ready} loading={busy} onClick={onConfirm}>
-            {confirmLabel}
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <div className="text-sm text-ink">{message}</div>
-        {requireCode ? (
-          <Field label="Gõ lại MSSV để xác nhận">
-            <Input
-              aria-label="Gõ lại MSSV để xác nhận"
-              className="font-mono"
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-              placeholder={requireCode}
-            />
-          </Field>
-        ) : null}
-      </div>
-    </Modal>
   )
 }

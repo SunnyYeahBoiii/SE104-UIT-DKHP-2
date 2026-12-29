@@ -7,7 +7,7 @@ import QRCode from 'qrcode'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { MyReceiptsSkeleton, QrSkeleton, TuitionSkeleton } from '@/components/skeletons/student'
-import { Banner, Button, Card, fieldClass } from '@/components/ui'
+import { Banner, Button, Card, fieldClass, LoadError } from '@/components/ui'
 import { api, ApiError } from '@/lib/auth'
 import { formatCountdown } from '@/lib/registration'
 import {
@@ -138,9 +138,7 @@ export function TuitionPage() {
       setError('')
     } catch (cause) {
       if (request !== latest.current) return null
-      setError(
-        cause instanceof ApiError ? cause.message : 'Không tải được học phí. Vui lòng thử lại.',
-      )
+      setError(cause instanceof ApiError ? cause.message : 'Không tải được học phí.')
     } finally {
       if (request === latest.current) setLoading(false)
     }
@@ -235,15 +233,7 @@ export function TuitionPage() {
   const remaining = selected ? Date.parse(selected.tuitionDeadline) - now : 0
 
   if (loading && !data) return <TuitionSkeleton />
-  if (error)
-    return (
-      <Banner tone="danger">
-        {error}{' '}
-        <Button variant="link" onClick={() => void load(termCode)}>
-          Thử lại
-        </Button>
-      </Banner>
-    )
+  if (error) return <LoadError onRetry={() => void load(termCode)}>{error}</LoadError>
   if (!data || !selected)
     return <Banner tone="info">Hiện chưa có khoản học phí nào để hiển thị.</Banner>
 

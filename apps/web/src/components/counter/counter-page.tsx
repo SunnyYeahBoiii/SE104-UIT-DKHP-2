@@ -8,6 +8,7 @@ import { CounterStudentSkeleton, ShiftReceiptsSkeleton } from '@/components/skel
 import { Banner, Button, Card, Field, fieldClass, Input, Modal, PageHeader } from '@/components/ui'
 import { ReceiptPrint, type ReceiptFormat } from '@/components/receipt/receipt-print'
 import { api, ApiError } from '@/lib/auth'
+import { isTemporaryError, notifyApiError, notifySuccess } from '@/lib/notifications'
 import {
   amountInWords,
   dateTime,
@@ -104,32 +105,39 @@ export function CounterPage() {
     window.setTimeout(() => searchRef.current?.focus(), 0)
   }, [])
 
-  const submit = useCallback(async () => {
-    if (!student || !termCode || !Number.isSafeInteger(paid) || paid <= 0) return
-    setSubmitting(true)
-    setError('')
-    try {
-      const payment = await api<PaymentResult>('/counter/payments', {
-        method: 'POST',
-        headers: { 'idempotency-key': idempotencyKey.current },
-        body: JSON.stringify({
-          studentCode: student.studentCode,
-          termCode,
-          amount: paid,
-          note: note || undefined,
-        }),
-      })
-      setResult(payment)
-      setConfirming(false)
-      idempotencyKey.current = crypto.randomUUID()
-      await loadShift()
-    } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : 'Không ghi nhận được thanh toán.')
-      setConfirming(false)
-    } finally {
-      setSubmitting(false)
-    }
-  }, [student, termCode, paid, note, loadShift])
+  const submit = useCallback(
+    async function send() {
+      if (!student || !termCode || !Number.isSafeInteger(paid) || paid <= 0) return
+      setSubmitting(true)
+      setError('')
+      try {
+        const payment = await api<PaymentResult>('/counter/payments', {
+          method: 'POST',
+          headers: { 'idempotency-key': idempotencyKey.current },
+          body: JSON.stringify({
+            studentCode: student.studentCode,
+            termCode,
+            amount: paid,
+            note: note || undefined,
+          }),
+        })
+        setResult(payment)
+        setConfirming(false)
+        idempotencyKey.current = crypto.randomUUID()
+        notifySuccess(
+          `Đã ghi nhận ${money(payment.receipt.amount)}, phiếu thu ${payment.receipt.number}.`,
+        )
+        await loadShift()
+      } catch (cause) {
+        // The form and its idempotency key stay, so sending again can never record a second payment.
+        notifyApiError(cause, () => void send(), 'Chưa ghi nhận được thanh toán')
+        if (!isTemporaryError(cause)) setConfirming(false)
+      } finally {
+        setSubmitting(false)
+      }
+    },
+    [student, termCode, paid, note, loadShift],
+  )
 
   const print = useCallback((next: ReceiptFormat) => {
     setFormat(next)
@@ -138,6 +146,8 @@ export function CounterPage() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      // Another dialog, such as an error message, owns the keyboard until it is closed.
+      if (!confirming && document.querySelector('dialog[open]')) return
       if (event.key === '/' && !event.ctrlKey && !event.metaKey) {
         event.preventDefault()
         searchRef.current?.focus()
@@ -407,11 +417,18 @@ export function CounterPage() {
                 </div>
               ))
             ) : (
-              <p className="px-4 py-4 text-sm text-muted">
-                {shiftFailed
-                  ? 'Không tải được phiếu thu ca này.'
-                  : 'Chưa có phiếu thu nào trong ca này.'}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 text-sm text-muted">
+                <p>
+                  {shiftFailed
+                    ? 'Không tải được phiếu thu ca này.'
+                    : 'Chưa có phiếu thu nào trong ca này.'}
+                </p>
+                {shiftFailed ? (
+                  <Button variant="secondary" onClick={() => void loadShift()}>
+                    Thử lại
+                  </Button>
+                ) : null}
+              </div>
             )}
           </Card>
         </section>

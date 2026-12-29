@@ -13,13 +13,21 @@ import {
   Button,
   Card,
   cellLinkClass,
+  ConfirmDialog,
   fieldClass,
+  LoadError,
+  Modal,
   PageHeader,
   tabClass,
   tabListClass,
 } from '@/components/ui'
-import { api, ApiError } from '@/lib/auth'
-import { notifyApiError, notifySuccess } from '@/lib/notifications'
+import { api } from '@/lib/auth'
+import {
+  isTemporaryError,
+  notifyApiError,
+  notifySuccess,
+  refreshAfterWrite,
+} from '@/lib/notifications'
 import {
   cohortLabel,
   fileToBase64,
@@ -70,7 +78,7 @@ function IssueTable({ issues, tone }: { issues: ImportIssue[]; tone: 'danger' | 
                       : 'bg-warning-50 text-warning-700'
                   }`}
                 >
-                  {issue.column}
+                  {issue.column === 'FILE' ? 'Cả tệp' : issue.column}
                 </span>
               </td>
               <td data-label="Lý do" className={TD}>
@@ -97,6 +105,11 @@ export function TimetablePage() {
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const [importError, setImportError] = useState('')
+  const [issuesOpen, setIssuesOpen] = useState(false)
+  const [formError, setFormError] = useState('')
+  const [creditsError, setCreditsError] = useState<{ id: number; message: string } | null>(null)
   const [noTerm, setNoTerm] = useState(false)
   const [tab, setTab] = useState<'offered' | 'sections' | 'schedule'>('offered')
   const [filters, setFilters] = useState({ system: '', course: '', cohort: '', warning: false })
@@ -127,7 +140,7 @@ export function TimetablePage() {
     return () => {
       alive = false
     }
-  }, [])
+  }, [attempt])
 
   useEffect(() => {
     if (!code) return
@@ -150,12 +163,21 @@ export function TimetablePage() {
     return () => {
       cancelled = true
     }
-  }, [code])
+  }, [code, attempt])
 
   const loading = !overview && !error && !noTerm
   const canImport = overview?.term.canImport ?? false
   const lockReason =
     editor?.term.reason ?? overview?.term.reason ?? 'Chọn một học kỳ để xem thời khoá biểu.'
+
+  const refreshEditor = async () => {
+    const [fresh, editData] = await Promise.all([
+      api<OverviewResponse>(`/timetable/${code}`),
+      api<EditorResponse>(`/timetable/${code}/editor`),
+    ])
+    setOverview(fresh)
+    setEditor(editData)
+  }
 
   const resetImport = () => {
     setStep(-1)
@@ -164,17 +186,18 @@ export function TimetablePage() {
     setPreview(null)
     setResult(null)
     setConfirmed(false)
-    setError('')
+    setIssuesOpen(false)
+    setImportError('')
     if (inputRef.current) inputRef.current.value = ''
   }
 
   const chooseFile = async (file: File) => {
     if (!file.name.toLowerCase().endsWith('.xlsx')) {
-      setError('Chỉ nhận tệp .xlsx theo mẫu của trường.')
+      setImportError('Chỉ nhận tệp .xlsx theo mẫu của trường.')
       return
     }
     setBusy(true)
-    setError('')
+    setImportError('')
     try {
       const encoded = await fileToBase64(file)
       const data = await api<PreviewResponse>(`/timetable/${code}/preview`, {
@@ -186,10 +209,12 @@ export function TimetablePage() {
       setPreview(data)
       setResult(null)
       setConfirmed(false)
+      setIssuesOpen(data.errors.length > 0)
       setStep(data.errors.length > 0 ? 1 : 2)
     } catch (cause) {
-      notifyApiError(cause, () => void chooseFile(file), 'Không thể đọc tệp Excel.')
-      setError(cause instanceof ApiError && cause.status < 500 ? cause.message : '')
+      setImportError(
+        notifyApiError(cause, () => void chooseFile(file), `Chưa kiểm tra được ${file.name}`, true),
+      )
     } finally {
       setBusy(false)
     }
@@ -209,24 +234,20 @@ export function TimetablePage() {
   const runImport = async () => {
     if (!preview || !base64) return
     setBusy(true)
-    setError('')
+    setImportError('')
     try {
       const data = await api<ImportResult>(`/timetable/${code}/import`, {
         method: 'POST',
         body: JSON.stringify({ fileBase64: base64, fileName, confirmReplace: confirmed }),
       })
       setResult(data)
-      notifySuccess('Đã nhập thời khoá biểu thành công.')
       setStep(3)
-      const [fresh, editData] = await Promise.all([
-        api<OverviewResponse>(`/timetable/${code}`),
-        api<EditorResponse>(`/timetable/${code}/editor`),
-      ])
-      setOverview(fresh)
-      setEditor(editData)
+      notifySuccess(`Đã nhập ${data.counts.sections} lớp cho học kỳ ${data.termCode}.`)
+      await refreshAfterWrite(refreshEditor)
     } catch (cause) {
-      notifyApiError(cause, () => void runImport(), 'Không thể nhập thời khoá biểu.')
-      setError(cause instanceof ApiError && cause.status < 500 ? cause.message : '')
+      setImportError(
+        notifyApiError(cause, () => void runImport(), 'Chưa nhập được thời khoá biểu', true),
+      )
     } finally {
       setBusy(false)
     }
@@ -246,21 +267,13 @@ export function TimetablePage() {
 
   const editSections = editor?.sections ?? []
 
-  const refreshEditor = async () => {
-    const [fresh, editData] = await Promise.all([
-      api<OverviewResponse>(`/timetable/${code}`),
-      api<EditorResponse>(`/timetable/${code}/editor`),
-    ])
-    setOverview(fresh)
-    setEditor(editData)
-  }
-
   const openSection = (section: EditorSection) => {
     setDraft(draftFromSection(section))
     setEditingId(section.id)
     setOriginalCode(section.code)
     setIsNew(false)
     setDeleteConfirm(false)
+    setFormError('')
     setDrawerOpen(true)
   }
 
@@ -271,6 +284,7 @@ export function TimetablePage() {
     setOriginalCode('')
     setIsNew(true)
     setDeleteConfirm(false)
+    setFormError('')
     setDrawerOpen(true)
   }
 
@@ -284,21 +298,30 @@ export function TimetablePage() {
 
   const saveSection = async () => {
     if (!draft) return
+    const creating = isNew || editingId === null
     setSaving(true)
-    setError('')
+    setFormError('')
     try {
-      if (isNew || editingId === null)
+      if (creating)
         await api(`/timetable/${code}/sections`, { method: 'POST', body: JSON.stringify(draft) })
       else
         await api(`/timetable/${code}/sections/${editingId}`, {
           method: 'PATCH',
           body: JSON.stringify(draft),
         })
-      await refreshEditor()
       setDrawerOpen(false)
       setDraft(null)
+      notifySuccess(`${creating ? 'Đã thêm' : 'Đã lưu'} lớp ${draft.code}.`)
+      await refreshAfterWrite(refreshEditor)
     } catch (cause) {
-      setError((cause as Error).message)
+      setFormError(
+        notifyApiError(
+          cause,
+          () => void saveSection(),
+          `Chưa ${creating ? 'thêm' : 'lưu'} được lớp ${draft.code}`,
+          true,
+        ),
+      )
     } finally {
       setSaving(false)
     }
@@ -306,40 +329,53 @@ export function TimetablePage() {
 
   const deleteSection = async () => {
     if (!draft || editingId === null) return
-    if (!deleteConfirm) {
-      setDeleteConfirm(true)
-      return
-    }
     setSaving(true)
-    setError('')
+    setFormError('')
     try {
       await api(`/timetable/${code}/sections/${editingId}`, { method: 'DELETE' })
-      await refreshEditor()
+      setDeleteConfirm(false)
       setDrawerOpen(false)
       setDraft(null)
+      notifySuccess(`Đã xoá lớp ${originalCode}.`)
+      await refreshAfterWrite(refreshEditor)
     } catch (cause) {
-      setError((cause as Error).message)
+      notifyApiError(cause, () => void deleteSection(), `Chưa xoá được lớp ${originalCode}`)
+      if (!isTemporaryError(cause)) setDeleteConfirm(false)
     } finally {
       setSaving(false)
     }
   }
 
-  const saveCredits = async (offeringId: number, value: string) => {
+  const saveCredits = async (offering: { id: number; code: string }, value: string) => {
     const credits = Number(value)
-    if (!Number.isInteger(credits) || credits < 0) {
-      setError('Tín chỉ phải là số nguyên không âm.')
+    if (value.trim() === '' || !Number.isInteger(credits) || credits < 0) {
+      setCreditsError({ id: offering.id, message: 'Tín chỉ phải là số nguyên không âm.' })
       return
     }
     setSaving(true)
-    setError('')
+    setCreditsError(null)
     try {
-      await api(`/timetable/${code}/offered-courses/${offeringId}/credits`, {
+      await api(`/timetable/${code}/offered-courses/${offering.id}/credits`, {
         method: 'PATCH',
         body: JSON.stringify({ credits }),
       })
-      await refreshEditor()
+      notifySuccess(`Đã lưu ${credits} tín chỉ cho ${offering.code}.`)
+      await refreshAfterWrite(refreshEditor)
     } catch (cause) {
-      setError((cause as Error).message)
+      const message = notifyApiError(
+        cause,
+        () => void saveCredits(offering, value),
+        `Chưa lưu được tín chỉ của ${offering.code}`,
+        true,
+      )
+      if (message) setCreditsError({ id: offering.id, message })
+      // A refused value was never saved, so the cell goes back to the real one.
+      else if (!isTemporaryError(cause))
+        setCreditsDraft((current) => {
+          const next = { ...current }
+          delete next[offering.id]
+          return next
+        })
     } finally {
       setSaving(false)
     }
@@ -377,11 +413,15 @@ export function TimetablePage() {
                 setOverview(null)
                 setEditor(null)
                 setError('')
+                setCreditsDraft({})
+                setCreditsError(null)
                 resetImport()
               }}
               className={fieldClass}
             >
-              {terms.length === 0 ? <option value="">Đang tải…</option> : null}
+              {terms.length === 0 ? (
+                <option value="">{error ? 'Chưa tải được' : 'Đang tải…'}</option>
+              ) : null}
               {terms.map((term) => (
                 <option key={term.code} value={term.code}>
                   {term.code} · {PHASE_LABELS[term.phase]}
@@ -392,7 +432,16 @@ export function TimetablePage() {
         }
       />
 
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? (
+        <LoadError
+          onRetry={() => {
+            setError('')
+            setAttempt((value) => value + 1)
+          }}
+        >
+          {error}
+        </LoadError>
+      ) : null}
       {!canImport && overview ? <Banner tone="warning">{lockReason}</Banner> : null}
 
       <Card>
@@ -418,7 +467,7 @@ export function TimetablePage() {
             <Button
               onClick={() => {
                 setStep(0)
-                setError('')
+                setImportError('')
               }}
               disabled={!canImport}
               title={canImport ? undefined : lockReason}
@@ -454,6 +503,8 @@ export function TimetablePage() {
               ))}
             </ol>
 
+            {importError ? <Banner tone="danger">{importError}</Banner> : null}
+
             {step === 0 ? (
               <div
                 onDragOver={(event) => event.preventDefault()}
@@ -468,6 +519,10 @@ export function TimetablePage() {
                   type="file"
                   accept=".xlsx"
                   aria-label="Chọn tệp Excel thời khoá biểu"
+                  // Picking the corrected file under the same name must fire a change event again.
+                  onClick={(event) => {
+                    event.currentTarget.value = ''
+                  }}
                   onChange={onInput}
                   className="max-w-full text-sm text-ink file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-sm file:border file:border-line file:bg-surface file:px-4 file:font-medium"
                 />
@@ -493,13 +548,16 @@ export function TimetablePage() {
                   <span className="text-warning-700">{preview.warnings.length} cảnh báo</span>
                 </p>
                 {preview.errors.length > 0 ? (
-                  <>
-                    <IssueTable issues={preview.errors} tone="danger" />
-                    <Banner tone="danger">
-                      Nhập theo kiểu tất cả hoặc không: sửa hết lỗi rồi tải lại. Chưa ghi dữ liệu
-                      nào.
-                    </Banner>
-                  </>
+                  <Banner
+                    tone="danger"
+                    action={
+                      <Button variant="secondary" onClick={() => setIssuesOpen(true)}>
+                        Xem lỗi theo dòng
+                      </Button>
+                    }
+                  >
+                    Cả tệp bị từ chối, chưa ghi dữ liệu nào. Sửa hết lỗi rồi chọn lại tệp.
+                  </Banner>
                 ) : (
                   <Banner tone="info">Tệp hợp lệ. Xem cảnh báo rồi tiếp tục xác nhận.</Banner>
                 )}
@@ -516,9 +574,9 @@ export function TimetablePage() {
                   <Button variant="ghost" onClick={() => setStep(0)}>
                     Chọn tệp khác
                   </Button>
-                  <Button onClick={() => setStep(2)} disabled={preview.errors.length > 0}>
-                    Tiếp tục
-                  </Button>
+                  {preview.errors.length === 0 ? (
+                    <Button onClick={() => setStep(2)}>Tiếp tục</Button>
+                  ) : null}
                 </div>
               </div>
             ) : null}
@@ -537,8 +595,7 @@ export function TimetablePage() {
                 ) : null}
                 {preview.existing.sections > 0 ? (
                   <div
-                    role="dialog"
-                    aria-modal="true"
+                    role="group"
                     aria-label="Xác nhận thay thời khoá biểu"
                     className="rounded-sm border border-danger-600/40 bg-danger-50 p-4"
                   >
@@ -660,16 +717,22 @@ export function TimetablePage() {
                             }
                             onBlur={(event) => {
                               if (event.target.value !== String(course.credits))
-                                void saveCredits(course.id, event.target.value)
+                                void saveCredits(course, event.target.value)
                             }}
                             onKeyDown={(event) => {
                               if (event.key === 'Enter') event.currentTarget.blur()
                             }}
-                            className="tabular h-11 w-20 rounded-sm border border-neutral-200 bg-surface px-2 text-base md:text-sm"
+                            aria-invalid={creditsError?.id === course.id || undefined}
+                            className="tabular h-11 w-20 rounded-sm border border-neutral-200 bg-surface px-2 text-base aria-invalid:border-danger-600 md:text-sm"
                           />
                         ) : (
                           course.credits
                         )}
+                        {creditsError?.id === course.id ? (
+                          <p role="alert" className="mt-1 text-xs font-normal text-danger-700">
+                            {creditsError.message}
+                          </p>
+                        ) : null}
                       </td>
                       <td data-label="Mặc định" className={`${TD} tabular text-muted`}>
                         {course.defaultCredits}
@@ -866,15 +929,58 @@ export function TimetablePage() {
               ?.meetings.flatMap((meeting) => meeting.warnings) ?? []
           }
           busy={saving}
-          error={error}
+          error={formError}
           onClose={() => {
             setDrawerOpen(false)
             setDeleteConfirm(false)
           }}
           onChange={changeDraft}
           onSave={() => void saveSection()}
-          onDelete={isNew ? undefined : () => void deleteSection()}
+          onDelete={isNew ? undefined : () => setDeleteConfirm(true)}
         />
+      ) : null}
+
+      {deleteConfirm && draft ? (
+        <ConfirmDialog
+          title="Xoá lớp học phần"
+          message={`Xoá lớp ${originalCode} khỏi học kỳ ${code}? Không thể hoàn tác.`}
+          confirmLabel="Xoá lớp"
+          busy={saving}
+          onConfirm={() => void deleteSection()}
+          onCancel={() => setDeleteConfirm(false)}
+        />
+      ) : null}
+
+      {issuesOpen && preview ? (
+        <Modal
+          wide
+          label="Tệp có lỗi"
+          title={`Tệp có ${preview.errors.length.toLocaleString('vi-VN')} lỗi`}
+          onClose={() => setIssuesOpen(false)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={downloadReport}>
+                <Download size={16} /> Tải báo cáo lỗi
+              </Button>
+              <Button
+                onClick={() => {
+                  setIssuesOpen(false)
+                  setStep(0)
+                }}
+              >
+                Chọn tệp khác
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-ink">
+              Cả tệp <strong className="font-medium wrap-anywhere">{fileName}</strong> bị từ chối,
+              chưa ghi dữ liệu nào. Sửa các dòng dưới đây rồi chọn lại tệp.
+            </p>
+            <IssueTable issues={preview.errors} tone="danger" />
+          </div>
+        </Modal>
       ) : null}
     </div>
   )

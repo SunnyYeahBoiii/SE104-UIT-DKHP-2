@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 
 import { SkeletonRows } from '@/components/skeletons/primitives'
 import { RECONCILIATION_COLUMNS, ReconciliationDetailBody } from '@/components/skeletons/staff'
-import { Banner, buttonClass, Card, cellLinkClass, PageHeader } from '@/components/ui'
+import { Banner, buttonClass, Card, cellLinkClass, LoadError, PageHeader } from '@/components/ui'
 import { api } from '@/lib/auth'
 import {
   displayDay,
@@ -48,7 +48,7 @@ export function ReconciliationPage() {
     <div className="space-y-4">
       <PageHeader title="Đối soát" />
       <Banner tone="info">{reconciliationNote}</Banner>
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? <LoadError>{error}</LoadError> : null}
       <Card flush>
         <div className="overflow-x-auto">
           <table
@@ -156,7 +156,7 @@ export function ReconciliationDetail({ id }: { id: number }) {
         }
       />
       <Banner tone="info">{reconciliationNote}</Banner>
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? <LoadError>{error}</LoadError> : null}
       {!run && !error ? <ReconciliationDetailBody /> : null}
       {run ? (
         <>

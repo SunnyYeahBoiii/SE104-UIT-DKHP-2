@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 
 import { ReceiptPrint, type ReceiptFormat } from '@/components/receipt/receipt-print'
 import { ReceiptSkeleton } from '@/components/skeletons/student'
-import { Banner, Button, Card } from '@/components/ui'
+import { Button, Card, LoadError } from '@/components/ui'
 import { api, ApiError } from '@/lib/auth'
 import type { ReceiptDetail } from '@/lib/receipt'
 
@@ -30,12 +30,12 @@ export function ReceiptView({ number, copy = false }: { number: string; copy?: b
 
   if (error)
     return (
-      <Banner tone="danger">
+      <LoadError>
         {error}{' '}
         <Link href="/student/tuition" className="underline">
           Về học phí
         </Link>
-      </Banner>
+      </LoadError>
     )
   if (!receipt) return <ReceiptSkeleton />
 
