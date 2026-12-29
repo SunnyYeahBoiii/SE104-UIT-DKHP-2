@@ -251,8 +251,11 @@ export async function seedTuition(
     } else {
       const net = schedule.base - percentOf(schedule.base, student.discountRate)
       const amount = student.code === DEMO.overpaid ? schedule.base + OVERPAYMENT : net
+      // Both receipts used by the reconciliation demo belong to the billed term.
       const channel =
-        student.code === DEMO.overpaid ? PaymentChannel.BANK_TRANSFER : PaymentChannel.COUNTER
+        student.code === DEMO.overpaid || student.code === DEMO.discount80
+          ? PaymentChannel.BANK_TRANSFER
+          : PaymentChannel.COUNTER
       await pay(student.code, IN_PROGRESS_TERM, amount, channel, paidAt)
     }
   }
