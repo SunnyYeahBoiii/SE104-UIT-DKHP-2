@@ -8,17 +8,22 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   Req,
 } from '@nestjs/common'
 
 import { Role } from '../generated/prisma/enums'
 import { Roles, type AuthRequest } from '../auth/auth.guard'
 import { AcademicsService, type Actor } from './academics.service'
+import { CourseCatalogService } from './course-catalog.service'
 
 @Roles(Role.ACADEMIC_OFFICE)
 @Controller('academics')
 export class AcademicsController {
-  constructor(private readonly academics: AcademicsService) {}
+  constructor(
+    private readonly academics: AcademicsService,
+    private readonly courseCatalog: CourseCatalogService,
+  ) {}
 
   private actor(req: AuthRequest): Actor {
     const forwarded = req.headers['x-forwarded-for']
@@ -40,6 +45,26 @@ export class AcademicsController {
         400,
       )
     return id
+  }
+
+  @Get('course-catalog')
+  listCourses(@Query('termCode') termCode?: string) {
+    return this.courseCatalog.list(termCode)
+  }
+
+  @Post('course-catalog/courses')
+  createCourse(@Body() body: unknown, @Req() req: AuthRequest) {
+    return this.courseCatalog.save(null, body, this.actor(req))
+  }
+
+  @Put('course-catalog/courses/:id')
+  updateCourse(@Param('id') id: string, @Body() body: unknown, @Req() req: AuthRequest) {
+    return this.courseCatalog.save(Number(id), body, this.actor(req))
+  }
+
+  @Put('terms/:code/course-catalog')
+  lockCourses(@Param('code') code: string, @Req() req: AuthRequest) {
+    return this.courseCatalog.lock(code, this.actor(req))
   }
 
   @Get('terms')

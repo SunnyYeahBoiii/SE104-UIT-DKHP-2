@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common'
 
 import { Clock } from '../academics/clock'
+import { lockCourseCatalog } from '../academics/course-catalog'
 import { nextTermPhase, type MilestoneValues, type TermPhase } from '../academics/term-policy'
 import type { Prisma, Term } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -56,8 +57,24 @@ export class TermPhaseService {
         if (!next) break
 
         const won = await this.prisma.$transaction(async (tx) => {
+          if (next === 'REGISTRATION') {
+            await lockCourseCatalog(tx)
+            // A term whose catalog was locked late may reach this step while a later term is still open.
+            const open = await tx.term.findFirst({
+              where: { phase: { in: ['REGISTRATION', 'ADJUSTMENT'] } },
+              select: { id: true },
+            })
+            if (open) return false
+          }
           const updated = await tx.term.updateMany({
-            where: { id: term.id, phase },
+            where: {
+              id: term.id,
+              phase,
+              ...(next === 'REGISTRATION' && {
+                catalogSnapshot: { isNot: null },
+                registrationStartAt: term.registrationStartAt,
+              }),
+            },
             data: { phase: next },
           })
           if (updated.count === 0) return false

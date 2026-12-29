@@ -3,6 +3,7 @@
 import {
   Banknote,
   CalendarClock,
+  BookOpen,
   ChevronsLeft,
   ChevronsRight,
   FileBarChart2,
@@ -47,6 +48,7 @@ const NAV: Record<'ACADEMIC_OFFICE' | 'FINANCE_OFFICE', NavItem[]> = {
       short: 'Đối tượng',
       icon: GraduationCap,
     },
+    { href: '/staff/curriculum', label: 'Chương trình học', short: 'Chương trình', icon: BookOpen },
     { href: '/staff/terms', label: 'Học kỳ và khung giờ', short: 'Học kỳ', icon: CalendarClock },
     { href: '/staff/sections', label: 'Thời khoá biểu và lớp', short: 'Lớp học', icon: Table2 },
     { href: '/staff/registration', label: 'Theo đăng ký', short: 'Đăng ký', icon: MonitorCheck },

@@ -158,8 +158,8 @@ enum CourseType {
 }
 
 /// DT-01/DT-02: one type per course; credits = totalPeriods / 15 (THEORY) or / 30 (PRACTICE).
-/// A course with both parts is two courses (ADR-0002): every PRACTICE course points at exactly one companion
-/// THEORY course (CHECK), and a THEORY course has at most one PRACTICE course (unique). A standalone
+/// A course with both parts is two courses (ADR-0002): the PRACTICE course points at its companion
+/// THEORY course, and a THEORY course has at most one PRACTICE course (unique). A standalone
 /// PRACTICE course (e.g. CE119) has no companion and no suffix.
 model Course {
   id                      Int        @id @default(autoincrement())
@@ -267,6 +267,7 @@ model Term {
 
   academicYear AcademicYear @relation(fields: [academicYearId], references: [id])
 
+  catalogSnapshot   TermCourseCatalog?
   registrationSlots RegistrationSlot[]
   offeredCourses    OfferedCourse[]
   registrationForms RegistrationForm[]
@@ -278,6 +279,16 @@ model Term {
 
   @@unique([academicYearId, type])
   @@map("term")
+}
+
+/// DT-18: immutable BM2 snapshot for a term. The current catalog stays editable for future terms.
+model TermCourseCatalog {
+  termId   Int      @id @map("term_id")
+  lockedAt DateTime @default(now()) @map("locked_at") @db.Timestamptz(3)
+  snapshot Json
+  term     Term     @relation(fields: [termId], references: [id], onDelete: Cascade)
+
+  @@map("term_course_catalog")
 }
 
 /// HK-05: a window inside the REGISTRATION phase reserved for a set of cohorts.

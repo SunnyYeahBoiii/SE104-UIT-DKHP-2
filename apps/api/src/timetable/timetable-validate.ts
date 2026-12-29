@@ -190,7 +190,6 @@ export function validateRows(
   const sections: PlannedSection[] = []
   const seenClasses = new Map<string, number>()
   const parentByClass = new Map<string, { row: number; courseCode: string }>()
-  const creditsByFileCourse = new Map<string, { value: number; row: number }>()
   const creditsByResolved = new Map<string, { value: number; row: number }>()
 
   // Two passes: a practice group may appear above its theory class in the school's file.
@@ -321,7 +320,9 @@ export function validateRows(
         )
     }
 
-    let credits = course?.credits ?? 0
+    const companion = course?.companionCode ? refs.courses.get(course.companionCode) : undefined
+    const practiceCourse = practice === 1 && course?.type === 'THEORY' ? companion : undefined
+    let credits = (practiceCourse ?? course)?.credits ?? 0
     if (creditsText) {
       if (!/^\d+$/.test(creditsText))
         errors.push(
@@ -334,21 +335,6 @@ export function validateRows(
         )
       else credits = Number(creditsText)
     }
-    if (course) {
-      const previous = creditsByFileCourse.get(rawCourse)
-      if (!previous) creditsByFileCourse.set(rawCourse, { value: credits, row: n })
-      else if (previous.value !== credits) {
-        errors.push(
-          issue(
-            n,
-            'TỐ TC',
-            'CREDITS_INCONSISTENT',
-            `${rawCourse} có dòng ${previous.row} ghi ${previous.value} tín chỉ, dòng ${n} ghi ${credits}.`,
-          ),
-        )
-      }
-    }
-
     const meetings: PlannedMeeting[] = []
     const noSchedule = (!dayText || dayText === '*') && (!slotsText || slotsText === '*')
     if (!noSchedule) {
@@ -412,10 +398,10 @@ export function validateRows(
 
     let resolvedCourse = rawCourse
     let parentClassCode: string | null = null
-    const companion = course?.companionCode ? refs.courses.get(course.companionCode) : undefined
     const groupMatch = /^(.*)\.(\d+)$/.exec(rawClass)
-    if (practice === 1 && companion) {
-      resolvedCourse = companion.code
+    if (practice === 1 && companion && course) {
+      resolvedCourse = practiceCourse?.code ?? rawCourse
+      const theoryCode = course.type === 'THEORY' ? rawCourse : companion.code
       if (!groupMatch)
         errors.push(
           issue(
@@ -427,13 +413,23 @@ export function validateRows(
         )
       else {
         const base = groupMatch[1]!.toUpperCase()
-        if (!parentByClass.has(base))
+        const parent = parentByClass.get(base)
+        if (!parent)
           errors.push(
             issue(
               n,
               'MÃ LỚP',
               'GROUP_PARENT_MISSING',
               `Không tìm thấy lớp lý thuyết ${base} trong tệp cho nhóm thực hành ${rawClass}.`,
+            ),
+          )
+        else if (parent.courseCode !== theoryCode)
+          errors.push(
+            issue(
+              n,
+              'MÃ LỚP',
+              'GROUP_PARENT_COURSE_MISMATCH',
+              `Lớp ${base} phải thuộc môn LT ${theoryCode}.`,
             ),
           )
         else parentClassCode = base
@@ -443,6 +439,15 @@ export function validateRows(
           issue(n, 'HTGD', 'MODE_REQUIRED', `Nhóm thực hành ${rawClass} phải ghi HT1 hoặc HT2.`),
         )
       if (mode === 'SELF_SCHEDULED') meetings.length = 0
+    } else if (practice === 0 && course?.type === 'PRACTICE' && companion) {
+      errors.push(
+        issue(
+          n,
+          'THỰC HÀNH',
+          'GROUP_PARENT_MISSING',
+          `Môn ${rawCourse} phải là nhóm thực hành của môn ${companion.code}.`,
+        ),
+      )
     } else if (practice === 1 && course?.type === 'THEORY') {
       errors.push(
         issue(

@@ -1,3 +1,4 @@
+import { readTermCatalog } from '../academics/course-catalog'
 import { HttpException, Injectable, NotFoundException } from '@nestjs/common'
 
 import { ReceivingAccountService } from '../finance/receiving-account.service'
@@ -678,7 +679,7 @@ export class TuitionService {
         type: { in: [LedgerEntryType.BASE_TUITION, LedgerEntryType.SURCHARGE] },
         direction: LedgerDirection.DEBIT,
       },
-      include: { enrollment: { include: { course: true } } },
+      include: { enrollment: true },
       orderBy: { id: 'asc' },
     })
     const reversals = await db.ledgerEntry.findMany({
@@ -701,6 +702,7 @@ export class TuitionService {
         relatedFrom: { where: { type: LedgerEntryType.DISCOUNT_REVERSAL }, select: { id: true } },
       },
     })
+    const catalog = await readTermCatalog(db, termId)
     const reversed = new Set(reversals.map((row) => row.relatedEntryId))
     return debits
       .filter((debit) => !reversed.has(debit.id))
@@ -713,7 +715,7 @@ export class TuitionService {
           type: debit.type as DebitType,
           amount: debit.amount,
           enrollmentId: debit.enrollmentId,
-          courseCode: debit.enrollment?.course.code ?? null,
+          courseCode: debit.enrollment ? catalog.course(debit.enrollment.courseId).code : null,
           attemptType: debit.enrollment?.attemptType ?? null,
           discount: discount
             ? { id: discount.id, amount: discount.amount, discountRate: discount.discountRate }
@@ -887,9 +889,10 @@ export class TuitionService {
       }
     }
     const term = chosen.term
+    const catalog = await readTermCatalog(this.prisma, term.id)
     const entries = await this.prisma.ledgerEntry.findMany({
       where: { studentId: student.id, termId: term.id },
-      include: { enrollment: { include: { section: true, course: true } }, receipt: true },
+      include: { enrollment: { include: { section: true } }, receipt: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     })
     const priorityGroups = student.priorityGroups
@@ -918,7 +921,7 @@ export class TuitionService {
         priority:
           best && best.discountRate > 0 ? { name: best.name, rate: best.discountRate } : null,
         ledger: entries.map((entry): LedgerRow => {
-          const course = entry.enrollment?.course
+          const course = entry.enrollment ? catalog.course(entry.enrollment.courseId) : null
           const section = entry.enrollment?.section
           const description = entry.description ?? ''
           const group = recalculationGroupOf(description)

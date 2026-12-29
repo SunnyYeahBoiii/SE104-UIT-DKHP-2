@@ -1,3 +1,4 @@
+import { readTermCatalog, type CourseCatalog } from '../academics/course-catalog'
 import { HttpException, Injectable } from '@nestjs/common'
 
 import { Clock } from '../academics/clock'
@@ -13,7 +14,6 @@ import {
   EnrollmentStatus,
   Prisma,
   type AcademicYear,
-  type Course,
   type CourseSection,
   type Enrollment,
   type RegistrationForm,
@@ -340,12 +340,12 @@ export class RegistrationService {
         enrollments: {
           where: { status: { not: 'CANCELLED' } },
           include: {
-            course: true,
             section: { include: { meetings: true, lecturer: { select: { fullName: true } } } },
           },
         },
       },
     })
+    const catalog = await readTermCatalog(this.prisma, term.id)
     const rows = form?.enrollments ?? []
     const allMeetings = rows.flatMap((row) => row.section.meetings)
     let weekCount = 1
@@ -367,9 +367,9 @@ export class RegistrationService {
           id: meeting.id,
           sectionId: row.section.id,
           sectionCode: row.section.code,
-          courseCode: row.course.code,
-          courseName: row.course.name,
-          courseType: row.course.type,
+          courseCode: catalog.course(row.courseId).code,
+          courseName: catalog.course(row.courseId).name,
+          courseType: catalog.course(row.courseId).type,
           dayOfWeek: meeting.dayOfWeek,
           startSlot: meeting.startSlot,
           endSlot: meeting.endSlot,
@@ -384,9 +384,9 @@ export class RegistrationService {
         .map((row) => ({
           sectionId: row.section.id,
           sectionCode: row.section.code,
-          courseCode: row.course.code,
-          courseName: row.course.name,
-          courseType: row.course.type,
+          courseCode: catalog.course(row.courseId).code,
+          courseName: catalog.course(row.courseId).name,
+          courseType: catalog.course(row.courseId).type,
           practiceMode: row.section.practiceMode,
           lecturer: row.section.lecturer?.fullName ?? null,
         })),
@@ -407,6 +407,7 @@ export class RegistrationService {
         ...input.sectionIds.filter((id) => !groupIds.has(id)),
         ...input.sectionIds.filter((id) => groupIds.has(id)),
       ]
+      const catalog = context.term ? await readTermCatalog(this.prisma, context.term.id) : null
       const accepted: number[][] = []
       const results: RegistrationResult[] = []
       const outcomes = new Map<number, RegistrationResult>()
@@ -418,9 +419,9 @@ export class RegistrationService {
           if (winner.ok) {
             const section = await this.prisma.courseSection.findUniqueOrThrow({
               where: { id: sectionId },
-              include: { offeredCourse: { include: { course: true } } },
+              select: { offeredCourse: { select: { courseId: true } } },
             })
-            accepted.push(await this.equivalenceIds(section.offeredCourse.course))
+            accepted.push(catalog!.equivalentIds(section.offeredCourse.courseId))
           }
         } catch (error) {
           if (error instanceof RuleFailure) {
@@ -602,12 +603,14 @@ export class RegistrationService {
       where: { studentId_termId: { studentId: student.id, termId: term.id } },
       include: {
         enrollments: {
-          include: { section: true, course: true },
+          include: { section: true },
           orderBy: { registeredAt: 'asc' },
         },
       },
     })
-    const form = row ? this.formView(row, term.maxCredits) : emptyForm(term.maxCredits)
+    const form = row
+      ? this.formView(row, await readTermCatalog(this.prisma, term.id), term.maxCredits)
+      : emptyForm(term.maxCredits)
     if (row?.finalizedAt)
       return {
         student,
@@ -644,21 +647,8 @@ export class RegistrationService {
     return student
   }
 
-  private async equivalenceIds(
-    course: Course,
-    db: Prisma.TransactionClient | PrismaService = this.prisma,
-  ) {
-    if (course.equivalenceId === null) return [course.id]
-    const rows = await db.course.findMany({
-      where: { equivalenceId: course.equivalenceId },
-      select: { id: true },
-    })
-    return rows.map((row) => row.id)
-  }
-
   private async attemptFor(
     studentId: number,
-    course: Course,
     groupIds: number[],
     db: Prisma.TransactionClient | PrismaService = this.prisma,
   ): Promise<AttemptType> {
@@ -722,7 +712,7 @@ export class RegistrationService {
         const section = await tx.courseSection.findUnique({
           where: { id: sectionId },
           include: {
-            offeredCourse: { include: { course: true } },
+            offeredCourse: true,
             trainingSystem: true,
             meetings: true,
           },
@@ -737,8 +727,9 @@ export class RegistrationService {
             studentSystem: context.student.trainingSystem.code,
           })
 
-        const course = section.offeredCourse.course
-        const groupIds = await this.equivalenceIds(course, tx)
+        const catalog = await readTermCatalog(tx, term.id)
+        const course = catalog.course(section.offeredCourse.courseId)
+        const groupIds = catalog.equivalentIds(course.id)
         const form = await tx.registrationForm.findUniqueOrThrow({ where: { id: formId } })
         if (form.finalizedAt) throw new RuleFailure('DK-02')
         const duplicate = await tx.enrollment.findFirst({
@@ -750,16 +741,14 @@ export class RegistrationService {
         if (section.parentSectionId !== null) {
           const parent = await tx.courseSection.findUnique({
             where: { id: section.parentSectionId },
-            include: { offeredCourse: { include: { course: true } } },
+            include: { offeredCourse: true },
           })
           if (!parent || parent.offeredCourse.termId !== term.id)
             throw new RuleFailure('DK-11', detail)
-          const parentCourse = parent.offeredCourse.course
           const theoryPassed =
             (await this.attemptFor(
               context.student.id,
-              parentCourse,
-              await this.equivalenceIds(parentCourse, tx),
+              catalog.equivalentIds(parent.offeredCourse.courseId),
               tx,
             )) === AttemptType.IMPROVEMENT
           if (!theoryPassed) {
@@ -782,9 +771,9 @@ export class RegistrationService {
           }
         }
 
-        const attemptType = await this.attemptFor(context.student.id, course, groupIds, tx)
+        const attemptType = await this.attemptFor(context.student.id, groupIds, tx)
         // DK-05 after DK-04, before seat allocation: a missing grade allows a conditional line.
-        const prerequisite = await prerequisiteCheck(tx, context.student.id, course)
+        const prerequisite = await prerequisiteCheck(tx, context.student.id, catalog, course.id)
         if (prerequisite.state === 'MISSING')
           throw new RuleFailure('DK-05', {
             ...detail,
@@ -878,10 +867,11 @@ export class RegistrationService {
       include: {
         lecturer: { select: { fullName: true } },
         meetings: true,
-        offeredCourse: { include: { course: true } },
+        offeredCourse: true,
       },
       orderBy: { code: 'asc' },
     })
+    const catalog = await readTermCatalog(this.prisma, term.id)
     const registeredCourses = new Set(form.rows.map((row) => row.courseCode))
     const enrolled = form.rows.length
       ? await this.prisma.courseSection.findMany({
@@ -891,7 +881,7 @@ export class RegistrationService {
       : []
     const views: SectionView[] = []
     for (const row of rows) {
-      const course = row.offeredCourse.course
+      const course = catalog.course(row.offeredCourse.courseId)
       const view: SectionView = {
         id: row.id,
         code: row.code,
@@ -939,12 +929,8 @@ export class RegistrationService {
       if (filters.courseType && view.courseType !== filters.courseType) continue
       if (filters.reserved && view.reservedAdmissionYear !== student.cohort.admissionYear) continue
       if (filters.noClash && view.clash !== null) continue
-      view.attemptType = await this.attemptFor(
-        student.id,
-        course,
-        await this.equivalenceIds(course),
-      )
-      const prerequisite = await prerequisiteCheck(this.prisma, student.id, course)
+      view.attemptType = await this.attemptFor(student.id, catalog.equivalentIds(course.id))
+      const prerequisite = await prerequisiteCheck(this.prisma, student.id, catalog, course.id)
       view.prerequisite = {
         state: prerequisite.state,
         message: prerequisite.state === 'OK' ? null : prerequisite.message,
@@ -958,16 +944,17 @@ export class RegistrationService {
     row: {
       id: number
       finalizedAt: Date | null
-      enrollments: (Enrollment & { section: CourseSection; course: Course })[]
+      enrollments: (Enrollment & { section: CourseSection })[]
     },
+    catalog: CourseCatalog,
     maxCredits = 24,
   ): FormView {
     const map = (enrollment: (typeof row.enrollments)[number]): FormRowView => ({
       id: enrollment.id,
       sectionId: enrollment.sectionId,
       sectionCode: enrollment.section.code,
-      courseCode: enrollment.course.code,
-      courseName: enrollment.course.name,
+      courseCode: catalog.course(enrollment.courseId).code,
+      courseName: catalog.course(enrollment.courseId).name,
       credits: enrollment.credits,
       attemptType: enrollment.attemptType,
       status: enrollment.status,

@@ -1,3 +1,4 @@
+import { readTermCatalog } from '../academics/course-catalog'
 import { HttpException, Injectable, NotFoundException } from '@nestjs/common'
 
 import type { Actor } from '../academics/academics.service'
@@ -50,7 +51,7 @@ export class MonitoringService {
   /** C.4.8: one read per poll, with the server clock so the UI can say "updated n seconds ago". */
   async sections(code: string) {
     const term = await this.term(code)
-    const [parameter, rows] = await Promise.all([
+    const [parameter, rows, catalog] = await Promise.all([
       this.prisma.systemParameter.findUnique({
         where: { key: 'registration.pollingIntervalSeconds' },
         select: { value: true },
@@ -58,12 +59,13 @@ export class MonitoringService {
       this.prisma.courseSection.findMany({
         where: { offeredCourse: { termId: term.id } },
         include: {
-          offeredCourse: { include: { course: { select: { code: true, name: true } } } },
+          offeredCourse: { select: { courseId: true } },
           trainingSystem: { select: { code: true } },
           lecturer: { select: { fullName: true } },
         },
         orderBy: { code: 'asc' },
       }),
+      readTermCatalog(this.prisma, term.id),
     ])
     const poll = parameter?.value
     return {
@@ -73,8 +75,8 @@ export class MonitoringService {
       sections: rows.map((section) => ({
         id: section.id,
         code: section.code,
-        courseCode: section.offeredCourse.course.code,
-        courseName: section.offeredCourse.course.name,
+        courseCode: catalog.course(section.offeredCourse.courseId).code,
+        courseName: catalog.course(section.offeredCourse.courseId).name,
         systemCode: section.trainingSystem.code,
         lecturerName: section.lecturer?.fullName ?? null,
         capacity: section.capacity,
@@ -146,7 +148,7 @@ export class MonitoringService {
     const section = await this.prisma.courseSection.findFirst({
       where: { code: sectionCode, offeredCourse: { termId: term.id } },
       include: {
-        offeredCourse: { include: { course: { select: { code: true, name: true } } } },
+        offeredCourse: { select: { courseId: true } },
       },
     })
     if (!section)
@@ -173,6 +175,7 @@ export class MonitoringService {
       },
       orderBy: [{ registeredAt: 'asc' }, { id: 'asc' }],
     })
+    const catalog = await readTermCatalog(this.prisma, term.id)
     const rows = enrollments.map((enrollment, index) => ({
       stt: index + 1,
       studentCode: enrollment.form.student.studentCode,
@@ -187,8 +190,8 @@ export class MonitoringService {
     return {
       section: {
         code: section.code,
-        courseCode: section.offeredCourse.course.code,
-        courseName: section.offeredCourse.course.name,
+        courseCode: catalog.course(section.offeredCourse.courseId).code,
+        courseName: catalog.course(section.offeredCourse.courseId).name,
         capacity: section.capacity,
         enrolledCount: section.enrolledCount,
         termCode: term.termCode,

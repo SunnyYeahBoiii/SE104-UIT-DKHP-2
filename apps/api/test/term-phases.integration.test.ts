@@ -3,6 +3,7 @@ import 'reflect-metadata'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import type { Queue } from 'bullmq'
 
+import { readDraftCatalog } from '../src/academics/course-catalog'
 import { Clock } from '../src/academics/clock'
 import { EnrollmentStatus, Role, TermPhase, TermType } from '../src/generated/prisma/enums'
 import { PrismaService } from '../src/prisma/prisma.service'
@@ -198,6 +199,12 @@ describe('term phase job (integration: Postgres dkhp_w43, moving fake clock)', (
 
   it('HK-03: enters Đăng ký at the milestone and fires the tuition hook inside that transaction', async () => {
     clock.set(MILESTONES.registrationStartAt)
+    expect((await service.advance({ termId })).transitions).toEqual([])
+    expect(await phase()).toBe('PREPARATION')
+    expect(hookCalls).toHaveLength(0)
+    await prisma.termCourseCatalog.create({
+      data: { termId, snapshot: await readDraftCatalog(prisma) },
+    })
     const result = await service.advance({ termId })
     expect(result.transitions).toEqual([{ termCode, from: 'PREPARATION', to: 'REGISTRATION' }])
     expect(await phase()).toBe('REGISTRATION')

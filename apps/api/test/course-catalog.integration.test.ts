@@ -1,0 +1,289 @@
+import 'reflect-metadata'
+
+process.env.REDIS_URL = 'redis://localhost:6379/9'
+
+import type { INestApplication } from '@nestjs/common'
+import { Test } from '@nestjs/testing'
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
+import type { AddressInfo } from 'node:net'
+
+import { readTermCatalog, type CatalogData } from '../src/academics/course-catalog'
+import { AppModule } from '../src/app.module'
+import { PrismaService } from '../src/prisma/prisma.service'
+import { prerequisiteCheck } from '../src/registration/prerequisites'
+import { TimetableService } from '../src/timetable/timetable.service'
+
+type ApiError = { code: string; message: string; fieldErrors?: Record<string, string> }
+
+const CATALOG = '/academics/course-catalog'
+const suffix = randomUUID().slice(0, 8).toUpperCase()
+const draft = (code: string) => ({
+  code,
+  name: `Môn ${code}`,
+  type: 'THEORY',
+  totalPeriods: 45,
+  prerequisites: [] as { prerequisiteCourseId: number; type: string }[],
+})
+
+describe('BM2 catalog (integration: Postgres + Redis)', () => {
+  let app: INestApplication
+  let db: PrismaService
+  let base: string
+  let staff: string
+  const courseIds: number[] = []
+  const termIds: number[] = []
+  const equivalenceName = `Nhóm BM2 ${suffix}`
+  const historyGroupName = `Nhóm lịch sử BM2 ${suffix}`
+  let yearId: number | undefined
+
+  async function login(username: string) {
+    const response = await fetch(`${base}/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username, password: 'Dkhp@2026' }),
+    })
+    expect(response.status).toBe(200)
+    return response.headers.get('set-cookie')?.split(';')[0] ?? ''
+  }
+
+  const send = (path: string, method = 'GET', body?: unknown, cookie = staff) =>
+    fetch(`${base}${path}`, {
+      method,
+      headers: { 'content-type': 'application/json', cookie },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
+
+  async function create(
+    input: ReturnType<typeof draft> & {
+      companionTheoryCourseId?: number
+      newEquivalenceName?: string
+      equivalenceId?: number
+    },
+  ) {
+    const response = await send(`${CATALOG}/courses`, 'POST', input)
+    expect(response.status).toBe(201)
+    const result = (await response.json()) as { id: number; code: string }
+    courseIds.push(result.id)
+    return result.id
+  }
+
+  const edit = (id: number, input: unknown) => send(`${CATALOG}/courses/${id}`, 'PUT', input)
+  const lock = (code: string, cookie = staff) =>
+    send(`/academics/terms/${code}/course-catalog`, 'PUT', undefined, cookie)
+  async function catalog(termCode?: string) {
+    const response = await send(termCode ? `${CATALOG}?termCode=${termCode}` : CATALOG)
+    expect(response.status).toBe(200)
+    return (await response.json()) as CatalogData & { lockedAt: string | null }
+  }
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile()
+    app = moduleRef.createNestApplication()
+    app.setGlobalPrefix('api')
+    await app.listen(0, '127.0.0.1')
+    const { port } = (app.getHttpServer() as { address(): AddressInfo }).address()
+    base = `http://127.0.0.1:${port}/api`
+    db = app.get(PrismaService)
+    staff = await login('pdt.hang')
+  })
+
+  afterAll(async () => {
+    if (!db) return
+    await db.courseSection.deleteMany({ where: { offeredCourse: { termId: { in: termIds } } } })
+    await db.offeredCourse.deleteMany({ where: { termId: { in: termIds } } })
+    await db.term.deleteMany({ where: { id: { in: termIds } } })
+    if (yearId) await db.academicYear.delete({ where: { id: yearId } })
+    await db.prerequisite.deleteMany({ where: { courseId: { in: courseIds } } })
+    await db.course.deleteMany({ where: { id: { in: courseIds } } })
+    await db.courseEquivalence.deleteMany({
+      where: { name: { in: [equivalenceName, historyGroupName] } },
+    })
+    await app.close()
+  })
+
+  it('enforces active role, validates credits and has no delete route', async () => {
+    const input = draft(`Q${suffix}PER`)
+    expect((await send(CATALOG, 'GET', undefined, '')).status).toBe(401)
+    for (const username of ['24520001', 'tv.lan']) {
+      const cookie = await login(username)
+      expect((await send(CATALOG, 'GET', undefined, cookie)).status).toBe(403)
+      expect((await send(`${CATALOG}/courses`, 'POST', input, cookie)).status).toBe(403)
+      expect((await lock('20263', cookie)).status).toBe(403)
+    }
+    const invalid = await send(`${CATALOG}/courses`, 'POST', { ...input, totalPeriods: 46 })
+    expect(invalid.status).toBe(400)
+    expect(((await invalid.json()) as ApiError).fieldErrors?.totalPeriods).toContain('bội số')
+    const id = await create(input)
+    expect((await send(`${CATALOG}/courses/${id}`, 'DELETE')).status).toBe(404)
+    expect(await db.course.findUnique({ where: { id } })).toMatchObject({ credits: 3 })
+  })
+
+  it('rejects direct, indirect and equivalence-induced prerequisite cycles', async () => {
+    const a = draft(`Q${suffix}A`)
+    const b = draft(`Q${suffix}B`)
+    const c = draft(`Q${suffix}C`)
+    const aId = await create({ ...a, newEquivalenceName: equivalenceName })
+    const bId = await create({
+      ...b,
+      prerequisites: [{ prerequisiteCourseId: aId, type: 'REQUIRED_ATTEMPT' }],
+    })
+    const cId = await create({
+      ...c,
+      prerequisites: [{ prerequisiteCourseId: bId, type: 'REQUIRED_PASS' }],
+    })
+    for (const prerequisiteCourseId of [aId, bId, cId]) {
+      const response = await edit(aId, {
+        ...a,
+        prerequisites: [{ prerequisiteCourseId, type: 'REQUIRED_PASS' }],
+      })
+      expect(response.status).toBe(409)
+      const error = (await response.json()) as ApiError
+      expect(error.code).toBe('COURSE_PREREQUISITE_CYCLE')
+      expect(error.fieldErrors?.prerequisites).toContain(a.code)
+    }
+    const equivalenceId = (await catalog()).courses.find((row) => row.id === aId)?.equivalenceId
+    expect(equivalenceId).toBeNumber()
+    const merge = await edit(bId, {
+      ...b,
+      equivalenceId,
+      prerequisites: [{ prerequisiteCourseId: aId, type: 'REQUIRED_ATTEMPT' }],
+    })
+    expect(merge.status).toBe(409)
+    expect(((await merge.json()) as ApiError).fieldErrors?.equivalenceId).toContain('chu kỳ')
+    expect(await db.prerequisite.count({ where: { courseId: aId } })).toBe(0)
+  })
+
+  it('chốt cặp LT–TH và điều kiện cho kỳ hiện tại, đồng thời nhận sửa đổi ở kỳ tương lai', async () => {
+    const a = draft(`Q${suffix}LT`)
+    const pastCondition = draft(`Q${suffix}REQ`)
+    const prerequisiteCourseId = await create(pastCondition)
+    const prerequisites = [{ prerequisiteCourseId, type: 'REQUIRED_PASS' }]
+    const aId = await create({ ...a, prerequisites, newEquivalenceName: historyGroupName })
+    const groupId = (await db.course.findUniqueOrThrow({ where: { id: aId } })).equivalenceId!
+    const equivalentId = await create({ ...draft(a.code + 'EQ'), equivalenceId: groupId })
+    const practice = { ...draft(`${a.code}TH`), type: 'PRACTICE', totalPeriods: 30 }
+    const mismatch = await send(`${CATALOG}/courses`, 'POST', {
+      ...practice,
+      code: a.code + 'WRONG',
+      companionTheoryCourseId: aId,
+    })
+    expect(mismatch.status).toBe(400)
+    const practiceId = await create({ ...practice, companionTheoryCourseId: aId })
+    expect(
+      (
+        await send(`${CATALOG}/courses`, 'POST', {
+          ...practice,
+          companionTheoryCourseId: aId,
+        })
+      ).status,
+    ).toBe(409)
+
+    const startYear = 7200 + (Date.now() % 700)
+    yearId = (await db.academicYear.create({ data: { startYear } })).id
+    const terms = await db.term.createManyAndReturn({
+      data: (['FIRST', 'SECOND'] as const).map((type, i) => ({
+        academicYearId: yearId!,
+        type,
+        termCode: `${startYear}${i + 1}`,
+        startDate: new Date('2032-09-06'),
+        registrationStartAt: new Date('2032-08-01'),
+        registrationEndAt: new Date('2032-08-05'),
+        adjustmentStartAt: new Date('2032-08-07'),
+        adjustmentEndAt: new Date('2032-08-10'),
+        tuitionDeadline: new Date('2032-09-01'),
+        finalExamStartAt: new Date('2032-12-31'),
+        minCredits: 0,
+        maxCredits: 24,
+      })),
+    })
+    termIds.push(...terms.map((term) => term.id))
+    const oldTerm = terms.find((term) => term.type === 'FIRST')!
+    const future = terms.find((term) => term.type === 'SECOND')!
+    const system = await db.trainingSystem.findFirstOrThrow()
+    const parent = await db.courseSection.create({
+      data: {
+        code: `${a.code}.1`,
+        capacity: 5,
+        trainingSystem: { connect: { id: system.id } },
+        offeredCourse: { create: { termId: oldTerm.id, courseId: aId, credits: 4 } },
+      },
+    })
+    const child = await db.courseSection.create({
+      data: {
+        code: `${a.code}.1.1`,
+        capacity: 5,
+        trainingSystem: { connect: { id: system.id } },
+        offeredCourse: { create: { termId: oldTerm.id, courseId: practiceId, credits: 1 } },
+      },
+    })
+    const invalidLock = await lock(oldTerm.termCode)
+    expect(invalidLock.status).toBe(409)
+    const conflict = (await invalidLock.json()) as ApiError
+    expect(conflict.code).toBe('COURSE_CATALOG_TIMETABLE_CONFLICT')
+    expect(conflict.message).toContain(child.code)
+    await db.courseSection.update({ where: { id: child.id }, data: { parentSectionId: parent.id } })
+    const responses = await Promise.all([lock(oldTerm.termCode), lock(oldTerm.termCode)])
+    expect(responses.map((row) => row.status)).toEqual([200, 200])
+    const [first, replay] = await Promise.all(
+      responses.map(async (response): Promise<unknown> => response.json()),
+    )
+    expect(replay).toEqual(first)
+
+    const renamed = { ...a, code: a.code + 'M', name: 'Tên mới', totalPeriods: 60 }
+    expect((await edit(aId, renamed)).status).toBe(200)
+    expect((await catalog()).courses.find((row) => row.id === practiceId)?.code).toBe(
+      renamed.code + 'TH',
+    )
+    expect((await edit(practiceId, { ...practice, code: renamed.code + 'TH' })).status).toBe(400)
+    const detached = { ...practice, code: practice.code + 'M', totalPeriods: 60 }
+    expect((await edit(practiceId, detached)).status).toBe(200)
+    expect((await edit(aId, { ...renamed, type: 'PRACTICE' })).status).toBe(200)
+
+    const next = { ...renamed, name: 'Tên đồng thời', totalPeriods: 90, type: 'PRACTICE' }
+    const [changed, locked] = await Promise.all([edit(aId, next), lock(future.termCode)])
+    expect(changed.status).toBe(200)
+    expect(locked.status).toBe(200)
+    const old = await catalog(oldTerm.termCode)
+    const newer = await catalog(future.termCode)
+    expect(old.courses.find((row) => row.id === aId)).toMatchObject({
+      ...a,
+      credits: 3,
+      prerequisites,
+    })
+    expect(old.courses.find((row) => row.id === practiceId)).toMatchObject({
+      code: practice.code,
+      companionTheoryCourseId: aId,
+    })
+    const futureCourse = newer.courses.find((row) => row.id === aId)!
+    expect(futureCourse).toMatchObject({ code: renamed.code, type: 'PRACTICE', prerequisites: [] })
+    expect([
+      [renamed.name, 2],
+      [next.name, 3],
+    ]).toContainEqual([futureCourse.name, futureCourse.credits])
+    expect(newer.courses.find((row) => row.id === practiceId)).toMatchObject({
+      code: detached.code,
+      companionTheoryCourseId: null,
+    })
+    const timetable = await app.get(TimetableService).overview(oldTerm.termCode)
+    expect(timetable.offeredCourses.find((row) => row.code === a.code)).toMatchObject({
+      defaultCredits: 3,
+      credits: 4,
+    })
+    const student = await db.student.findUniqueOrThrow({ where: { studentCode: '24520001' } })
+    const oldCatalog = await readTermCatalog(db, oldTerm.id)
+    const newCatalog = await readTermCatalog(db, future.id)
+    expect(oldCatalog.equivalentIds(aId)).toContain(equivalentId)
+    expect(newCatalog.equivalentIds(aId)).toEqual([aId])
+    expect((await prerequisiteCheck(db, student.id, oldCatalog, aId)).state).toBe('MISSING')
+    expect((await prerequisiteCheck(db, student.id, newCatalog, aId)).state).toBe('OK')
+    expect(
+      await db.auditLog.count({
+        where: { action: 'course_catalog.lock', entityId: oldTerm.termCode },
+      }),
+    ).toBe(1)
+    expect(
+      await db.auditLog.count({ where: { action: 'course.update', entityId: String(aId) } }),
+    ).toBe(3)
+  })
+})

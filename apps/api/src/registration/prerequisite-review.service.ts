@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common'
 
+import { readTermCatalog } from '../academics/course-catalog'
 import { Clock } from '../academics/clock'
 import { EnrollmentStatus, type Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -14,7 +15,7 @@ export type ReviewResult = {
 }
 
 type PendingRow = Prisma.EnrollmentGetPayload<{
-  include: { form: { include: { term: true } }; section: true; course: true }
+  include: { form: { include: { term: true } }; section: true }
 }>
 
 /**
@@ -33,7 +34,7 @@ export class PrerequisiteReviewService {
   async review(): Promise<ReviewResult> {
     const pending = await this.prisma.enrollment.findMany({
       where: { pendingPrerequisite: true, status: EnrollmentStatus.REGISTERED },
-      include: { form: { include: { term: true } }, section: true, course: true },
+      include: { form: { include: { term: true } }, section: true },
       orderBy: { id: 'asc' },
     })
     const result: ReviewResult = { reviewed: pending.length, cleared: 0, cancelled: 0, kept: 0 }
@@ -42,12 +43,13 @@ export class PrerequisiteReviewService {
       await this.prisma.$transaction(async (tx) => {
         const fresh: PendingRow | null = await tx.enrollment.findUnique({
           where: { id: row.id },
-          include: { form: { include: { term: true } }, section: true, course: true },
+          include: { form: { include: { term: true } }, section: true },
         })
         if (!fresh || fresh.status !== EnrollmentStatus.REGISTERED || !fresh.pendingPrerequisite)
           return
 
-        const check = await prerequisiteCheck(tx, fresh.form.studentId, fresh.course)
+        const catalog = await readTermCatalog(tx, fresh.form.termId)
+        const check = await prerequisiteCheck(tx, fresh.form.studentId, catalog, fresh.courseId)
         if (check.state === 'CONDITIONAL') return
         if (check.state === 'OK') {
           const cleared = await tx.enrollment.updateMany({

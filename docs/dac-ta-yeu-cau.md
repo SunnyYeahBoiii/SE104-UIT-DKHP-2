@@ -139,8 +139,7 @@ Ngoài ra có ba tác nhân tự động không phải người:
 
 ## 3. Danh sách biểu mẫu
 
-Biểu mẫu nghiệp vụ chính là các biểu mẫu BM1, BM4, BM5, BM6 của đề bài. BM2 được giữ làm cấu trúc của dữ liệu nền
-môn học; BM3 không thực hiện. Các trường đánh dấu _(bổ sung)_ được thêm vào để phục vụ phần mở rộng. Các dữ liệu
+Biểu mẫu nghiệp vụ chính là các biểu mẫu BM1, BM4, BM5, BM6 của đề bài. Phòng Đào tạo quản lý dữ liệu nền môn học bằng BM2; BM3 được quy định tại ADR-0025. Các trường đánh dấu _(bổ sung)_ được thêm vào để phục vụ phần mở rộng. Các dữ liệu
 còn lại được lưu thẳng trong hệ thống, không tạo phiếu riêng, gồm:
 
 - khoá tuyển sinh, mốc thời gian của học kỳ, khung giờ đăng ký;
@@ -160,7 +159,7 @@ còn lại được lưu thẳng trong hệ thống, không tạo phiếu riêng
 Các trường Ngày sinh, Giới tính, Quê quán, Ngành học của BM1 gốc không được lưu, vì không qui định đăng ký hay học
 phí nào dùng tới (ADR-0019).
 
-### 3.2. BM2 – Danh sách môn học (dữ liệu nền)
+### 3.2. BM2 – Danh sách môn học
 
 **BM2: DANH SÁCH MÔN HỌC**
 
@@ -169,10 +168,14 @@ phí nào dùng tới (ADR-0019).
 | 1   |            |             | □ LT □ TH |         |                        |                           |
 | 2   |            |             | □ LT □ TH |         |                        |                           |
 
-Danh sách môn học là dữ liệu nền, nạp sẵn khi cài đặt, không có chức năng nhập. Môn TH đi kèm ghi Môn LT đi kèm và
-có mã là mã môn LT thêm `TH`. Môn TH đứng riêng (không có phần LT, ví dụ `CE119`) và môn LT để trống cột này. Số
-tín chỉ ở đây là tín chỉ mặc định; tín chỉ thực tế của từng học kỳ lấy từ BM4. Các qui định của QĐ2 đề (DT-01,
-DT-02) là ràng buộc của dữ liệu nền.
+Phòng Đào tạo thêm và sửa môn trong thẻ **Danh sách môn học**. Môn TH đi kèm ghi môn LT tương ứng
+và dùng mã LT thêm `TH`. Môn TH độc lập dùng mã riêng. Tín chỉ mặc định của từng môn được tính
+từ số tiết theo DT-02. Tín chỉ thực tế của từng kỳ lấy từ BM4.
+
+Danh mục gồm nhóm môn tương đương, điều kiện **Tiên quyết** (phải đạt) và **Học trước** (phải có điểm).
+Hệ thống từ chối điều kiện tạo chu kỳ, kể cả chu kỳ qua các môn tương đương. Phòng Đào tạo chốt
+danh mục của kỳ trong giai đoạn Chuẩn bị. Kỳ chưa chốt tiếp tục ở Chuẩn bị khi tới mốc đăng ký.
+Có thể chọn kỳ để xem bản đã chốt. Danh mục và điều kiện của các kỳ đã chốt được giữ theo ADR-0026.
 
 ### 3.3. BM3 – Chương trình học
 
