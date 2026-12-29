@@ -6,6 +6,8 @@ import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'r
 
 import { ScheduleGrid } from '@/components/timetable/schedule-grid'
 import { SectionForm } from '@/components/timetable/section-form'
+import { Line } from '@/components/skeletons/primitives'
+import { TimetableBody } from '@/components/skeletons/staff'
 import {
   Banner,
   Button,
@@ -95,6 +97,7 @@ export function TimetablePage() {
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [noTerm, setNoTerm] = useState(false)
   const [tab, setTab] = useState<'offered' | 'sections' | 'schedule'>('offered')
   const [filters, setFilters] = useState({ system: '', course: '', cohort: '', warning: false })
   const [editor, setEditor] = useState<EditorResponse | null>(null)
@@ -116,6 +119,7 @@ export function TimetablePage() {
         const preferred = data.terms.find((term) => term.phase === 'PREPARATION') ?? data.terms[0]
         // Only a default: a late response must never override a term the user already picked.
         if (preferred) setCode((current) => current || preferred.code)
+        else setNoTerm(true)
       })
       .catch((cause: Error) => {
         if (alive) setError(cause.message)
@@ -148,6 +152,7 @@ export function TimetablePage() {
     }
   }, [code])
 
+  const loading = !overview && !error && !noTerm
   const canImport = overview?.term.canImport ?? false
   const lockReason =
     editor?.term.reason ?? overview?.term.reason ?? 'Chọn một học kỳ để xem thời khoá biểu.'
@@ -369,11 +374,14 @@ export function TimetablePage() {
               value={code}
               onChange={(event) => {
                 setCode(event.target.value)
+                setOverview(null)
+                setEditor(null)
                 setError('')
                 resetImport()
               }}
               className={fieldClass}
             >
+              {terms.length === 0 ? <option value="">Đang tải…</option> : null}
               {terms.map((term) => (
                 <option key={term.code} value={term.code}>
                   {term.code} · {PHASE_LABELS[term.phase]}
@@ -391,11 +399,13 @@ export function TimetablePage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-ink md:text-lg">Nhập thời khoá biểu</h2>
-            <p className="mt-1 text-sm text-muted">
+            <div className="mt-1 text-sm text-muted">
+              {loading ? <Line className="w-72" /> : null}
               {overview
                 ? `Đã có ${overview.counts.offeredCourses} môn mở · ${overview.counts.sections} lớp · ${overview.counts.meetings} buổi học.`
-                : 'Chưa có thời khoá biểu cho học kỳ này.'}
-            </p>
+                : null}
+              {!loading && !overview ? 'Chưa có thời khoá biểu cho học kỳ này.' : null}
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <a
@@ -588,6 +598,7 @@ export function TimetablePage() {
         ) : null}
       </Card>
 
+      {loading ? <TimetableBody /> : null}
       {overview && overview.counts.sections > 0 ? (
         <Card>
           <div role="tablist" aria-label="Bảng thời khoá biểu" className={tabListClass}>

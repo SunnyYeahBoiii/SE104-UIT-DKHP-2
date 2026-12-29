@@ -3,6 +3,7 @@
 import { AlertTriangle, Pencil, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
+import { FinanceSettingsBody } from '@/components/skeletons/staff'
 import { api, ApiError } from '@/lib/auth'
 import { notifySuccess } from '@/lib/notifications'
 import { Banner, Button, Card, Field, fieldClass, Input, Modal, PageHeader } from './ui'
@@ -248,7 +249,7 @@ export function FinanceSettings() {
         description="Phòng Tài vụ quản lý đơn giá, bảng phí và tài khoản nhận học phí. Mọi thay đổi đều có xác nhận và được ghi vào nhật ký kiểm toán."
       />
       {error && !drawer ? <Banner tone="danger">{error}</Banner> : null}
-      {loading ? <p className="text-sm text-muted">Đang tải…</p> : null}
+      {loading ? <FinanceSettingsBody /> : null}
       {!loading && settings ? (
         <>
           <Card className="space-y-4">

@@ -76,6 +76,17 @@ describe('SePay webhook (integration: Postgres dkhp_w54 + Redis DB 5)', () => {
       body: JSON.stringify(body),
     })
 
+  const sendAccepted = async (payload: ReturnType<typeof webhook>) => {
+    const response = await send(payload)
+    expect(response.status).toBe(200)
+    const stored = await prisma.bankTransaction.findUniqueOrThrow({
+      where: { sepayId: BigInt(payload.id) },
+    })
+    transactionIds.push(stored.id)
+    expect(await response.json()).toEqual({ success: true })
+    return stored
+  }
+
   const settledEvents = async () =>
     (await prisma.outboxEvent.findMany({ where: { type: 'TUITION_SETTLED' } })).filter(
       (event) => (event.payload as { termCode?: string }).termCode === termCode,
@@ -207,23 +218,15 @@ describe('SePay webhook (integration: Postgres dkhp_w54 + Redis DB 5)', () => {
 
   it('TT-19/TT-20: a valid transfer is stored, matched and credited at the bank time', async () => {
     const id = sepayId()
-    const response = await send(webhook(id, paymentCode(codes[0]!), 2_000_000))
-    expect(response.status).toBe(200)
-    const body = (await response.json()) as { transactionId: number; duplicate: boolean }
-    expect(body.duplicate).toBe(false)
-    transactionIds.push(body.transactionId)
-
-    const stored = await prisma.bankTransaction.findUniqueOrThrow({
-      where: { id: body.transactionId },
-    })
+    const stored = await sendAccepted(webhook(id, paymentCode(codes[0]!), 2_000_000))
     expect(stored.sepayId).toBe(BigInt(id))
     expect(stored.accountNumber).toBe(accountNumber)
     expect(stored.transactionDate.toISOString()).toBe(bankDate.toISOString())
     expect(stored.rawPayload).toMatchObject({ transferType: 'in', transferAmount: 2_000_000 })
 
-    expect(await sepay.process(body.transactionId)).toBe<PaymentResult>('matched')
+    expect(await sepay.process(stored.id)).toBe<PaymentResult>('matched')
     const updated = await prisma.bankTransaction.findUniqueOrThrow({
-      where: { id: body.transactionId },
+      where: { id: stored.id },
     })
     expect(updated.status).toBe('MATCHED')
     expect(updated.matchedStudentId).toBe(studentIds[0]!)
@@ -234,7 +237,7 @@ describe('SePay webhook (integration: Postgres dkhp_w54 + Redis DB 5)', () => {
     expect(receipts[0]!.channel).toBe('BANK_TRANSFER')
     expect(receipts[0]!.amount).toBe(2_000_000n)
     expect(receipts[0]!.paidAt.toISOString()).toBe(bankDate.toISOString())
-    expect(receipts[0]!.bankTransactionId).toBe(body.transactionId)
+    expect(receipts[0]!.bankTransactionId).toBe(stored.id)
     const credits = await prisma.ledgerEntry.findMany({
       where: { studentId: studentIds[0], type: LedgerEntryType.PAYMENT },
     })
@@ -246,21 +249,16 @@ describe('SePay webhook (integration: Postgres dkhp_w54 + Redis DB 5)', () => {
 
   it('TT-05: the same SePay id stored and processed twice yields one receipt', async () => {
     const id = sepayId()
-    const first = await send(webhook(id, paymentCode(codes[1]!), 1_000_000))
-    const original = (await first.json()) as { transactionId: number }
-    transactionIds.push(original.transactionId)
-    const replay = await send(webhook(id, paymentCode(codes[1]!), 1_000_000))
+    const payload = webhook(id, paymentCode(codes[1]!), 1_000_000)
+    const original = await sendAccepted(payload)
+    const replay = await send(payload)
     expect(replay.status).toBe(200)
-    const repeated = (await replay.json()) as { transactionId: number; duplicate: boolean }
-    expect(repeated.transactionId).toBe(original.transactionId)
-    expect(repeated.duplicate).toBe(true)
+    expect(await replay.json()).toEqual({ success: true })
     expect(await prisma.bankTransaction.count({ where: { sepayId: BigInt(id) } })).toBe(1)
 
-    expect(await sepay.process(original.transactionId)).toBe<PaymentResult>('matched')
-    expect(await sepay.process(original.transactionId)).toBe<PaymentResult>('skipped')
-    expect(
-      await prisma.receipt.count({ where: { bankTransactionId: original.transactionId } }),
-    ).toBe(1)
+    expect(await sepay.process(original.id)).toBe<PaymentResult>('matched')
+    expect(await sepay.process(original.id)).toBe<PaymentResult>('skipped')
+    expect(await prisma.receipt.count({ where: { bankTransactionId: original.id } })).toBe(1)
     expect(
       await prisma.ledgerEntry.count({
         where: { studentId: studentIds[1], type: LedgerEntryType.PAYMENT },
@@ -269,10 +267,7 @@ describe('SePay webhook (integration: Postgres dkhp_w54 + Redis DB 5)', () => {
   })
 
   it('TT-20: a transfer whose code does not match goes to the unmatched queue', async () => {
-    const response = await send(webhook(sepayId(), 'HP9999999920262', 500_000))
-    expect(response.status).toBe(200)
-    const { transactionId } = (await response.json()) as { transactionId: number }
-    transactionIds.push(transactionId)
+    const { id: transactionId } = await sendAccepted(webhook(sepayId(), 'HP9999999920262', 500_000))
     expect(await sepay.process(transactionId)).toBe<PaymentResult>('unmatched')
     const stored = await prisma.bankTransaction.findUniqueOrThrow({ where: { id: transactionId } })
     expect(stored.status).toBe('UNMATCHED')
@@ -281,19 +276,15 @@ describe('SePay webhook (integration: Postgres dkhp_w54 + Redis DB 5)', () => {
   })
 
   it('TT-06: an underpayment leaves the remainder open with no settled event', async () => {
-    const response = await send(webhook(sepayId(), paymentCode(codes[1]!), 1_000_000))
-    const { transactionId } = (await response.json()) as { transactionId: number }
-    transactionIds.push(transactionId)
-    await sepay.process(transactionId)
+    const stored = await sendAccepted(webhook(sepayId(), paymentCode(codes[1]!), 1_000_000))
+    await sepay.process(stored.id)
     expect(await outstanding(studentIds[1]!)).toBe(3_000_000)
     expect(await settledEvents()).toHaveLength(0)
   })
 
   it('TT-06/TT-10: an overpayment settles the term, keeps the surplus and writes the email event', async () => {
-    const response = await send(webhook(sepayId(), paymentCode(codes[2]!), 5_500_000))
-    const { transactionId } = (await response.json()) as { transactionId: number }
-    transactionIds.push(transactionId)
-    await sepay.process(transactionId)
+    const stored = await sendAccepted(webhook(sepayId(), paymentCode(codes[2]!), 5_500_000))
+    await sepay.process(stored.id)
     expect(await outstanding(studentIds[2]!)).toBe(-500_000)
     const events = await settledEvents()
     expect(events).toHaveLength(1)
