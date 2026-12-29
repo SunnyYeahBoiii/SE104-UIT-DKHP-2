@@ -207,7 +207,7 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
     const oldTerm = terms.find((term) => term.type === 'FIRST')!
     const future = terms.find((term) => term.type === 'SECOND')!
     const system = await db.trainingSystem.findFirstOrThrow()
-    const cohort = await db.cohort.findFirstOrThrow()
+    const cohort = await db.cohort.findUniqueOrThrow({ where: { code: 'K17' } })
     const curriculum = {
       majorCode: 'TTDPT',
       facultyCode: 'CNPM',

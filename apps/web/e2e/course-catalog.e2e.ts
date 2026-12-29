@@ -56,7 +56,10 @@ test('BM2 and BM3 preserve the catalog and curriculum captured at lock', async (
   await dialog.getByRole('button', { name: 'Lưu chương trình' }).click()
   await expect(dialog).toBeHidden()
   await expect(
-    page.getByRole('cell', { name: 'Truyền thông đa phương tiện', exact: true }),
+    page
+      .getByRole('row')
+      .filter({ hasText: 'Truyền thông đa phương tiện' })
+      .filter({ hasText: 'K19' }),
   ).toBeVisible()
   await page.getByRole('tab', { name: 'Danh sách môn học' }).click()
 
@@ -67,7 +70,10 @@ test('BM2 and BM3 preserve the catalog and curriculum captured at lock', async (
   await expect(page.getByRole('button', { name: 'Thêm môn', exact: true })).toHaveCount(0)
   await expect(page.getByRole('cell', { name: 'Môn BM2 đã cập nhật' })).toBeVisible()
   await page.getByRole('tab', { name: 'Chương trình học' }).click()
-  const curriculum = page.getByRole('row').filter({ hasText: 'Truyền thông đa phương tiện' })
+  const curriculum = page
+    .getByRole('row')
+    .filter({ hasText: 'Truyền thông đa phương tiện' })
+    .filter({ hasText: 'K19' })
   await curriculum.getByRole('button', { name: 'Sửa', exact: true }).click()
   await expect(dialog.getByLabel('Ngành', { exact: true })).toBeDisabled()
   await dialog.getByLabel('Ghi chú 1').fill('Ghi chú sau khi chốt')
