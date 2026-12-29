@@ -1,13 +1,11 @@
 import { Injectable } from '@nestjs/common'
 import type { Prisma, Term } from '../generated/prisma/client'
 import type { TermRegistrationHook } from '../term-phases/term-phase.service'
+import { carryBalance } from './balance-carry'
 import { billFinalized } from './credit-pricing'
-import { TuitionService } from './tuition.service'
 
 @Injectable()
 export class TuitionRegistrationHook implements TermRegistrationHook {
-  constructor(private readonly tuition: TuitionService) {}
-
   async onEnterRegistration(tx: Prisma.TransactionClient, term: Term): Promise<void> {
     const previous = await tx.term.findFirst({
       where: { registrationStartAt: { lt: term.registrationStartAt } },
@@ -15,13 +13,14 @@ export class TuitionRegistrationHook implements TermRegistrationHook {
       include: { academicYear: true },
     })
     if (!previous) return
+    // Serialize with a late price supplement (`lockFees`), which takes the same row lock.
+    await tx.$queryRaw`SELECT id FROM term WHERE id = ${previous.id} FOR UPDATE`
     const balances = await tx.ledgerEntry.findMany({
       where: { termId: previous.id },
       distinct: ['studentId'],
       select: { studentId: true },
     })
-    for (const { studentId } of balances)
-      await this.tuition.carryBalance(tx, term, previous, studentId)
+    for (const { studentId } of balances) await carryBalance(tx, term, previous, studentId)
   }
 
   async onFinalize(tx: Prisma.TransactionClient, term: Term, now: Date) {

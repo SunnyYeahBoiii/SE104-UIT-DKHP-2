@@ -1,4 +1,5 @@
 import { HttpException } from '@nestjs/common'
+import { readTermCatalog, type CourseCatalog } from '../academics/course-catalog'
 import type { Prisma, Term, TermFee } from '../generated/prisma/client'
 
 type Db = Prisma.TransactionClient
@@ -43,12 +44,20 @@ export function quote(lines: Line[], rates: Rates, discountRate: number) {
 
 export const activeLines = {
   where: { status: { not: 'CANCELLED' } },
-  select: { id: true, credits: true, course: { select: { type: true } } },
+  select: { id: true, credits: true, courseId: true },
 } as const
+
+/** LT/TH comes from the catalog locked for the term; the live course row may have changed since. */
+export const pricedLines = <T extends { courseId: number; credits: number }>(
+  catalog: CourseCatalog,
+  lines: T[],
+) => lines.map((line) => ({ ...line, course: { type: catalog.course(line.courseId).type } }))
 
 // Freeze the *profile* even for pending forms. A later price supplement must not
 // bill a student using a new training system or a changed priority group.
-export async function billFinalized(db: Db, termId: number, now: Date) {
+/** Returns the students whose forms were billed by this call. */
+export async function billFinalized(db: Db, termId: number, now: Date): Promise<number[]> {
+  const billed: number[] = []
   const fees = await db.termFee.findMany({ where: { termId } })
   const forms = await db.registrationForm.findMany({
     where: { termId, finalizedAt: { not: null }, billedAt: null },
@@ -63,6 +72,8 @@ export async function billFinalized(db: Db, termId: number, now: Date) {
       },
     },
   })
+  if (!forms.length) return billed
+  const catalog = await readTermCatalog(db, termId)
   for (const form of forms) {
     const policy = bestPolicy(form.student.priorityGroups.map((link) => link.priorityGroup))
     const billingCohortId = form.billingCohortId ?? form.student.cohortId
@@ -84,15 +95,15 @@ export async function billFinalized(db: Db, termId: number, now: Date) {
       },
     })
     if (!fee || !claimed.count) continue
-    const price = quote(form.enrollments, fee, billingDiscountRate)
+    billed.push(form.studentId)
+    const lines = pricedLines(catalog, form.enrollments)
+    const price = quote(lines, fee, billingDiscountRate)
     if (!price.gross) continue
     for (const type of ['THEORY', 'PRACTICE'] as const) {
       const creditRate = type === 'THEORY' ? fee.theoryCreditRate : fee.practiceCreditRate
       await db.enrollment.updateMany({
         where: {
-          formId: form.id,
-          status: { not: 'CANCELLED' },
-          course: { type },
+          id: { in: lines.filter((line) => line.course.type === type).map((line) => line.id) },
           creditRate: { not: creditRate },
         },
         data: { creditRate },
@@ -121,6 +132,7 @@ export async function billFinalized(db: Db, termId: number, now: Date) {
         },
       })
   }
+  return billed
 }
 
 export async function paymentReady(db: Db, term: Term, studentId: number) {

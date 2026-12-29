@@ -9,6 +9,7 @@ import { AppModule } from '../src/app.module'
 import { passwordProblems } from '../src/auth/password.hasher'
 import { SESSION_COOKIE } from '../src/auth/session.store'
 import { Role } from '../src/generated/prisma/enums'
+import { TuitionService } from '../src/tuition/tuition.service'
 import { PrismaService } from '../src/prisma/prisma.service'
 import { DEV_PASSWORD } from '../prisma/seed/scenarios'
 
@@ -110,6 +111,12 @@ describe('students (integration: Postgres + Redis)', () => {
   const get = (path: string, cookie = academicCookie) => request('GET', path, undefined, cookie)
 
   const profile = (code: string, overrides: Record<string, unknown> = {}) => ({
+    dateOfBirth: '2006-05-15',
+    gender: 'MALE',
+    hometownDistrictCode: 'D01',
+    provinceCode: 'P01',
+    majorCode: 'KTPM',
+    facultyCode: 'CNPM',
     studentCode: code,
     fullName: `Sinh viên ${code}`,
     email: `${code}@gm.uit.edu.vn`,
@@ -233,55 +240,62 @@ describe('students (integration: Postgres + Redis)', () => {
     expect(filtered.items?.map((item) => item.studentCode)).toContain(code)
   })
 
-  it('HS-12/QĐ08.9: xoá bị chặn khi có phiếu hoặc sổ cái; xác nhận bằng MSSV', async () => {
-    const withForm = await request(
-      'DELETE',
-      '/students/24520001',
-      { studentCode: '24520001' },
-      academicCookie,
-    )
-    expect(withForm.status).toBe(409)
-    const blockedByForm = await json(withForm)
-    expect(blockedByForm.code).toBe('DELETE_BLOCKED')
-    expect(blockedByForm.registrationForms).toBeGreaterThan(0)
-    expect(blockedByForm.message).toContain('phiếu đăng ký')
-
-    const withLedger = await request(
-      'DELETE',
-      '/students/24520002',
-      { studentCode: '24520002' },
-      academicCookie,
-    )
-    expect(withLedger.status).toBe(409)
-    const blockedByLedger = await json(withLedger)
-    expect(blockedByLedger.registrationForms).toBe(0)
-    expect(blockedByLedger.ledgerEntries).toBeGreaterThan(0)
-    expect(blockedByLedger.message).toContain('sổ cái')
-
-    const detail = await json(await get('/students/24520002'))
-    expect(detail.deleteBlocked?.reason).toContain('sổ cái')
-    expect(await prisma.student.count({ where: { studentCode: '24520002' } })).toBe(1)
-
+  it('HS-12: API does not delete either new or existing profiles', async () => {
     const code = CREATED[3]!
     expect((await create(code)).response.status).toBe(200)
-    const wrong = await request(
-      'DELETE',
-      `/students/${code}`,
-      { studentCode: '00000000' },
-      academicCookie,
-    )
-    expect(wrong.status).toBe(400)
-    expect((await json(wrong)).code).toBe('CONFIRM_MISMATCH')
+    for (const studentCode of [code, '24520001']) {
+      expect((await request('DELETE', `/students/${studentCode}`, {}, academicCookie)).status).toBe(
+        404,
+      )
+      expect(await prisma.student.count({ where: { studentCode } })).toBe(1)
+      expect(await prisma.user.count({ where: { username: studentCode } })).toBe(1)
+    }
+  })
 
-    const removed = await request(
-      'DELETE',
-      `/students/${code}`,
-      { studentCode: code },
-      academicCookie,
-    )
-    expect(removed.status).toBe(200)
-    expect(await prisma.student.count({ where: { studentCode: code } })).toBe(0)
-    expect(await prisma.user.count({ where: { username: code } })).toBe(0)
+  it('BM1 validates dates and dependent catalogs before writing', async () => {
+    const code = CREATED[3]!
+    for (const overrides of [
+      { dateOfBirth: '2006-02-30' },
+      { gender: 'INVALID' },
+      { provinceCode: 'P02' },
+      { facultyCode: 'KHMT' },
+      { hometownDistrictCode: 'missing' },
+    ]) {
+      expect(
+        (await request('PATCH', `/students/${code}`, profile(code, overrides), academicCookie))
+          .status,
+      ).toBe(400)
+    }
+    const before = await prisma.ledgerEntry.count()
+    expect(
+      (
+        await request(
+          'PATCH',
+          `/students/${code}`,
+          profile(code, { hometownDistrictCode: 'D02', provinceCode: 'P02' }),
+          academicCookie,
+        )
+      ).status,
+    ).toBe(200)
+    expect(await prisma.ledgerEntry.count()).toBe(before)
+    const saved = await prisma.student.findUniqueOrThrow({ where: { studentCode: code } })
+    expect(saved.hometownDistrictCode).toBe('D02')
+    expect(saved.dateOfBirth?.toISOString().slice(0, 10)).toBe('2006-05-15')
+    const legacy = profile(code) as Record<string, unknown>
+    for (const key of [
+      'dateOfBirth',
+      'gender',
+      'hometownDistrictCode',
+      'provinceCode',
+      'majorCode',
+      'facultyCode',
+    ])
+      delete legacy[key]
+    expect((await request('PATCH', `/students/${code}`, legacy, academicCookie)).status).toBe(200)
+    expect(
+      (await prisma.student.findUniqueOrThrow({ where: { studentCode: code } }))
+        .hometownDistrictCode,
+    ).toBe('D02')
   })
 
   it('QĐ08.10/NFR-08: đặt lại mật khẩu thu hồi mọi phiên và bật cờ phải đổi mật khẩu', async () => {
@@ -314,6 +328,41 @@ describe('students (integration: Postgres + Redis)', () => {
     expect((await json(relogin)).status).toBe('MUST_CHANGE_PASSWORD')
   })
 
+  it('HS-02: equal priority selects the largest discount in both profile and tuition', async () => {
+    const groups = await Promise.all(
+      [30, 70].map((discountRate) =>
+        prisma.priorityGroup.create({
+          data: {
+            code: `BM1_${discountRate}`,
+            name: `BM1 ${discountRate}`,
+            priority: 99,
+            discountRate,
+          },
+        }),
+      ),
+    )
+    const code = CREATED[3]!
+    try {
+      const response = await request(
+        'PATCH',
+        `/students/${code}`,
+        profile(code, { priorityGroupIds: groups.map((group) => group.id) }),
+        academicCookie,
+      )
+      expect(response.status).toBe(200)
+      expect((await json(response)).item?.appliedPriorityGroup?.discountRate).toBe(70)
+      const student = await prisma.student.findUniqueOrThrow({ where: { studentCode: code } })
+      expect((await app.get(TuitionService).discountFor(prisma, student.id))?.rate).toBe(70)
+    } finally {
+      await prisma.studentPriorityGroup.deleteMany({
+        where: { priorityGroupId: { in: groups.map((group) => group.id) } },
+      })
+      await prisma.priorityGroup.deleteMany({
+        where: { id: { in: groups.map((group) => group.id) } },
+      })
+    }
+  })
+
   it('QV-03/NFR-10: mọi command ghi nhật ký chỉ ghi thêm, không chứa mật khẩu', async () => {
     const code = CREATED[5]!
     const { body: created } = await create(code)
@@ -331,7 +380,6 @@ describe('students (integration: Postgres + Redis)', () => {
       'STUDENT_CREATED',
       'STUDENT_UPDATED',
       'STUDENT_PASSWORD_RESET',
-      'STUDENT_DELETED',
     ])
     expect(logs.every((log) => log.actorId !== null && log.requestId && log.ip)).toBe(true)
     expect(JSON.stringify(logs)).not.toContain(created.temporaryPassword!)

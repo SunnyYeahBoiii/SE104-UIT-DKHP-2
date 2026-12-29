@@ -3,6 +3,7 @@ import 'reflect-metadata'
 process.env.REGISTRATION_REDIS_URL = 'redis://localhost:6379/14'
 
 import { HttpException } from '@nestjs/common'
+import { readDraftCatalog } from '../src/academics/course-catalog'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import Redis from 'ioredis'
@@ -113,8 +114,8 @@ describe('BM7 from the ledger — A.7 sample students', () => {
   it('previews only active credits and blocks payment before finalization', async () => {
     for (const [studentCode, amount] of [
       ['24520001', 118000],
-      ['24520009', 81000],
-      ['23520003', 81000],
+      ['24520009', 118000],
+      ['23520003', 118000],
       ['25520001', null],
     ] as const) {
       const student = await prisma.student.findUniqueOrThrow({ where: { studentCode } })
@@ -153,7 +154,7 @@ describe('tuition writes (integration: Postgres dkhp_w51, isolated fixtures)', (
   const offeredIds: number[] = []
   const sectionIds: number[] = []
   const slotIds: number[] = []
-  let feeScheduleId: number | null = null
+  const feeScheduleIds: number[] = []
   let parked: { id: number; phase: TermPhase }[] = []
   let keySequence = 0
   const key = () => `tuition-${suffix}-${++keySequence}`
@@ -198,7 +199,7 @@ describe('tuition writes (integration: Postgres dkhp_w51, isolated fixtures)', (
     await prisma.onModuleInit()
     clock = new MutableClock()
     tuition = new TuitionService(prisma, new ReceivingAccountService(prisma))
-    hook = new TuitionRegistrationHook(tuition)
+    hook = new TuitionRegistrationHook()
     service = new TermPhaseService(prisma, clock, hook)
     idempotency = new RegistrationIdempotency()
     await clearRegistrationRateLimits()
@@ -336,20 +337,25 @@ describe('tuition writes (integration: Postgres dkhp_w51, isolated fixtures)', (
     })
     slotIds.push(slot.id)
     await redis.del(`dkhp:rate:registration:${debt.user.id}`)
+    const snapshot = await readDraftCatalog(prisma)
+    await prisma.termCourseCatalog.createMany({
+      data: created.map((termId) => ({ termId, snapshot })),
+    })
   })
 
   afterAll(async () => {
-    if (feeScheduleId !== null)
-      await prisma.feeSchedule.delete({ where: { id: feeScheduleId } }).catch(() => undefined)
+    await prisma.feeSchedule.deleteMany({ where: { id: { in: feeScheduleIds } } })
     // The seeded append-only trigger blocks DELETE; lift it only for these fixture terms.
     await prisma.$executeRawUnsafe(
       'ALTER TABLE ledger_entry DISABLE TRIGGER ledger_entry_append_only',
     )
     try {
       await prisma.$executeRawUnsafe(
-        `UPDATE ledger_entry SET related_entry_id = NULL WHERE term_id IN (${termIds.join(',')})`,
+        `UPDATE ledger_entry SET related_entry_id = NULL WHERE term_id IN (${termIds.join(',')}) OR student_id IN (${studentIds.join(',')})`,
       )
-      await prisma.ledgerEntry.deleteMany({ where: { termId: { in: termIds } } })
+      await prisma.ledgerEntry.deleteMany({
+        where: { OR: [{ termId: { in: termIds } }, { studentId: { in: studentIds } }] },
+      })
     } finally {
       await prisma.$executeRawUnsafe(
         'ALTER TABLE ledger_entry ENABLE TRIGGER ledger_entry_append_only',
@@ -399,7 +405,7 @@ describe('tuition writes (integration: Postgres dkhp_w51, isolated fixtures)', (
       undefined,
       actor,
     )
-    feeScheduleId = partial.id
+    feeScheduleIds.push(partial.id)
     await finance.lockFees(mainTermId, actor)
     expect(
       await finance.lockFees(mainTermId, actor).catch((error: unknown) => error),
@@ -521,5 +527,78 @@ describe('tuition writes (integration: Postgres dkhp_w51, isolated fixtures)', (
         where: { entityType: 'TermFee', entityId: String(mainTermId), action: 'TERM_FEES_LOCK' },
       }),
     ).toBeGreaterThan(0)
+  })
+
+  it('keeps the credit of an unpriced term until it is billed, then carries the rest', async () => {
+    const finance = new FinanceService(prisma, new ReceivingAccountService(prisma))
+    const actor = {
+      actorId: (await prisma.user.findUniqueOrThrow({ where: { username: 'tv.lan' } })).id,
+    }
+    const pair = {
+      cohortId: (await prisma.cohort.findUniqueOrThrow({ where: { code: 'K18' } })).id,
+      trainingSystemId: (await prisma.trainingSystem.findUniqueOrThrow({ where: { code: 'CLC' } }))
+        .id,
+    }
+    const { student } = await makeStudent(`90${suffix}04`, 'Dư tiền, chờ giá')
+    await prisma.student.update({ where: { id: student.id }, data: pair })
+    await prisma.ledgerEntry.create({
+      data: {
+        studentId: student.id,
+        termId: mainTermId,
+        type: LedgerEntryType.BALANCE_CARRY_IN,
+        direction: LedgerDirection.CREDIT,
+        amount: 100_000n,
+      },
+    })
+    await prisma.registrationForm.create({
+      data: {
+        termId: mainTermId,
+        studentId: student.id,
+        finalizedAt: vn('2026-09-26'),
+        billingCohortId: pair.cohortId,
+        billingSystemId: pair.trainingSystemId,
+        billingDiscountRate: 0,
+        enrollments: {
+          create: {
+            courseId: courseIds[0]!,
+            sectionId: sectionIds[0]!,
+            credits: 3,
+            creditRate: 0n,
+            attemptType: AttemptType.FIRST,
+            status: 'FINALIZED',
+            finalizedAt: vn('2026-09-26'),
+          },
+        },
+      },
+    })
+    const due = async (termId: number) =>
+      (await tuition.bm7(prisma, student.id, termId)).outstandingAmount
+    const summer = await prisma.term.findUniqueOrThrow({ where: { id: summerTermId } })
+
+    await prisma.$transaction((tx) => hook.onEnterRegistration(tx, summer))
+    expect(await due(mainTermId)).toBe(-100_000)
+    expect(await due(summerTermId)).toBe(0)
+
+    // The live course changes after the term locked its catalog; the bill keeps the locked type.
+    await prisma.course.update({
+      where: { id: courseIds[0]! },
+      data: { type: 'PRACTICE', totalPeriods: 90 },
+    })
+    const schedule = await finance.saveFeeSchedule(
+      { ...pair, theoryCreditRate: 27000, practiceCreditRate: 37000 },
+      undefined,
+      actor,
+    )
+    feeScheduleIds.push(schedule.id)
+    await finance.lockFees(mainTermId, actor)
+    // 3 theory credits x 27.000 = 81.000 out of the 100.000 credit.
+    expect(await due(mainTermId)).toBe(0)
+    // The rest ends in the newest opened term (a seeded one here) and nothing is lost on the way.
+    expect(await due(summerTermId)).toBe(0)
+    const newest = await prisma.term.findFirstOrThrow({
+      where: { phase: { not: 'PREPARATION' } },
+      orderBy: { registrationStartAt: 'desc' },
+    })
+    expect(await due(newest.id)).toBe(-19_000)
   })
 })

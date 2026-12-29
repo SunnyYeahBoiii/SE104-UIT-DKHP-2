@@ -22,8 +22,8 @@ Postgres là nguồn sự thật duy nhất cho mọi bất biến ghi. Trong m�
 3. **Giành chỗ cuối cùng** bằng câu lệnh điều kiện nguyên tử:
    `UPDATE course_section SET enrolled_count = enrolled_count + 1 WHERE id = $1 AND enrolled_count < capacity`.
    Nếu 0 hàng bị ảnh hưởng thì lớp đã đầy và rollback. Làm cuối để giữ khoá hàng nóng trong thời gian ngắn nhất.
-4. Thứ tự khoá cố định: phiếu trước, sau đó các lớp theo id tăng dần, để không deadlock. Giành chỗ chỉ đụng một lớp; chỉ huỷ hai chiều (lớp LT và nhóm thực hành, DK-11) mới đụng hai lớp.
-5. Một lượt đăng ký nhiều lớp (DK-18) xử lý từng lớp trong transaction riêng, theo thứ tự trong lượt. Lớp này rollback không ảnh hưởng lớp khác.
+4. Thứ tự khoá cố định: phiếu trước, sau đó các lớp theo id tăng dần, để không deadlock. Cặp LT–TH (DK-11) đụng hai lớp cả khi giành chỗ lẫn khi huỷ hai chiều. Khi đăng ký, cả hai lớp qua hết các kiểm tra ở bước 2 rồi mới lần lượt giành chỗ theo id; không khoá sớm hàng lớp bằng `FOR UPDATE`.
+5. Một lượt đăng ký nhiều lớp (DK-18) xử lý từng lớp độc lập hoặc từng cặp LT–TH ([ADR-0028](./0028-lt-th-dang-ky-cung-nhau.md)) trong transaction riêng, theo thứ tự trong lượt. Transaction này rollback, kể cả vì lỗi hệ thống, không ảnh hưởng transaction khác.
 
 Lưới an toàn ở tầng DB:
 
@@ -32,7 +32,7 @@ Lưới an toàn ở tầng DB:
 
 Ở tầng API:
 
-- Khoá chống lặp (idempotency key) lưu Redis, TTL 24 giờ.
+- Khoá chống lặp (idempotency key) lưu Redis, TTL 24 giờ. Với đăng ký và huỷ, lỗi tạm thời (5xx, 429) không được lưu để sinh viên gửi lại được ngay; các ràng buộc ở DB chặn việc ghi trùng. Thu tiền không có lưới an toàn đó nên vẫn lưu mọi kết quả.
 - Giới hạn tần suất theo sinh viên.
 - PgBouncer để giới hạn số kết nối thật tới Postgres.
 

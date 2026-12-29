@@ -21,7 +21,7 @@ const BUTTON_STYLES: Record<ButtonVariant, string> = {
 
 /** Button look for links, so an `<a>` next to a `<Button>` has the same height and shape. */
 export const buttonClass = (variant: ButtonVariant = 'primary') =>
-  `inline-flex min-h-11 items-center justify-center gap-2 rounded-sm px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_STYLES[variant]}`
+  `action inline-flex min-h-11 items-center justify-center gap-2 rounded-sm px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_STYLES[variant]}`
 
 /** Select and date controls: 16px text on mobile so iOS does not zoom in on focus. */
 export const fieldClass =
@@ -33,7 +33,7 @@ export const tabClass = (active: boolean) =>
   `min-h-11 shrink-0 border-b-2 px-3 text-sm whitespace-nowrap ${active ? 'border-brand-500 font-semibold text-brand-700 dark:text-brand-300' : 'border-transparent text-muted hover:text-ink'}`
 
 export const chipClass = (active: boolean) =>
-  `min-h-11 min-w-11 shrink-0 rounded-sm border px-3 text-sm font-medium whitespace-nowrap ${active ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-200' : 'border-line bg-surface text-muted hover:text-ink'}`
+  `chip min-h-11 min-w-11 shrink-0 rounded-sm border px-3 text-sm font-medium whitespace-nowrap ${active ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-200' : 'border-line bg-surface text-muted hover:text-ink'}`
 
 /** Links inside table cells: compact on desktop, a 44px target on touch tiers. */
 export const cellLinkClass =
@@ -50,6 +50,7 @@ export function Button({
   return (
     <button
       {...rest}
+      aria-busy={loading}
       disabled={disabled || loading}
       className={`${buttonClass(variant)} ${className}`}
     >
@@ -99,11 +100,15 @@ export function Card({
 }) {
   return (
     <div
-      className={`rounded-md border border-line bg-surface shadow-sm ${flush ? 'overflow-hidden' : 'p-4 md:p-5 xl:p-6'} ${className}`}
+      className={`panel rounded-md border border-line bg-surface shadow-sm ${flush ? 'overflow-hidden' : 'p-4 md:p-5 xl:p-6'} ${className}`}
     >
       {children}
     </div>
   )
+}
+
+export function Skeleton({ className = '' }: { className?: string }) {
+  return <span aria-hidden="true" className={`skeleton block rounded-md ${className}`} />
 }
 
 export function PageHeader({
@@ -118,7 +123,7 @@ export function PageHeader({
   return (
     <header className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-start md:justify-between md:gap-4">
       <div className="min-w-0">
-        <h1 className="text-xl font-bold text-ink md:text-2xl">{title}</h1>
+        <h1 className="text-2xl font-bold text-ink md:text-3xl">{title}</h1>
         {description ? <div className="mt-1 text-sm text-muted">{description}</div> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -131,7 +136,7 @@ export function StatGrid({ children, label }: { children: ReactNode; label?: str
   return (
     <section
       aria-label={label}
-      className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] md:max-lg:has-[>:nth-child(4):last-child]:grid-cols-2 lg:gap-4 max-md:[&>:last-child:nth-child(odd)]:col-span-2"
+      className="stat-grid grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] md:max-lg:has-[>:nth-child(4):last-child]:grid-cols-2 lg:gap-4 max-md:[&>:last-child:nth-child(odd)]:col-span-2"
     >
       {children}
     </section>
@@ -152,7 +157,7 @@ export function StatCard({
   return (
     <div
       data-testid={testId}
-      className="rounded-md border border-line bg-surface p-3 shadow-sm md:p-4 xl:p-5"
+      className="metric rounded-md border border-line bg-surface p-3 shadow-sm md:p-4 xl:p-5"
     >
       <p className="text-xs font-medium text-muted md:text-sm">{label}</p>
       <p className="mt-1 text-[clamp(1rem,4.8vw,1.25rem)] font-semibold whitespace-nowrap text-ink tabular-nums md:text-xl xl:text-2xl">
@@ -196,13 +201,19 @@ export function Modal({
   useLayoutEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
-    return () => dialog?.close()
+    window.dispatchEvent(new Event('dkhp:modal'))
+    return () => {
+      dialog?.close()
+      window.dispatchEvent(new Event('dkhp:modal'))
+    }
   }, [])
 
   const shape =
-    placement === 'right'
-      ? `drawer my-0 mr-0 ml-auto h-dvh ${wide ? 'md:w-[min(56rem,92vw)]' : 'md:w-[min(36rem,85vw)]'} md:border-l md:border-line`
-      : `sheet mx-0 mt-auto mb-0 max-h-[92dvh] rounded-t-lg md:m-auto md:max-h-[86dvh] md:rounded-lg ${wide ? 'md:max-w-3xl' : 'md:max-w-lg'}`
+    role === 'alertdialog' && placement === 'center'
+      ? 'sheet m-auto max-h-[88dvh] max-w-[min(92vw,30rem)] rounded-lg'
+      : placement === 'right'
+        ? `drawer my-0 mr-0 ml-auto h-dvh ${wide ? 'md:w-[min(56rem,92vw)]' : 'md:w-[min(36rem,85vw)]'} md:border-l md:border-line`
+        : `sheet mx-0 mt-auto mb-0 max-h-[92dvh] rounded-t-lg md:m-auto md:max-h-[86dvh] md:rounded-lg ${wide ? 'md:max-w-3xl' : 'md:max-w-lg'}`
 
   return (
     <dialog

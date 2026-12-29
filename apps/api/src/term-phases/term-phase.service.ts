@@ -1,6 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common'
+import { Inject, Injectable, Logger } from '@nestjs/common'
 
 import { Clock } from '../academics/clock'
+import { lockCourseCatalog } from '../academics/course-catalog'
 import { nextTermPhase, type MilestoneValues, type TermPhase } from '../academics/term-policy'
 import type { Prisma, Term } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -24,6 +25,10 @@ export type AdvanceResult = { transitions: TermPhaseTransition[] }
  */
 @Injectable()
 export class TermPhaseService {
+  private readonly logger = new Logger(TermPhaseService.name)
+  /** The job runs every minute; each blocking reason is logged once per process. */
+  private readonly reported = new Set<string>()
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
@@ -58,11 +63,24 @@ export class TermPhaseService {
 
         const won = await this.prisma.$transaction(
           async (tx) => {
+            if (next === 'REGISTRATION') {
+              await lockCourseCatalog(tx)
+              // A term whose catalog was locked late may reach this step while a later term is still open.
+              const open = await tx.term.findFirst({
+                where: { phase: { in: ['REGISTRATION', 'ADJUSTMENT'] } },
+                select: { id: true },
+              })
+              if (open) return false
+            }
             const updated = await tx.term.updateMany({
               where: {
                 id: term.id,
                 phase,
-                ...(next === 'REGISTRATION' ? { feeLockedAt: { not: null } } : {}),
+                ...(next === 'REGISTRATION' && {
+                  catalogSnapshot: { isNot: null },
+                  feeLockedAt: { not: null },
+                  registrationStartAt: term.registrationStartAt,
+                }),
               },
               data: { phase: next },
             })
@@ -76,13 +94,35 @@ export class TermPhaseService {
           },
           { timeout: 120_000 },
         )
-        if (!won) break
+        if (!won) {
+          if (next === 'REGISTRATION') await this.reportBlocked(term)
+          break
+        }
 
         transitions.push({ termCode: term.termCode, from: phase, to: next })
         phase = next
       }
     }
     return { transitions }
+  }
+
+  /** A term past its opening milestone that is still in PREPARATION needs staff action. */
+  private async reportBlocked(term: Term): Promise<void> {
+    const current = await this.prisma.term.findUnique({
+      where: { id: term.id },
+      select: { phase: true, feeLockedAt: true, catalogSnapshot: { select: { termId: true } } },
+    })
+    // Another worker may have opened it between our read and the conditional update.
+    if (current?.phase !== 'PREPARATION') return
+    const missing = [
+      ...(current.catalogSnapshot ? [] : ['chưa chốt danh mục môn học BM2']),
+      ...(current.feeLockedAt ? [] : ['chưa khóa bảng phí']),
+    ]
+    const reason = missing.join(', ') || 'một học kỳ khác còn đang mở hoặc mốc đăng ký vừa thay đổi'
+    const key = `${term.id}:${reason}`
+    if (this.reported.has(key)) return
+    this.reported.add(key)
+    this.logger.warn(`HK ${term.termCode} đã tới mốc mở đăng ký nhưng chưa mở được: ${reason}.`)
   }
 
   /** DK-15 + DK-08: close every form, then mark (never block) the ones below minCredits. */

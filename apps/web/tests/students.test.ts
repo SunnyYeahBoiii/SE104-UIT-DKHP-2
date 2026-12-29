@@ -8,6 +8,10 @@ import {
 } from '../src/lib/students'
 
 const student: Student = {
+  dateOfBirth: null,
+  gender: null,
+  hometownDistrictCode: null,
+  majorCode: null,
   id: 1,
   studentCode: '24520013',
   fullName: 'Đinh Hoàng Phúc',

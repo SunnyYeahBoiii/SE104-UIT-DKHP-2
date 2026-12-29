@@ -9,7 +9,18 @@ export type PriorityGroup = {
 export type Cohort = { id: number; code: string; admissionYear: number }
 export type TrainingSystem = { id: number; code: string; name: string }
 
+export type ProfileCatalog = {
+  provinces: { code: string; name: string }[]
+  districts: { code: string; name: string; provinceCode: string; isRemote: boolean }[]
+  faculties: { code: string; name: string }[]
+  majors: { code: string; name: string; facultyCode: string }[]
+}
+
 export type Student = {
+  dateOfBirth: string | null
+  gender: 'MALE' | 'FEMALE' | null
+  hometownDistrictCode: string | null
+  majorCode: string | null
   id: number
   studentCode: string
   fullName: string
@@ -22,7 +33,7 @@ export type Student = {
   updatedAt: string
 }
 
-export type Catalogs = {
+export type Catalogs = ProfileCatalog & {
   cohorts: Cohort[]
   trainingSystems: TrainingSystem[]
   priorityGroups: PriorityGroup[]
@@ -34,6 +45,7 @@ export type StudentDetailResponse = Catalogs & {
   item: Student
   registrationForms: {
     id: number
+    totalCredits: number
     term: string
     finalizedAt: string | null
     enrollments: {
@@ -47,17 +59,15 @@ export type StudentDetailResponse = Catalogs & {
       cancelledAt: string | null
     }[]
   }[]
-  auditLogs: {
-    id: number
-    action: string
-    actorName: string
-    createdAt: string
-    payload: unknown
-  }[]
-  deleteBlocked: { reason: string | null; registrationForms: number; ledgerEntries: number }
 }
 
 export type StudentPayload = {
+  dateOfBirth?: string
+  gender?: 'MALE' | 'FEMALE'
+  hometownDistrictCode?: string
+  majorCode?: string
+  provinceCode?: string
+  facultyCode?: string
   studentCode: string
   fullName: string
   email: string

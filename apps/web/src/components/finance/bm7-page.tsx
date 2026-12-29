@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 
+import { Bm7Body } from '@/components/skeletons/staff'
 import { Banner, Button, buttonClass, Card, fieldClass, PageHeader } from '@/components/ui'
 import { api } from '@/lib/auth'
 import {
@@ -93,6 +94,9 @@ export function Bm7Page() {
               value={termCode}
               onChange={(event) => setTermCode(event.target.value)}
             >
+              {filters.terms.length === 0 ? (
+                <option value={termCode}>Học kỳ hiện tại</option>
+              ) : null}
               {filters.terms.map((term) => (
                 <option key={term.code} value={term.code}>
                   {term.name} · {term.code}
@@ -154,6 +158,7 @@ export function Bm7Page() {
         </p>
       </Card>
 
+      {!report && !error ? <Bm7Body /> : null}
       {report ? (
         <div className={preview ? 'print-area bm7-print' : ''}>
           {paginate(report.rows, PER_PAGE).map((page, pageIndex, pages) => (

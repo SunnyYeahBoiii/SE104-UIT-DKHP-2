@@ -32,9 +32,21 @@ export function ruleMessage(rule: RegistrationRule, detail: RuleDetail = {}): st
     case 'DK-04':
       return `Môn ${detail.courseCode ?? ''} hoặc môn tương đương đã có trong phiếu. Mở phiếu để huỷ dòng cũ rồi đăng ký lại.`
     case 'DK-11':
-      return detail.parentFailed
-        ? `Lớp LT cha không đăng ký được (${detail.parentCode ?? ''}). Đăng ký lại lớp LT cha rồi chọn nhóm thực hành.`
-        : `Nhóm thực hành ${detail.code ?? ''} không thuộc lớp LT bạn đang đăng ký. Chọn nhóm của lớp LT trong phiếu, hoặc đăng ký lớp LT cha cùng lượt.`
+      if (detail.parentFailed)
+        return `Lớp LT cha không đăng ký được (${detail.parentCode ?? ''}). Chọn lại lớp LT và một nhóm TH cùng lượt.`
+      if (detail.practiceCode)
+        return `Nhóm TH ${detail.practiceCode} không đăng ký được nên lớp LT ${detail.code ?? ''} chưa được đăng ký. Chọn lại lớp LT và một nhóm TH cùng lượt.`
+      if (detail.selectionIssue === 'missingPractice')
+        return `Lớp LT ${detail.code ?? ''} cần đúng một nhóm TH đi kèm. Chọn cả lớp LT và nhóm TH trong cùng lượt.`
+      if (detail.selectionIssue === 'noPracticeOpened')
+        return `Lớp LT ${detail.code ?? ''} chưa mở nhóm TH nên chưa đăng ký được. Chọn lớp LT khác của môn này hoặc liên hệ Phòng Đào tạo.`
+      if (detail.selectionIssue === 'theoryAlone')
+        return `Phiếu đang có lớp LT cha của nhóm TH ${detail.code ?? ''} nhưng thiếu nhóm TH. Huỷ lớp LT đó rồi đăng ký lại cả lớp LT và một nhóm TH cùng lượt.`
+      if (detail.selectionIssue === 'multiplePractice')
+        return `Lớp ${detail.code ?? ''} thuộc cụm đang chọn nhiều nhóm TH. Giữ đúng một nhóm TH đi kèm lớp LT.`
+      if (detail.selectionIssue === 'mismatchedPractice')
+        return `Lớp ${detail.code ?? ''} không thuộc một cặp LT–TH hợp lệ. Chọn lớp LT và một nhóm TH được liên kết với lớp đó.`
+      return `Nhóm TH ${detail.code ?? ''} không có lớp LT cha tương ứng trong lượt này. Chọn đúng lớp LT và một nhóm TH của lớp đó cùng lượt.`
     case 'DK-05':
       return `${detail.reason ?? 'Chưa đủ điều kiện tiên quyết'}. Liên hệ Phòng Đào tạo nếu kết quả chưa đúng.`
     case 'DK-07': {
@@ -59,7 +71,16 @@ export function ruleExit(rule: RegistrationRule, detail: RuleDetail = {}): strin
     case 'DK-04':
       return 'Mở phiếu để huỷ dòng cũ'
     case 'DK-11':
-      return detail.parentFailed ? 'Đăng ký lại lớp LT cha' : 'Chọn nhóm của lớp LT trong phiếu'
+      switch (detail.selectionIssue) {
+        case 'multiplePractice':
+          return 'Giữ đúng một nhóm TH đi kèm lớp LT'
+        case 'noPracticeOpened':
+          return 'Chọn lớp LT khác hoặc liên hệ Phòng Đào tạo'
+        case 'theoryAlone':
+          return 'Huỷ lớp LT trong phiếu rồi đăng ký lại cả cặp'
+        default:
+          return 'Chọn lớp LT và một nhóm TH cùng lượt'
+      }
     case 'DK-05':
       return 'Liên hệ Phòng Đào tạo'
     case 'DK-07':

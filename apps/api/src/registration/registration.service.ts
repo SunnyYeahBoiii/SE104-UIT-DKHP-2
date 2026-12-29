@@ -1,6 +1,7 @@
-import { HttpException, Injectable } from '@nestjs/common'
+import { HttpException, Injectable, Logger } from '@nestjs/common'
 
 import { Clock } from '../academics/clock'
+import { readTermCatalog, type CourseCatalog } from '../academics/course-catalog'
 import {
   formatVnDateTime,
   termPhase,
@@ -13,7 +14,6 @@ import {
   EnrollmentStatus,
   Prisma,
   type AcademicYear,
-  type Course,
   type CourseSection,
   type Enrollment,
   type RegistrationForm,
@@ -94,6 +94,10 @@ export type SectionView = {
   note: string | null
   practiceMode: string | null
   parentSectionId: number | null
+  /** DK-11: this LT can only be submitted together with one of its own groups. */
+  requiresPractice: boolean
+  /** Why the timetable data makes this class impossible to pair, or null when it can be picked. */
+  pairingIssue: string | null
   days: number[]
   meetings: SectionMeetingView[]
   clash: ScheduleClash | null
@@ -167,9 +171,70 @@ export type RegistrationResult = {
   ok: boolean
   enrollmentId?: number
   attemptType?: AttemptType
-  code?: RegistrationRule
+  code?: RegistrationRule | 'SYSTEM_ERROR'
   message?: string
   exit?: string
+}
+
+const registrationSectionInclude = {
+  offeredCourse: true,
+  trainingSystem: true,
+  meetings: true,
+  _count: { select: { practiceSections: true } },
+} satisfies Prisma.CourseSectionInclude
+
+type RegistrationSection = Prisma.CourseSectionGetPayload<{
+  include: typeof registrationSectionInclude
+}>
+
+type PairingSection = {
+  parentSectionId: number | null
+  offeredCourse: { courseId: number }
+  _count: { practiceSections: number }
+}
+
+/** DK-11: one definition of "this LT needs a group", shared by the read model and the write path. */
+const requiresPractice = (section: PairingSection, catalog: CourseCatalog): boolean =>
+  section.parentSectionId === null &&
+  (section._count.practiceSections > 0 || catalog.hasPracticeCourse(section.offeredCourse.courseId))
+
+/** A group of a companion TH course that was never linked to an LT class. */
+const isUnlinkedPractice = (section: PairingSection, catalog: CourseCatalog): boolean =>
+  section.parentSectionId === null &&
+  catalog.course(section.offeredCourse.courseId).companionTheoryCourseId !== null
+
+/** A section that passed every rule before DK-09 and is waiting for its seat. */
+type CheckedSection = {
+  section: RegistrationSection
+  attemptType: AttemptType
+  conditional: boolean
+  rate: bigint
+}
+
+function practiceSelectionIssue(
+  parentId: number,
+  sectionIds: number[],
+  sections: Map<number, RegistrationSection>,
+  catalog: CourseCatalog,
+) {
+  const parent = sections.get(parentId)
+  if (!parent) return sectionIds[0] === parentId ? undefined : 'missingTheory'
+  if (parent.parentSectionId !== null || isUnlinkedPractice(parent, catalog)) return 'missingTheory'
+  if (sectionIds.length > 2) return 'multiplePractice'
+  if (sectionIds.length === 1) {
+    if (!requiresPractice(parent, catalog)) return undefined
+    return parent._count.practiceSections > 0 ? 'missingPractice' : 'noPracticeOpened'
+  }
+  const practice = sections.get(sectionIds[1]!)
+  if (practice?.parentSectionId !== parent.id) return 'mismatchedPractice'
+  const theoryCourse = catalog.course(parent.offeredCourse.courseId)
+  const practiceCourse = catalog.course(practice.offeredCourse.courseId)
+  if (
+    theoryCourse.type !== CourseType.THEORY ||
+    practiceCourse.type !== CourseType.PRACTICE ||
+    practiceCourse.companionTheoryCourseId !== theoryCourse.id
+  )
+    return 'mismatchedPractice'
 }
 
 type Context = {
@@ -194,6 +259,12 @@ const termName = (term: TermRecord): string => {
 }
 
 /** DK-02: one gating decision shared by the read model and both write paths. */
+export function slotsFor(term: TermRecord, student: StudentRecord) {
+  return term.registrationSlots
+    .filter((slot) => slot.cohorts.some((cohort) => cohort.cohortId === student.cohort.id))
+    .sort((left, right) => left.startAt.getTime() - right.startAt.getTime())
+}
+
 export function permissionFor(
   term: TermRecord | null,
   student: StudentRecord,
@@ -215,9 +286,7 @@ export function permissionFor(
       countdownTo: term.adjustmentEndAt.toISOString(),
     }
   if (phase === 'REGISTRATION') {
-    const slots = term.registrationSlots
-      .filter((slot) => slot.cohorts.some((cohort) => cohort.cohortId === student.cohort.id))
-      .sort((left, right) => left.startAt.getTime() - right.startAt.getTime())
+    const slots = slotsFor(term, student)
     const active = slots.find((slot) => now >= slot.startAt && now < slot.endAt)
     if (active)
       return {
@@ -273,12 +342,29 @@ class RuleFailure extends Error {
 
 @Injectable()
 export class RegistrationService {
+  private readonly logger = new Logger(RegistrationService.name)
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: RegistrationClock,
     private readonly idempotency: RegistrationIdempotency,
     private readonly tuition: TuitionService,
   ) {}
+
+  /** Student home needs only this cohort's dates and totals, never the full section catalogue. */
+  async calendar(userId: number) {
+    const { student, term, permission, form } = await this.context(userId)
+    return {
+      now: this.clock.now().toISOString(),
+      term: { code: term.termCode, name: termName(term), ...milestonesOf(term) },
+      cohortCode: student.cohort.code,
+      permission,
+      slots: slotsFor(term, student).map(({ startAt, endAt }) => ({ startAt, endAt })),
+      credits: form.totalCredits,
+      maxCredits: term.maxCredits,
+      sectionCount: form.rows.length,
+    }
+  }
 
   async overview(userId: number, filters: SectionFilters) {
     const { student, term, permission, form } = await this.context(userId)
@@ -351,12 +437,12 @@ export class RegistrationService {
         enrollments: {
           where: { status: { not: 'CANCELLED' } },
           include: {
-            course: true,
             section: { include: { meetings: true, lecturer: { select: { fullName: true } } } },
           },
         },
       },
     })
+    const catalog = await readTermCatalog(this.prisma, term.id)
     const rows = form?.enrollments ?? []
     const allMeetings = rows.flatMap((row) => row.section.meetings)
     let weekCount = 1
@@ -378,9 +464,9 @@ export class RegistrationService {
           id: meeting.id,
           sectionId: row.section.id,
           sectionCode: row.section.code,
-          courseCode: row.course.code,
-          courseName: row.course.name,
-          courseType: row.course.type,
+          courseCode: catalog.course(row.courseId).code,
+          courseName: catalog.course(row.courseId).name,
+          courseType: catalog.course(row.courseId).type,
           dayOfWeek: meeting.dayOfWeek,
           startSlot: meeting.startSlot,
           endSlot: meeting.endSlot,
@@ -395,58 +481,72 @@ export class RegistrationService {
         .map((row) => ({
           sectionId: row.section.id,
           sectionCode: row.section.code,
-          courseCode: row.course.code,
-          courseName: row.course.name,
-          courseType: row.course.type,
+          courseCode: catalog.course(row.courseId).code,
+          courseName: catalog.course(row.courseId).name,
+          courseType: catalog.course(row.courseId).type,
           practiceMode: row.section.practiceMode,
           lecturer: row.section.lecturer?.fullName ?? null,
         })),
     }
   }
 
-  /** DK-18: every section is judged in its own transaction; one failure never rolls back its siblings. */
+  /** DK-11/DK-18: a linked pair commits together; independent selections each get a transaction. */
   async register(userId: number, idempotencyKey: string, input: RegisterInput) {
     return this.idempotency.run('register', userId, idempotencyKey, async () => {
       await this.idempotency.checkRate(userId)
       const context = await this.context(userId)
-      const groups = await this.prisma.courseSection.findMany({
-        where: { id: { in: input.sectionIds }, parentSectionId: { not: null } },
-        select: { id: true },
+      const sectionIds = [...new Set(input.sectionIds)]
+      const chosen = await this.prisma.courseSection.findMany({
+        where: { id: { in: sectionIds } },
+        select: { id: true, code: true, parentSectionId: true },
       })
-      const groupIds = new Set(groups.map((group) => group.id))
-      const ordered = [
-        ...input.sectionIds.filter((id) => !groupIds.has(id)),
-        ...input.sectionIds.filter((id) => groupIds.has(id)),
-      ]
-      const accepted: number[][] = []
-      const results: RegistrationResult[] = []
-      const outcomes = new Map<number, RegistrationResult>()
-      for (const sectionId of ordered) {
+      const codes = new Map(chosen.map((section) => [section.id, section.code]))
+      const parents = new Map(
+        chosen.flatMap((section) =>
+          section.parentSectionId === null ? [] : [[section.id, section.parentSectionId] as const],
+        ),
+      )
+      const clusters = new Map<number, number[]>()
+      for (const id of sectionIds) {
+        if (!parents.has(id)) clusters.set(id, [id])
+      }
+      for (const id of sectionIds) {
+        const parentId = parents.get(id)
+        if (parentId === undefined) continue
+        const cluster = clusters.get(parentId)
+        if (cluster) cluster.push(id)
+        else clusters.set(parentId, [id])
+      }
+      const byId = new Map<number, RegistrationResult>()
+      const systemErrors: unknown[] = []
+      for (const [parentId, ids] of clusters) {
         try {
-          const winner = await this.registerOne(context, sectionId, accepted, outcomes)
-          results.push(winner)
-          outcomes.set(sectionId, winner)
-          if (winner.ok) {
-            const section = await this.prisma.courseSection.findUniqueOrThrow({
-              where: { id: sectionId },
-              include: { offeredCourse: { include: { course: true } } },
-            })
-            accepted.push(await this.equivalenceIds(section.offeredCourse.course))
-          }
+          for (const result of await this.registerCluster(context, parentId, ids))
+            byId.set(result.sectionId, result)
         } catch (error) {
-          if (error instanceof RuleFailure) {
-            const failure = error.result(sectionId)
-            results.push(failure)
-            outcomes.set(sectionId, failure)
-            continue
-          }
-          throw error
+          // DK-18: earlier clusters are already committed, so their results must reach the student.
+          systemErrors.push(error)
+          this.logger.error(
+            `Registration of sections ${ids.join(', ')} failed`,
+            error instanceof Error ? error.stack : String(error),
+          )
+          for (const id of ids)
+            byId.set(id, {
+              sectionId: id,
+              sectionCode: codes.get(id) ?? String(id),
+              ok: false,
+              code: 'SYSTEM_ERROR',
+              message:
+                'Hệ thống đang bận nên chưa đăng ký được lớp này. Các lớp khác không bị ảnh hưởng.',
+              exit: 'Đăng ký lại lớp này sau ít phút',
+            })
         }
       }
-      const byId = new Map(results.map((result) => [result.sectionId, result]))
+      // Nothing was decided: surface the failure so the same key can be retried.
+      if (systemErrors.length === clusters.size) throw systemErrors[0]
       const fresh = await this.context(userId)
       return {
-        results: input.sectionIds.map((id) => byId.get(id)!),
+        results: sectionIds.map((id) => byId.get(id)!),
         form: fresh.form,
         permission: fresh.permission,
       }
@@ -600,33 +700,34 @@ export class RegistrationService {
           include: { academicYear: true, registrationSlots: { include: { cohorts: true } } },
         }))
       if (!fallback) this.fail('NO_TERM', 'Chưa có học kỳ nào trong hệ thống.', 404)
-      return {
-        student,
-        term: fallback,
-        permission:
-          fallback.phase === 'PREPARATION' && this.clock.now() >= fallback.registrationStartAt
-            ? {
-                state: 'NO_TERM',
-                phase: 'PREPARATION',
-                countdownTo: null,
-                message: 'Học kỳ chưa mở đăng ký.',
-              }
-            : permissionFor(fallback, student, this.clock.now()),
-        form: emptyForm(),
-        formId: null,
-      }
+      return this.formContext(student, fallback)
     }
-    const permission = permissionFor(term, student, this.clock.now())
+    return this.formContext(student, term)
+  }
+
+  private async formContext(student: StudentRecord, term: TermRecord): Promise<Context> {
+    // Past its milestone but still PREPARATION: staff has not locked the catalog or the fees yet.
+    const permission: ReturnType<typeof permissionFor> =
+      term.phase === 'PREPARATION' && this.clock.now() >= term.registrationStartAt
+        ? {
+            state: 'NO_TERM',
+            phase: 'PREPARATION',
+            countdownTo: null,
+            message: 'Học kỳ chưa mở đăng ký.',
+          }
+        : permissionFor(term, student, this.clock.now())
     const row = await this.prisma.registrationForm.findUnique({
       where: { studentId_termId: { studentId: student.id, termId: term.id } },
       include: {
         enrollments: {
-          include: { section: true, course: true },
+          include: { section: true },
           orderBy: { registeredAt: 'asc' },
         },
       },
     })
-    const form = row ? this.formView(row, term.maxCredits) : emptyForm(term.maxCredits)
+    const form = row
+      ? this.formView(row, await readTermCatalog(this.prisma, term.id), term.maxCredits)
+      : emptyForm(term.maxCredits)
     if (row?.finalizedAt)
       return {
         student,
@@ -663,21 +764,8 @@ export class RegistrationService {
     return student
   }
 
-  private async equivalenceIds(
-    course: Course,
-    db: Prisma.TransactionClient | PrismaService = this.prisma,
-  ) {
-    if (course.equivalenceId === null) return [course.id]
-    const rows = await db.course.findMany({
-      where: { equivalenceId: course.equivalenceId },
-      select: { id: true },
-    })
-    return rows.map((row) => row.id)
-  }
-
   private async attemptFor(
     studentId: number,
-    course: Course,
     groupIds: number[],
     db: Prisma.TransactionClient | PrismaService = this.prisma,
   ): Promise<AttemptType> {
@@ -685,12 +773,14 @@ export class RegistrationService {
     return attemptTypeOf(effectiveResult(attempts, groupIds))
   }
 
-  private async registerOne(
+  private async registerCluster(
     context: Context,
-    sectionId: number,
-    accepted: number[][],
-    outcomes: Map<number, RegistrationResult>,
-  ): Promise<RegistrationResult> {
+    parentId: number,
+    sectionIds: number[],
+  ): Promise<RegistrationResult[]> {
+    const sections = new Map<number, RegistrationSection>()
+    let failedId: number | undefined
+    let selectionIssue: ReturnType<typeof practiceSelectionIssue>
     try {
       return await this.prisma.$transaction(async (tx) => {
         const term = await this.openTerm(tx)
@@ -714,141 +804,196 @@ export class RegistrationService {
           WHERE student_id = ${context.student.id} AND term_id = ${term.id} FOR UPDATE`
         const formId = locked[0]!.id
 
-        const section = await tx.courseSection.findUnique({
-          where: { id: sectionId },
-          include: {
-            offeredCourse: { include: { course: true } },
-            trainingSystem: true,
-            meetings: true,
-          },
-        })
-        const detail = { code: section?.code ?? String(sectionId) }
-        if (!section || section.offeredCourse.termId !== term.id)
-          throw new RuleFailure('DK-03', detail)
-        if (section.trainingSystemId !== context.student.trainingSystem.id)
-          throw new RuleFailure('DK-19', {
-            ...detail,
-            system: section.trainingSystem.code,
-            studentSystem: context.student.trainingSystem.code,
-          })
-
-        const course = section.offeredCourse.course
-        const groupIds = await this.equivalenceIds(course, tx)
         const form = await tx.registrationForm.findUniqueOrThrow({ where: { id: formId } })
         if (form.finalizedAt) throw new RuleFailure('DK-02')
-        const duplicate = await tx.enrollment.findFirst({
-          where: { formId: form.id, status: { not: 'CANCELLED' }, courseId: { in: groupIds } },
-        })
-        if (duplicate || accepted.some((group) => group.some((id) => groupIds.includes(id))))
-          throw new RuleFailure('DK-04', { ...detail, courseCode: course.code })
 
-        if (section.parentSectionId !== null) {
-          const parent = await tx.courseSection.findUnique({
-            where: { id: section.parentSectionId },
-            include: { offeredCourse: { include: { course: true } } },
-          })
-          if (!parent || parent.offeredCourse.termId !== term.id)
-            throw new RuleFailure('DK-11', detail)
-          const parentCourse = parent.offeredCourse.course
-          const theoryPassed =
-            (await this.attemptFor(
-              context.student.id,
-              parentCourse,
-              await this.equivalenceIds(parentCourse, tx),
+        const rows = await tx.courseSection.findMany({
+          where: { id: { in: sectionIds } },
+          include: registrationSectionInclude,
+        })
+        for (const row of rows) sections.set(row.id, row)
+        const catalog = await readTermCatalog(tx, term.id)
+        selectionIssue = practiceSelectionIssue(parentId, sectionIds, sections, catalog)
+
+        const checked: CheckedSection[] = []
+        for (const sectionId of sectionIds) {
+          failedId = sectionId
+          checked.push(
+            await this.checkSection(
               tx,
-            )) === AttemptType.IMPROVEMENT
-          if (!theoryPassed) {
-            const parentEnrollment = await tx.enrollment.findFirst({
-              where: {
-                formId: form.id,
-                sectionId: parent.id,
-                status: { not: 'CANCELLED' },
-              },
-            })
-            if (!parentEnrollment) {
-              const batchParent = outcomes.get(parent.id)
-              throw new RuleFailure(
-                'DK-11',
-                batchParent && !batchParent.ok
-                  ? { ...detail, parentCode: parent.code, parentFailed: 'true' }
-                  : detail,
-              )
-            }
-          }
+              context.student,
+              term,
+              catalog,
+              form.id,
+              sectionId,
+              sections.get(sectionId),
+              selectionIssue,
+              checked,
+            ),
+          )
         }
-
-        const attemptType = await this.attemptFor(context.student.id, course, groupIds, tx)
-        // DK-05 after DK-04, before seat allocation: a missing grade allows a conditional line.
-        const prerequisite = await prerequisiteCheck(tx, context.student.id, course)
-        if (prerequisite.state === 'MISSING')
-          throw new RuleFailure('DK-05', {
-            ...detail,
-            courseCode: course.code,
-            reason: prerequisite.message,
-          })
-
-        const active = await tx.enrollment.findMany({
-          where: { formId: form.id, status: { not: 'CANCELLED' } },
-          include: { section: { include: { meetings: true } } },
-        })
-        const clash = findScheduleClash(
-          { code: section.code, meetings: section.meetings },
-          active.map((row) => ({ code: row.section.code, meetings: row.section.meetings })),
-        )
-        if (clash)
-          throw new RuleFailure('DK-07', {
-            ...detail,
-            clashWith: clash.withCode,
-            day: String(clash.dayOfWeek),
-            slots: `${clash.startSlot}–${clash.endSlot}`,
-          })
-        // DK-08: the summer cap lives on the term (12 credits) and is read under the form lock.
-        const left = remainingCredits(
-          term.maxCredits,
-          active.reduce((sum, row) => sum + row.credits, 0),
-          section.offeredCourse.credits,
-        )
-        if (left < 0)
-          throw new RuleFailure('DK-08', {
-            ...detail,
-            remaining: String(Math.max(0, left + section.offeredCourse.credits)),
-          })
-
-        // DK-09 last: the conditional UPDATE is the only seat allocator (ADR-0005).
-        const won = await tx.$executeRaw`
-          UPDATE course_section SET enrolled_count = enrolled_count + 1, updated_at = now()
-          WHERE id = ${section.id} AND enrolled_count < capacity`
-        if (won !== 1) throw new RuleFailure('DK-09', detail)
-
-        const rates = await lockedRates(tx, term.id, {
-          cohortId: context.student.cohort.id,
-          trainingSystemId: context.student.trainingSystem.id,
-        })
-        const rate =
-          course.type === CourseType.THEORY ? rates?.theoryCreditRate : rates?.practiceCreditRate
-        const enrollment = await tx.enrollment.create({
-          data: {
-            formId: form.id,
-            sectionId: section.id,
-            courseId: course.id,
-            status: EnrollmentStatus.REGISTERED,
-            attemptType,
-            pendingPrerequisite: prerequisite.state === 'CONDITIONAL',
-            credits: section.offeredCourse.credits,
-            creditRate: rate ?? 0n,
-          },
-        })
-        return {
-          sectionId,
-          sectionCode: section.code,
-          ok: true,
-          enrollmentId: enrollment.id,
-          attemptType,
+        // DK-09 last (ADR-0005): the conditional UPDATE is the only seat allocator. Both rows of a
+        // pair are taken in id order, after every other rule, so a hot row stays locked briefly.
+        for (const { section } of [...checked].sort((a, b) => a.section.id - b.section.id)) {
+          failedId = section.id
+          const won = await tx.$executeRaw`
+            UPDATE course_section SET enrolled_count = enrolled_count + 1, updated_at = now()
+            WHERE id = ${section.id} AND enrolled_count < capacity`
+          if (won !== 1) throw new RuleFailure('DK-09', { code: section.code })
         }
+        const results: RegistrationResult[] = []
+        for (const item of checked) results.push(await this.enroll(tx, form.id, item))
+        return results
       })
     } catch (error) {
-      if (error instanceof RuleFailure) return error.result(sectionId)
-      throw error
+      if (!(error instanceof RuleFailure)) throw error
+      return sectionIds.map((id) => {
+        const code = sections.get(id)?.code ?? String(id)
+        if (failedId === undefined || id === failedId)
+          return new RuleFailure(error.rule, { ...error.detail, code }).result(id)
+        const partnerCode = sections.get(failedId)?.code ?? String(failedId)
+        return new RuleFailure('DK-11', {
+          code,
+          ...(selectionIssue
+            ? { selectionIssue }
+            : failedId === parentId
+              ? { parentFailed: 'true', parentCode: partnerCode }
+              : { practiceCode: partnerCode }),
+        }).result(id)
+      })
+    }
+  }
+
+  /** Every rule up to DK-08; `pair` holds the other half of the cluster, not yet written. */
+  private async checkSection(
+    tx: Prisma.TransactionClient,
+    student: StudentRecord,
+    term: TermRecord,
+    catalog: CourseCatalog,
+    formId: number,
+    sectionId: number,
+    section: RegistrationSection | undefined,
+    selectionIssue: ReturnType<typeof practiceSelectionIssue>,
+    pair: readonly CheckedSection[],
+  ): Promise<CheckedSection> {
+    const detail = { code: section?.code ?? String(sectionId) }
+    if (!section || section.offeredCourse.termId !== term.id) throw new RuleFailure('DK-03', detail)
+    if (section.trainingSystemId !== student.trainingSystem.id)
+      throw new RuleFailure('DK-19', {
+        ...detail,
+        system: section.trainingSystem.code,
+        studentSystem: student.trainingSystem.code,
+      })
+
+    const course = catalog.course(section.offeredCourse.courseId)
+    const groupIds = catalog.equivalentIds(course.id)
+    const duplicate = await tx.enrollment.findFirst({
+      where: { formId, status: { not: 'CANCELLED' }, courseId: { in: groupIds } },
+    })
+    if (duplicate || pair.some((item) => groupIds.includes(item.section.offeredCourse.courseId)))
+      throw new RuleFailure('DK-04', { ...detail, courseCode: course.code })
+    if (selectionIssue)
+      throw new RuleFailure('DK-11', {
+        ...detail,
+        selectionIssue:
+          selectionIssue === 'missingTheory' &&
+          (await this.holdsTheoryAlone(tx, formId, section.parentSectionId))
+            ? 'theoryAlone'
+            : selectionIssue,
+      })
+
+    const attemptType = await this.attemptFor(student.id, groupIds, tx)
+    // DK-05 after DK-04, before seat allocation: a missing grade allows a conditional line.
+    const prerequisite = await prerequisiteCheck(tx, student.id, catalog, course.id)
+    if (prerequisite.state === 'MISSING')
+      throw new RuleFailure('DK-05', {
+        ...detail,
+        courseCode: course.code,
+        reason: prerequisite.message,
+      })
+
+    const active = await tx.enrollment.findMany({
+      where: { formId, status: { not: 'CANCELLED' } },
+      include: { section: { include: { meetings: true } } },
+    })
+    const clash = findScheduleClash(
+      { code: section.code, meetings: section.meetings },
+      [...active, ...pair].map((row) => ({
+        code: row.section.code,
+        meetings: row.section.meetings,
+      })),
+    )
+    if (clash)
+      throw new RuleFailure('DK-07', {
+        ...detail,
+        clashWith: clash.withCode,
+        day: String(clash.dayOfWeek),
+        slots: `${clash.startSlot}–${clash.endSlot}`,
+      })
+    // DK-08: the summer cap lives on the term (12 credits) and is read under the form lock.
+    const left = remainingCredits(
+      term.maxCredits,
+      active.reduce((sum, row) => sum + row.credits, 0) +
+        pair.reduce((sum, item) => sum + item.section.offeredCourse.credits, 0),
+      section.offeredCourse.credits,
+    )
+    if (left < 0)
+      throw new RuleFailure('DK-08', {
+        ...detail,
+        remaining: String(Math.max(0, left + section.offeredCourse.credits)),
+      })
+
+    const rates = await lockedRates(tx, term.id, {
+      cohortId: student.cohort.id,
+      trainingSystemId: student.trainingSystem.id,
+    })
+    const rate =
+      course.type === CourseType.THEORY ? rates?.theoryCreditRate : rates?.practiceCreditRate
+    return {
+      section,
+      attemptType,
+      conditional: prerequisite.state === 'CONDITIONAL',
+      rate: rate ?? 0n,
+    }
+  }
+
+  /** A form from before ADR-0028 may hold the LT without a group; the way out is a different one. */
+  private async holdsTheoryAlone(
+    tx: Prisma.TransactionClient,
+    formId: number,
+    theoryId: number | null,
+  ): Promise<boolean> {
+    if (theoryId === null) return false
+    return (
+      (await tx.enrollment.count({
+        where: { formId, sectionId: theoryId, status: { not: 'CANCELLED' } },
+      })) > 0
+    )
+  }
+
+  private async enroll(
+    tx: Prisma.TransactionClient,
+    formId: number,
+    { section, attemptType, conditional, rate }: CheckedSection,
+  ): Promise<RegistrationResult> {
+    const enrollment = await tx.enrollment.create({
+      data: {
+        formId,
+        sectionId: section.id,
+        courseId: section.offeredCourse.courseId,
+        status: EnrollmentStatus.REGISTERED,
+        attemptType,
+        pendingPrerequisite: conditional,
+        credits: section.offeredCourse.credits,
+        creditRate: rate,
+      },
+    })
+    return {
+      sectionId: section.id,
+      sectionCode: section.code,
+      ok: true,
+      enrollmentId: enrollment.id,
+      attemptType,
     }
   }
 
@@ -866,10 +1011,14 @@ export class RegistrationService {
       include: {
         lecturer: { select: { fullName: true } },
         meetings: true,
-        offeredCourse: { include: { course: true } },
+        offeredCourse: true,
+        _count: { select: { practiceSections: true } },
       },
       orderBy: { code: 'asc' },
     })
+    const catalog = await readTermCatalog(this.prisma, term.id)
+    // `rows` is still unfiltered, so this sees every group the student could pick.
+    const theoriesWithGroups = new Set(rows.map((row) => row.parentSectionId))
     const registeredCourses = new Set(form.rows.map((row) => row.courseCode))
     const enrolled = form.rows.length
       ? await this.prisma.courseSection.findMany({
@@ -879,7 +1028,7 @@ export class RegistrationService {
       : []
     const views: SectionView[] = []
     for (const row of rows) {
-      const course = row.offeredCourse.course
+      const course = catalog.course(row.offeredCourse.courseId)
       const view: SectionView = {
         id: row.id,
         code: row.code,
@@ -897,6 +1046,12 @@ export class RegistrationService {
         note: row.note,
         practiceMode: row.practiceMode,
         parentSectionId: row.parentSectionId,
+        requiresPractice: requiresPractice(row, catalog),
+        pairingIssue: isUnlinkedPractice(row, catalog)
+          ? 'Nhóm TH này chưa gắn với lớp LT nên chưa đăng ký được.'
+          : requiresPractice(row, catalog) && !theoriesWithGroups.has(row.id)
+            ? 'Lớp LT này chưa mở nhóm TH nên chưa đăng ký được.'
+            : null,
         days: [...new Set(row.meetings.map((meeting) => meeting.dayOfWeek))].sort(),
         meetings: row.meetings.map((meeting) => ({
           dayOfWeek: meeting.dayOfWeek,
@@ -927,12 +1082,8 @@ export class RegistrationService {
       if (filters.courseType && view.courseType !== filters.courseType) continue
       if (filters.reserved && view.reservedAdmissionYear !== student.cohort.admissionYear) continue
       if (filters.noClash && view.clash !== null) continue
-      view.attemptType = await this.attemptFor(
-        student.id,
-        course,
-        await this.equivalenceIds(course),
-      )
-      const prerequisite = await prerequisiteCheck(this.prisma, student.id, course)
+      view.attemptType = await this.attemptFor(student.id, catalog.equivalentIds(course.id))
+      const prerequisite = await prerequisiteCheck(this.prisma, student.id, catalog, course.id)
       view.prerequisite = {
         state: prerequisite.state,
         message: prerequisite.state === 'OK' ? null : prerequisite.message,
@@ -946,17 +1097,18 @@ export class RegistrationService {
     row: {
       id: number
       finalizedAt: Date | null
-      enrollments: (Enrollment & { section: CourseSection; course: Course })[]
+      enrollments: (Enrollment & { section: CourseSection })[]
     },
+    catalog: CourseCatalog,
     maxCredits = 24,
   ): FormView {
     const map = (enrollment: (typeof row.enrollments)[number]): FormRowView => ({
       id: enrollment.id,
       sectionId: enrollment.sectionId,
       sectionCode: enrollment.section.code,
-      courseCode: enrollment.course.code,
-      courseName: enrollment.course.name,
-      courseType: enrollment.course.type,
+      courseCode: catalog.course(enrollment.courseId).code,
+      courseName: catalog.course(enrollment.courseId).name,
+      courseType: catalog.course(enrollment.courseId).type,
       credits: enrollment.credits,
       attemptType: enrollment.attemptType,
       status: enrollment.status,

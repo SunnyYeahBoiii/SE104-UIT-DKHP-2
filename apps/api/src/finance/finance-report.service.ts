@@ -1,3 +1,4 @@
+import { readTermCatalog } from '../academics/course-catalog'
 import { HttpException, Injectable } from '@nestjs/common'
 
 import { Clock } from '../academics/clock'
@@ -550,7 +551,7 @@ export class FinanceReportService {
     const entries = await this.prisma.ledgerEntry.findMany({
       where: { studentId, termId },
       include: {
-        enrollment: { include: { course: true, section: true } },
+        enrollment: { include: { section: true } },
         receipt: {
           include: { bankTransaction: { select: { id: true, code: true } } },
         },
@@ -558,12 +559,13 @@ export class FinanceReportService {
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     })
+    const catalog = await readTermCatalog(this.prisma, termId)
     let balance = 0
     return entries.map((entry) => {
       const signed =
         entry.direction === LedgerDirection.DEBIT ? Number(entry.amount) : -Number(entry.amount)
       balance += signed
-      const course = entry.enrollment?.course
+      const course = entry.enrollment ? catalog.course(entry.enrollment.courseId) : null
       const section = entry.enrollment?.section
       const detail =
         entry.type === LedgerEntryType.SURCHARGE && entry.enrollment

@@ -35,18 +35,18 @@ _Tránh_: học sinh, học viên, user
 
 **Mã số sinh viên** (`studentCode`):
 Mã định danh nghiệp vụ duy nhất của sinh viên (MSSV), dùng để đăng nhập và làm mã thanh toán. Không sửa được sau
-khi tạo hồ sơ; nhập sai thì xoá hồ sơ tạo lại, chỉ khi sinh viên chưa có phiếu đăng ký và chưa có dòng sổ cái.
+khi tạo hồ sơ. Hồ sơ được giữ để bảo toàn lịch sử theo ADR-0033.
 _Tránh_: student id (khi nói về khoá chính kỹ thuật)
 
 **Tài khoản sinh viên** (`StudentAccount`):
 Tài khoản đăng nhập của sinh viên, tên đăng nhập là mã số sinh viên. Hệ thống tạo cùng lúc với hồ sơ, với mật
 khẩu ban đầu ngẫu nhiên chỉ hiện một lần cho Phòng Đào tạo; sinh viên bắt buộc đổi ở lần đăng nhập đầu. Phòng Đào
-tạo **đặt lại mật khẩu** bằng cùng cơ chế đó. Xoá hồ sơ thì xoá luôn tài khoản.
+tạo **đặt lại mật khẩu** bằng cùng cơ chế đó. Hồ sơ và tài khoản được giữ theo ADR-0033.
 _Tránh_: user, người dùng (khi nói riêng về sinh viên)
 
 **Hồ sơ sinh viên** (`StudentProfile`):
 Những thông tin của sinh viên theo BM1: mã số sinh viên, họ tên, ngày sinh, giới tính, email, quê quán, khoa, ngành,
-khoá tuyển sinh, hệ đào tạo, đối tượng ưu tiên, và các môn đã học kèm kết quả. Phòng Đào tạo thêm, sửa, xoá hồ sơ trong hệ
+khoá tuyển sinh, hệ đào tạo, đối tượng ưu tiên, và các môn đã học kèm kết quả. Phòng Đào tạo thêm, sửa hồ sơ trong hệ
 thống, trừ các môn đã học: phần này là dữ liệu nền, chỉ đọc. Mã số sinh viên không sửa được. Sửa khoá, hệ hoặc đối tượng
 ưu tiên thì học phí được **tính lại**. Sinh viên có hồ sơ được coi là đang học. Quê quán được lưu để tham khảo.
 
@@ -57,10 +57,10 @@ thống, trừ các môn đã học: phần này là dữ liệu nền, chỉ đ
 Ngành đào tạo thuộc một khoa. Mỗi sinh viên theo học một ngành theo BM1.
 
 **Chương trình học** (`Curriculum`):
-Danh sách môn học của một ngành, sắp theo học kỳ đề xuất. Mỗi ngành có một chương trình chung cho mọi khoá tuyển sinh và hệ đào tạo.
+Danh sách môn học sắp theo học kỳ đề xuất, xác định bởi bộ ngành × khoá tuyển sinh × hệ đào tạo (ADR-0025). Chương trình chỉ dùng để tra cứu và lập kế hoạch mở môn, không ràng buộc đăng ký. Khi chốt danh mục môn học, hệ thống lưu một bản chỉ đọc theo học kỳ.
 
 **Quê quán**:
-Cặp tỉnh và huyện ghi trong hồ sơ sinh viên theo BM1. Thông tin huyện thuộc vùng sâu, vùng xa giúp Phòng Đào tạo đối chiếu khi xét diện ưu tiên.
+Cặp tỉnh và huyện ghi trong hồ sơ sinh viên theo BM1. Tỉnh/huyện và khoa/ngành dùng danh mục mẫu tĩnh tại `apps/api/src/students/profile-catalog.ts`, dùng chung cho seed và API. Hồ sơ lưu mã huyện và mã ngành. Thông tin huyện thuộc vùng sâu, vùng xa giúp Phòng Đào tạo đối chiếu khi xét diện ưu tiên.
 
 **Đối tượng ưu tiên** (`PriorityGroup`):
 Diện chính sách có độ ưu tiên và tỉ lệ giảm học phí riêng. Hồ sơ lưu tất cả các diện do Phòng Đào tạo chọn cho sinh viên, kể cả những diện chưa được áp dụng.
@@ -204,7 +204,7 @@ _Tránh_: lớp (không kèm "học phần"), class, section (trong văn bản)
 
 **Nhóm thực hành** (`PracticeSection`):
 Lớp học phần của môn TH, là con của một lớp thuộc môn LT đi kèm (ví dụ `SE104.P21.1` thuộc `SE104.P21`). Mỗi lớp LT
-có một hoặc nhiều nhóm, mã `.1`, `.2`, `.3`… Sinh viên đăng ký LT và một nhóm TH như hai dòng riêng nhưng cùng một thao tác. Với học phần có cả LT và TH, phải chọn đủ cả hai; không được giữ một phần. Khi chọn một lớp LT, các lớp khác của cùng môn bị ẩn; nếu có nhiều nhóm TH thì sinh viên chọn một nhóm, còn nếu chỉ có một nhóm thì hệ thống chọn ngay.
+có một hoặc nhiều nhóm, mã `.1`, `.2`, `.3`… Sinh viên đăng ký LT và một nhóm TH như hai dòng riêng nhưng cùng một thao tác. Với học phần có cả LT và TH, phải chọn đủ cả hai; không được giữ một phần. Khi chọn một lớp LT, các lớp khác của cùng môn bị ẩn; sinh viên luôn tự chọn một nhóm TH của lớp đó, kể cả khi chỉ có một nhóm.
 _Tránh_: lớp TH độc lập
 
 **Hình thức thực hành** (`PracticeMode`):
@@ -243,7 +243,7 @@ _Tránh_: phiếu ĐKHP (chỉ dùng khi viết tắt trong văn bản), đơn �
 
 **Lượt đăng ký** (`RegistrationRequest`):
 Một lần sinh viên gửi đăng ký nhiều lớp cùng lúc. Mỗi lớp trong lượt được xét và giành chỗ độc lập: lớp này lỗi
-không kéo lớp khác lỗi theo. Lớp LT và nhóm thực hành của nó là hai lớp riêng trong lượt.
+không kéo lớp khác lỗi theo. Riêng lớp LT và nhóm thực hành của nó là một cặp: một bên lỗi thì cả cặp không được ghi nhận.
 _Tránh_: giỏ môn, batch (trong văn bản)
 
 **Dòng đăng ký** (`Enrollment`):

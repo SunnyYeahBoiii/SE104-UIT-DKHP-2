@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 import { TodoList } from '@/components/todo-list'
+import { FinanceOverviewBody } from '@/components/skeletons/staff'
 import { Banner, Card, fieldClass, PageHeader, StatCard, StatGrid } from '@/components/ui'
 import { api } from '@/lib/auth'
 import { EMPTY_FILTERS, type FinanceFilters, type FinanceOverview } from '@/lib/finance'
@@ -47,9 +48,14 @@ export function FinanceOverview() {
           <select
             aria-label="Chọn học kỳ tổng quan"
             value={termCode}
-            onChange={(event) => setTermCode(event.target.value)}
+            onChange={(event) => {
+              setTermCode(event.target.value)
+              setOverview(null)
+              setError('')
+            }}
             className={`${fieldClass} md:w-72`}
           >
+            {filters.terms.length === 0 ? <option value={termCode}>Học kỳ hiện tại</option> : null}
             {filters.terms.map((term) => (
               <option key={term.code} value={term.code}>
                 {term.name} · {term.code}
@@ -59,6 +65,7 @@ export function FinanceOverview() {
         }
       />
       {error ? <Banner tone="danger">{error}</Banner> : null}
+      {!overview && !error ? <FinanceOverviewBody /> : null}
       {overview && stats ? (
         <>
           <StatGrid label="Tình hình thu">

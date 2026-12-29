@@ -1,3 +1,4 @@
+import { profileCatalog } from '../../src/students/profile-catalog'
 import { Role } from '../../src/generated/prisma/enums'
 import type { Catalog } from './catalog'
 import { addDays, type Db, must } from './lib'
@@ -141,6 +142,19 @@ export async function seedPeople(db: Db, catalog: Catalog): Promise<People> {
     )
     const student = await db.student.create({
       data: {
+        dateOfBirth: new Date(`${2000 + Number(seed.code.slice(0, 2)) - 18}-05-15`),
+        gender: [
+          'Trần Thị Mai',
+          'Hoàng Thị Nhi',
+          'Trịnh Bảo Ngọc',
+          'Đặng Thanh Trang',
+          'Bùi Ngọc Linh',
+        ].includes(seed.name)
+          ? 'FEMALE'
+          : 'MALE',
+        hometownDistrictCode:
+          profileCatalog.districts[groups.includes('DTTS_VUNG_SAU') ? 1 : 0]!.code,
+        majorCode: profileCatalog.majors[0]!.code,
         studentCode: seed.code,
         userId: user.id,
         fullName: seed.name,

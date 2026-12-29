@@ -56,6 +56,28 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   })
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
   if (!response.ok) {
+    if (typeof window !== 'undefined' && path !== '/auth/login' && path !== '/auth/logout') {
+      // 409 responses are domain failures, so every surface gets the same central dialog.
+      if (response.status === 409) {
+        window.dispatchEvent(
+          new CustomEvent('dkhp:problem', {
+            detail: {
+              title: 'Không thể hoàn tất thao tác',
+              message: String(body.message ?? 'Thao tác không hợp lệ.'),
+            },
+          }),
+        )
+      }
+      if (response.status === 401 && location.pathname !== '/login') {
+        location.replace(withReturnTo('/login?reason=expired', location.pathname + location.search))
+      } else if (
+        response.status === 403 &&
+        ['FORBIDDEN', 'ROLE_SWITCH_REQUIRED'].includes(String(body.code)) &&
+        !['/staff', '/student'].includes(location.pathname)
+      ) {
+        location.replace('/')
+      }
+    }
     throw new ApiError(
       response.status,
       String(body.code ?? 'UNKNOWN'),
@@ -63,12 +85,25 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       body,
     )
   }
+  if (
+    typeof window !== 'undefined' &&
+    !['GET', 'HEAD'].includes(method) &&
+    !path.startsWith('/auth/')
+  ) {
+    window.dispatchEvent(
+      new CustomEvent('dkhp:success', {
+        detail: { message: typeof body.message === 'string' ? body.message : 'Đã lưu thay đổi.' },
+      }),
+    )
+  }
   return body as T
 }
 
 export function withReturnTo(path: string, returnTo: string): string {
   const safe = safeReturnTo(returnTo)
-  return safe ? `${path}?returnTo=${encodeURIComponent(safe)}` : path
+  return safe
+    ? `${path}${path.includes('?') ? '&' : '?'}returnTo=${encodeURIComponent(safe)}`
+    : path
 }
 
 /** Only same-origin application paths may be used after authentication. */

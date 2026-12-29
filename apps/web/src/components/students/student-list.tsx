@@ -4,14 +4,20 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 
+import { SkeletonRows } from '@/components/skeletons/primitives'
+import { STUDENT_COLUMNS } from '@/components/skeletons/staff'
 import { Banner, Button, Card, cellLinkClass, fieldClass, PageHeader } from '@/components/ui'
 import { Drawer, OneTimeSecretDialog, StudentForm } from './student-ui'
 import { api, ApiError } from '@/lib/auth'
 import type { Catalogs, Student, StudentListResponse, StudentPayload } from '@/lib/students'
 
 export function StudentList({ initialQuery }: { initialQuery: string }) {
-  const [items, setItems] = useState<Student[]>([])
+  const [items, setItems] = useState<Student[] | null>(null)
   const [catalogs, setCatalogs] = useState<Catalogs>({
+    provinces: [],
+    districts: [],
+    faculties: [],
+    majors: [],
     cohorts: [],
     trainingSystems: [],
     priorityGroups: [],
@@ -36,6 +42,10 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
       const data = await api<StudentListResponse>(`/students?${params.toString()}`)
       setItems(data.items)
       setCatalogs({
+        provinces: data.provinces,
+        districts: data.districts,
+        faculties: data.faculties,
+        majors: data.majors,
         cohorts: data.cohorts,
         trainingSystems: data.trainingSystems,
         priorityGroups: data.priorityGroups,
@@ -173,15 +183,25 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
               </tr>
             </thead>
             <tbody>
-              {items.length === 0 ? (
+              {!items && !error ? (
+                <SkeletonRows columns={STUDENT_COLUMNS} rows={10} cellClass="p-3" />
+              ) : null}
+              {items?.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="p-6 text-center text-muted">
                     Không có sinh viên phù hợp.
                   </td>
                 </tr>
               ) : (
-                items.map((student) => (
-                  <tr key={student.id} className="border-t border-line">
+                items?.map((student) => (
+                  <tr
+                    key={student.id}
+                    className="cursor-pointer border-t border-line hover:bg-brand-50"
+                    onClick={(event) => {
+                      if (!(event.target as HTMLElement).closest('a'))
+                        router.push(`/staff/students/${student.studentCode}`)
+                    }}
+                  >
                     <td data-label="MSSV" className="p-3 font-mono">
                       <Link
                         href={`/staff/students/${student.studentCode}`}

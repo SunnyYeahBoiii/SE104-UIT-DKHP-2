@@ -18,7 +18,10 @@ export const DEMO = {
   twoGroups: '24520004',
   /** Overpaid 500.000 đ in 20261; the credit is carried into 20262 (HP-11). */
   overpaid: '24520005',
-  /** Passed IT002TH, retakes theory alone: cancelled IT002.P21, registered IT002.P22 (81.000 đ). */
+  /**
+   * Failed IT002, passed IT002TH; DK-12 still requires the pair. Cancelled IT002.P21 with its group,
+   * registered IT002.P22 with its group: 81.000 đ LT retake + 37.000 đ TH improvement.
+   */
   retakeReregistered: '24520009',
   /** K19 CQUI filler; the only student in the full CS106.P21 class. */
   fullClass: '24520006',
@@ -30,7 +33,7 @@ export const DEMO = {
   recalculated: '24520013',
   /** K19 CLC filler; the student in SE104.P23 (language EN). */
   clcStudent: '24520014',
-  /** K18, improves SE113: 81.000 đ preview. */
+  /** K18, improves SE113 together with a first attempt at SE113TH: 118.000 đ preview. */
   improvement: '23520003',
   /** K20 CLC; deliberately no fee schedule (the missing-schedule warning). */
   missingFeeSchedule: '25520001',

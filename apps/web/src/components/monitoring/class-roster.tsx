@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react'
 
+import { Line, SkeletonRows } from '@/components/skeletons/primitives'
+import { ROSTER_COLUMNS } from '@/components/skeletons/staff'
 import { Banner, buttonClass, Card, PageHeader } from '@/components/ui'
 import { api } from '@/lib/auth'
 import type { RosterResponse } from '@/lib/monitor'
@@ -13,7 +15,9 @@ const TD = 'px-3 py-2 text-sm text-ink'
 export function ClassRoster({ termCode, sectionCode }: { termCode: string; sectionCode: string }) {
   const [roster, setRoster] = useState<RosterResponse | null>(null)
   const [includeCancelled, setIncludeCancelled] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(
+    termCode ? '' : 'Đường dẫn thiếu mã học kỳ. Hãy mở lớp từ trang Theo dõi đăng ký.',
+  )
 
   useEffect(() => {
     if (!termCode) return
@@ -47,10 +51,14 @@ export function ClassRoster({ termCode, sectionCode }: { termCode: string; secti
           </>
         }
         description={
-          <>
-            {roster?.section.courseCode ?? '—'} · {roster?.section.courseName ?? ''} · sĩ số{' '}
-            {roster?.section.capacity ?? '—'} · đã đăng ký {roster?.section.enrolledCount ?? '—'}
-          </>
+          roster ? (
+            <>
+              {roster.section.courseCode} · {roster.section.courseName} · sĩ số{' '}
+              {roster.section.capacity} · đã đăng ký {roster.section.enrolledCount}
+            </>
+          ) : error ? null : (
+            <Line className="w-80" />
+          )
         }
         actions={
           <>
@@ -90,6 +98,7 @@ export function ClassRoster({ termCode, sectionCode }: { termCode: string; secti
               </tr>
             </thead>
             <tbody>
+              {!roster && !error ? <SkeletonRows columns={ROSTER_COLUMNS} rows={10} /> : null}
               {(roster?.rows ?? []).map((row) => (
                 <tr key={`${row.studentCode}-${row.status}`} className="border-t border-line">
                   <td data-label="STT" className={`${TD} tabular`}>
@@ -117,7 +126,7 @@ export function ClassRoster({ termCode, sectionCode }: { termCode: string; secti
               ))}
             </tbody>
           </table>
-          {(roster?.rows ?? []).length === 0 ? (
+          {roster?.rows.length === 0 ? (
             <p className="p-4 text-sm text-muted">Không có dòng nào để hiển thị.</p>
           ) : null}
         </div>

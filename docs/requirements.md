@@ -70,7 +70,7 @@ Có ba vai trò. Tài khoản Phòng Đào tạo và Phòng Tài vụ là dữ l
 
 | Mã | Quy tắc | Nguồn |
 |---|---|---|
-| QV-01 | Chỉ Phòng Đào tạo được tạo, sửa, xoá hồ sơ sinh viên, đối tượng ưu tiên và khoá tuyển sinh. | Mở rộng |
+| QV-01 | Chỉ Phòng Đào tạo được tạo, sửa hồ sơ sinh viên, đối tượng ưu tiên và khoá tuyển sinh; đối tượng ưu tiên có thể xóa khi chưa được sử dụng. | Mở rộng |
 | QV-02 | Sinh viên chỉ đọc và thao tác trên dữ liệu của chính mình. | Mở rộng |
 | QV-03 | Mọi command (thao tác ghi) đều được ghi vào nhật ký kiểm toán chỉ ghi thêm: người làm, vai trò, thời điểm, dữ liệu vào, kết quả. | Mở rộng |
 | QV-04 | Khi tài khoản đã đăng nhập nhưng không có quyền truy cập URL hoặc thao tác, API trả 403 và không ghi dữ liệu. Web chuyển người dùng về trang chính của vai trò hiện tại. | ADR-0032 |
@@ -81,12 +81,12 @@ Có ba vai trò. Tài khoản Phòng Đào tạo và Phòng Tài vụ là dữ l
 |---|---|---|
 | HS-02 | Phòng Đào tạo chọn và lưu tất cả các diện ưu tiên của sinh viên. Hồ sơ, tính học phí và BM7 chỉ áp dụng một diện có độ ưu tiên cao nhất. Nếu nhiều diện cùng có độ ưu tiên cao nhất, chọn diện có tỉ lệ giảm lớn nhất trong nhóm đó. Không cộng dồn. Phòng Đào tạo thêm, sửa, xoá đối tượng ưu tiên nhưng không xoá được đối tượng đang có sinh viên. Thay đổi tỉ lệ chỉ áp dụng cho khoản nợ phát sinh sau đó (HP-06). | QĐ1, ADR-0024 |
 | HS-09 | Dữ liệu nền chỉ đọc được nạp sẵn gồm hệ đào tạo (`CQUI`, `CTTT`, `CLC`, `CNTN`, `BCU`, `VB2CQ`, `LTĐH`…), năm học và học kỳ, khoa, ngành học, tỉnh, huyện, giảng viên, phòng học, môn đã học và điểm học phần của sinh viên, tài khoản Phòng Đào tạo và Phòng Tài vụ. | Mở rộng, ADR-0019, ADR-0026 |
-| HS-11 | Hồ sơ sinh viên gồm các trường BM1 theo HS-18. Phòng Đào tạo thêm, sửa, xoá hồ sơ từng cái một. Sinh viên có hồ sơ được coi là đang học. | QĐ1, Mở rộng |
+| HS-11 | Hồ sơ sinh viên gồm các trường BM1 theo HS-18. Phòng Đào tạo thêm, sửa hồ sơ từng cái một. Sinh viên có hồ sơ được coi là đang học. | QĐ1, Mở rộng |
 | HS-12 | Mã số sinh viên là duy nhất và không sửa được sau khi tạo. Hồ sơ sinh viên không có thao tác Xóa trên giao diện và API để bảo toàn tài khoản, đăng ký, công nợ và lịch sử. | Mở rộng, ADR-0033 |
 | HS-13 | Tạo hồ sơ thì tạo luôn tài khoản sinh viên trong cùng giao dịch, tên đăng nhập là mã số sinh viên, mật khẩu ban đầu ngẫu nhiên hiện một lần duy nhất cho Phòng Đào tạo. Phòng Đào tạo đặt lại mật khẩu bằng cùng cơ chế sinh mật khẩu tạm thời. Sinh viên bắt buộc đổi mật khẩu ở lần đăng nhập kế tiếp. Hồ sơ không bị xóa nên tài khoản cũng được giữ nguyên. | Mở rộng, ADR-0033 |
 | HS-14 | Sửa khoá, hệ đào tạo hoặc đối tượng ưu tiên của sinh viên thì tính lại học phí (HP-12). Các dòng đăng ký đã có giữ nguyên, kể cả khi khác hệ mới: DK-19 chỉ xét lúc đăng ký. | Mở rộng |
 | HS-15 | Phòng Đào tạo thêm và sửa khóa tuyển sinh. Không có thao tác Xóa khóa. | Mở rộng, ADR-0033 |
-| HS-16 | Danh mục tỉnh, huyện được nạp sẵn bằng seed và chỉ đọc. Mỗi huyện thuộc một tỉnh và có thông tin về diện vùng sâu, vùng xa. Khi lập hoặc sửa hồ sơ, Phòng Đào tạo chọn tỉnh rồi chọn huyện thuộc tỉnh đó. Hệ thống chỉ chấp nhận cặp tỉnh, huyện hợp lệ. Đổi quê quán không tự thay đổi đối tượng ưu tiên. | BM1, QĐ1, ADR-0024 |
+| HS-16 | Danh mục tỉnh, huyện là dữ liệu mẫu tĩnh trong repo, dùng chung cho seed và API, chỉ đọc. Mỗi huyện thuộc một tỉnh và có thông tin về diện vùng sâu, vùng xa. Khi lập hoặc sửa hồ sơ, Phòng Đào tạo chọn tỉnh rồi chọn huyện thuộc tỉnh đó. Hệ thống chỉ chấp nhận cặp tỉnh, huyện hợp lệ. Đổi quê quán không tự thay đổi đối tượng ưu tiên. | BM1, QĐ1, ADR-0024 |
 | HS-17 | Danh mục khoa và ngành học được nạp sẵn và chỉ đọc. Mỗi khoa có thể có nhiều ngành, mỗi ngành thuộc một khoa. Khi lập hồ sơ, Phòng Đào tạo chọn khoa rồi chọn một ngành thuộc khoa đó cho sinh viên. | BM1, QĐ1 |
 | HS-18 | Hồ sơ sinh viên BM1 gồm MSSV, họ tên, ngày sinh, giới tính, email, quê quán (tỉnh, huyện), khoa, ngành, khóa tuyển sinh, hệ đào tạo và các đối tượng ưu tiên được chọn. Bộ dữ liệu mẫu được nạp như dữ liệu nhận từ hệ thống khác. Phòng Đào tạo thêm và sửa các trường này, trừ MSSV. | BM1, QĐ1, ADR-0030 |
 | HS-19 | Bấm vào một dòng trong danh sách sinh viên để mở trang chi tiết theo MSSV. Bên dưới hồ sơ BM1, hiển thị toàn bộ phiếu đăng ký theo từng học kỳ. Mỗi nhóm có tên học kỳ, trạng thái chốt phiếu, danh sách môn, tín chỉ và trạng thái từng dòng đăng ký. Bỏ tab Nhật ký trên trang chi tiết và giữ nguyên nhật ký kiểm toán của hệ thống. | Biên bản họp, ADR-0031 |
@@ -107,9 +107,9 @@ Có ba vai trò. Tài khoản Phòng Đào tạo và Phòng Tài vụ là dữ l
 | DT-11 | Nhóm thực hành là con của một lớp LT có môn TH đi kèm, mã là mã lớp LT thêm `.n` (n ≥ 1, không cần liên tiếp, không giới hạn số nhóm). Lớp LT có nhóm thực hành ghi một hình thức thực hành, áp cho mọi nhóm con, không trộn. HT1 (`SCHEDULED`): mỗi nhóm có buổi học cố định. HT2 (`SELF_SCHEDULED`): nhóm không có buổi học, giảng viên và sinh viên tự hẹn lịch ngoài hệ thống. Mỗi nhóm có sĩ số riêng, không phụ thuộc sĩ số lớp LT. Hình thức thực hành chỉ sửa được khi học kỳ ở `PREPARATION`. | Mở rộng, ADR-0002 |
 | DT-12 | Lớp của môn TH đứng riêng là lớp thường: có buổi học, không có hình thức thực hành, không có lớp cha, mã giữ nguyên (ví dụ `CE119.Q11.1`). | Mở rộng, ADR-0002 |
 | DT-13 | Phòng Đào tạo thêm và sửa chương trình học BM3 và các dòng môn học. Mỗi dòng gắn một môn học với học kỳ đề xuất và ghi chú tùy chọn. Không có thao tác Xóa chương trình. | BM3, QĐ3, ADR-0025, ADR-0033 |
-| DT-14 | Mỗi ngành có một chương trình học dùng chung cho mọi khoá tuyển sinh và hệ đào tạo. Khoa được xác định từ ngành. Hệ thống từ chối tạo chương trình thứ hai cho cùng một ngành. | BM3, ADR-0025 |
+| DT-14 | Mỗi bộ ngành × khóa tuyển sinh × hệ đào tạo có tối đa một chương trình. Khoa được xác định từ ngành. Bản BM3 theo kỳ được lưu khi chốt BM2 và có thể tra cứu về sau. | BM3, ADR-0025 |
 | DT-15 | Phòng Đào tạo tham khảo BM3 khi tự lập tệp Excel thời khoá biểu cho BM4. Hệ thống không tự đề xuất môn mở, cảnh báo hay từ chối tệp vì khác BM3. Việc sửa BM3 không thay đổi các môn đã mở. | QĐ3, BM4, ADR-0025 |
-| DT-16 | Trong mục Chương trình học, Phòng Đào tạo dùng thẻ Danh sách môn học (BM2) để tra cứu, thêm, sửa và xoá môn. Mỗi môn có mã, tên, loại LT/TH, số tiết và tín chỉ tính theo DT-02. Phòng Đào tạo được thiết lập môn TH đi kèm, môn tương đương và điều kiện tiên quyết. | BM2, QĐ2, ADR-0026 |
+| DT-16 | Trong mục Chương trình học, Phòng Đào tạo dùng thẻ Danh sách môn học (BM2) để tra cứu, thêm và sửa môn. Mỗi môn có mã, tên, loại LT/TH, số tiết và tín chỉ tính theo DT-02. Phòng Đào tạo được thiết lập môn TH đi kèm, môn tương đương và điều kiện tiên quyết. | BM2, QĐ2, ADR-0026 |
 | DT-17 | Không có nút Xóa môn và API không cung cấp thao tác Xóa. Môn, lớp, đăng ký và kết quả học tập liên quan luôn được giữ nguyên. | ADR-0026, ADR-0033 |
 | DT-18 | Phòng Đào tạo chốt danh mục môn, môn đi kèm, tương đương và tiên quyết trước khi học kỳ bắt đầu Đăng ký. Sau đó mọi thay đổi chỉ áp dụng cho học kỳ mở sau; môn mở, tín chỉ và điều kiện xét đăng ký của học kỳ đang chạy không đổi. | BM2, QĐ2, ADR-0026 |
 
@@ -165,12 +165,12 @@ Có ba vai trò. Tài khoản Phòng Đào tạo và Phòng Tài vụ là dữ l
 | DK-10 | Thứ tự kiểm tra cho mỗi lớp khi đăng ký: DK-02 → DK-03 → DK-19 → DK-04 → DK-11 → DK-05 → DK-07 → DK-08 → DK-09. Lỗi trả về là lỗi đầu tiên gặp phải của lớp đó. Giành chỗ (DK-09) luôn làm cuối cùng. | Mở rộng |
 | DK-11 | Học phần có LT và TH đi kèm phải đăng ký đủ lớp LT và một nhóm TH trong cùng lượt. API từ chối request chỉ có một phần, kể cả sinh viên đã Đạt LT. Hai phần vẫn là hai dòng đăng ký riêng để giữ sĩ số, lịch và điểm. Hủy một phần hủy phần còn lại. Môn TH đứng riêng đăng ký độc lập. | Mở rộng, ADR-0002, ADR-0028 |
 | DK-12 | Không có ngoại lệ đăng ký riêng nhóm TH của học phần có LT đi kèm. Sinh viên đã Đạt LT vẫn phải đăng ký lại LT nếu muốn đăng ký nhóm TH. | Mở rộng, ADR-0028 |
-| DK-21 | Khi chọn lớp LT, các lớp khác của cùng môn bị ẩn. Nếu LT có một nhóm TH thì web tự chọn nhóm đó; nếu có nhiều nhóm, sinh viên phải chọn một nhóm. Chọn nhóm TH tự chọn LT. Sau khi chọn một nhóm, nhóm khác bị ẩn hoặc vô hiệu hóa. API kiểm tra cặp LT–TH tương ứng. | Biên bản họp, ADR-0028 |
+| DK-21 | Khi chọn lớp LT, các lớp khác của cùng môn bị ẩn. Sinh viên luôn phải tự chọn đúng một nhóm TH của lớp LT đó, kể cả khi chỉ có một nhóm; web không tự chọn thay và khoá nút Đăng ký cho đến khi đủ cặp. Chỉ chọn được nhóm TH sau khi đã chọn lớp LT cha. Sau khi chọn một nhóm, nhóm khác bị ẩn hoặc vô hiệu hóa. Bỏ chọn một bên thì bỏ chọn cả cặp. Lớp LT của môn có TH nhưng chưa mở nhóm nào thì không chọn được và web nêu lý do. API kiểm tra cặp LT–TH tương ứng theo dữ liệu lớp cha. | Biên bản họp, ADR-0028 |
 | DK-13 | Không có thao tác đổi lớp. Muốn sang lớp khác thì huỷ rồi đăng ký lại; chỗ cũ được trả ngay khi huỷ. | Mở rộng |
 | DK-14 | Huỷ lớp chỉ trong đợt đăng ký. Dòng đã huỷ không tạo lần học. | Mở rộng |
 | DK-15 | Hết giai đoạn Điều chỉnh, mọi phiếu tự chốt: dòng `REGISTERED` thành `FINALIZED`. Sau khi chốt không có rút môn. | Mở rộng |
 | DK-16 | Hình thức học được suy ra tự động lúc đăng ký: kết quả hiện hành là Không đạt → Học lại. Kết quả hiện hành là Đạt → Cải thiện. Còn lại → Lần đầu (kể cả học vượt). Không có môn tự do. | Mở rộng |
-| DK-18 | Sinh viên gửi được nhiều lớp trong một lượt đăng ký. Mỗi lớp được xét và giành chỗ độc lập, theo thứ tự trong lượt: lớp này không đạt không làm lớp khác bị từ chối. Cặp LT–TH là một đơn vị ràng buộc và chỉ ghi nhận khi đủ cả hai phần. Kết quả trả về theo từng lớp, kèm lý do. Nếu toàn bộ lựa chọn thành công, web hiện Sonner xanh; nếu có lỗi, web hiện dialog giữa màn hình với các lỗi đỏ, còn lớp hợp lệ vẫn được giữ chỗ. | Mở rộng, ADR-0029 |
+| DK-18 | Sinh viên gửi được nhiều lớp trong một lượt đăng ký. Mỗi lớp được xét và giành chỗ độc lập, theo thứ tự trong lượt: lớp này không đạt không làm lớp khác bị từ chối. Cặp LT–TH là một đơn vị ràng buộc và chỉ ghi nhận khi đủ cả hai phần. Kết quả trả về theo từng lớp, kèm lý do; lỗi hệ thống ở một lớp hoặc cặp không làm mất kết quả của các lớp khác. Nếu toàn bộ lựa chọn thành công, web hiện Sonner xanh; nếu có lỗi, web hiện dialog giữa màn hình liệt kê từng lớp, lớp lỗi màu đỏ và lớp đã giữ chỗ màu xanh. | Mở rộng, ADR-0029 |
 
 ## 6. Kết quả học tập (dữ liệu nền)
 
@@ -230,7 +230,7 @@ Xem [ADR-0011](./adr/0011-sepay-voi-ma-thanh-toan-tat-dinh.md).
 | NFR-01 | Chịu được 1000 người dùng đồng thời trong đợt đăng ký, 80–90% là đọc. |
 | NFR-02 | p95 thời gian phản hồi < 500 ms và 0 lỗi 5xx ở bài k6 1000 VU. |
 | NFR-03 | Tính đúng dưới tranh chấp: không bao giờ vượt sĩ số, vượt tín chỉ tối đa, trùng lịch hay trùng môn trong một phiếu, dù sinh viên gửi song song bao nhiêu request (xem [ADR-0005](./adr/0005-chien-luoc-dong-thoi-khi-dang-ky.md)). |
-| NFR-04 | Request ghi quan trọng (đăng ký, huỷ, thu tiền) có khoá chống lặp: gửi lại cùng khoá trả cùng kết quả. |
+| NFR-04 | Request ghi quan trọng (đăng ký, huỷ, thu tiền) có khoá chống lặp: gửi lại cùng khoá trả cùng kết quả. Riêng đăng ký và huỷ, lỗi tạm thời (5xx, 429) không được lưu, nên gửi lại cùng khoá sẽ xử lý lại. |
 | NFR-05 | Giới hạn tần suất theo sinh viên cho API đăng ký, và theo tài khoản/IP cho đăng nhập. |
 | NFR-06 | Giao diện sinh viên mobile-first: rộng tối thiểu 360 px, không cuộn ngang, vùng chạm ≥ 44 px. QR có nút lưu ảnh, và các nút sao chép số tài khoản, số tiền, nội dung chuyển khoản. |
 | NFR-07 | Giao diện nhân viên desktop-first nhưng dùng được trên di động. Bảng rộng cuộn ngang trong khung riêng của bảng. |

@@ -3,6 +3,8 @@
 import { AlertTriangle, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
+import { SkeletonRows } from '@/components/skeletons/primitives'
+import { COHORT_COLUMNS, GROUP_COLUMNS } from '@/components/skeletons/staff'
 import { api, ApiError } from '@/lib/auth'
 import { Banner, Button, Card, Field, Input, Modal, PageHeader, tabClass, tabListClass } from './ui'
 
@@ -146,7 +148,7 @@ export function AcademicCatalog() {
     }
   }
 
-  const remove = async (kind: 'priorityGroup' | 'cohort', id: number) => {
+  const remove = async (kind: 'priorityGroup', id: number) => {
     const path = kind === 'priorityGroup' ? 'priority-groups' : 'cohorts'
     try {
       await api(`/academic-catalog/${path}/${id}`, { method: 'DELETE' })
@@ -160,13 +162,6 @@ export function AcademicCatalog() {
   const duplicates = catalog.priorityGroups.filter((group) => group.duplicatePriority)
   const groupDeletionReason = (group: PriorityGroup) =>
     group.studentCount > 0 ? `Đang có ${group.studentCount} sinh viên thuộc đối tượng này.` : ''
-  const cohortDeletionReason = (cohort: Cohort) => {
-    const reasons: string[] = []
-    if (cohort.studentCount > 0) reasons.push(`${cohort.studentCount} sinh viên`)
-    if (cohort.feeScheduleCount > 0) reasons.push(`${cohort.feeScheduleCount} bảng phí`)
-    if (cohort.registrationSlotCount > 0) reasons.push(`${cohort.registrationSlotCount} khung giờ`)
-    return reasons.length ? `Đang có ${reasons.join(', ')}.` : ''
-  }
 
   return (
     <div className="space-y-4 lg:space-y-6">
@@ -186,7 +181,6 @@ export function AcademicCatalog() {
       />
 
       {error && !drawer ? <Banner tone="danger">{error}</Banner> : null}
-      {loading ? <p className="text-sm text-muted">Đang tải…</p> : null}
 
       {duplicates.length > 0 ? (
         <Banner tone="warning">
@@ -234,6 +228,7 @@ export function AcademicCatalog() {
                 </tr>
               </thead>
               <tbody>
+                {loading ? <SkeletonRows columns={GROUP_COLUMNS} rows={6} cellClass={TD} /> : null}
                 {catalog.priorityGroups.map((group) => {
                   const reason = groupDeletionReason(group)
                   return (
@@ -292,8 +287,8 @@ export function AcademicCatalog() {
                 </tr>
               </thead>
               <tbody>
+                {loading ? <SkeletonRows columns={COHORT_COLUMNS} rows={5} cellClass={TD} /> : null}
                 {catalog.cohorts.map((cohort) => {
-                  const reason = cohortDeletionReason(cohort)
                   return (
                     <tr key={cohort.id} className="border-t border-line">
                       <td data-cell="title" className={TD}>
@@ -319,15 +314,6 @@ export function AcademicCatalog() {
                             onClick={() => openCohort(cohort)}
                           >
                             <Pencil size={16} /> Sửa
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            aria-label={`Xoá khoá ${cohort.code}`}
-                            title={reason || 'Xoá khoá'}
-                            disabled={Boolean(reason)}
-                            onClick={() => void remove('cohort', cohort.id)}
-                          >
-                            <Trash2 size={16} /> Xoá
                           </Button>
                         </div>
                       </td>

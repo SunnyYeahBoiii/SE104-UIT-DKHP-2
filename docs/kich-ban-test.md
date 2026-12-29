@@ -25,7 +25,7 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | 24520004 | Thuộc hai nhóm ưu tiên, áp mức 70% |
 | 24520005 | Dư 500.000 đ chuyển từ kỳ trước |
 | 24520006 | Lớp CS106.P21 đã đầy |
-| 24520009 | Học lại IT002, dự kiến 81.000 đ |
+| 24520009 | Học lại IT002 kèm nhóm TH, dự kiến 118.000 đ |
 | 24520010 | Học lại hè IT003 |
 | 24520011 | Quá hạn 5.000.000 đ kỳ 20261 |
 | 24520013 | Xem trước khi đổi hệ CQUI → CLC; có lớp không có lịch cố định |
@@ -67,7 +67,7 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | ID | Tài khoản | Bước | Kết quả mong đợi | KQ |
 |---|---|---|---|---|
 | B01 📱 | 24520001 | Mở **Đăng ký** (`/student/registration`) | Heading "Đăng ký học phần", thông báo "Bạn đang trong khung giờ đăng ký" | |
-| B02 📱 | 24520001 | Bấm "Chọn lớp SE121.P21" và "Chọn lớp CE119.P21.1", rồi bấm **Đăng ký 2 lớp** | Hai kết quả đều OK; hai lớp hiện trong phiếu đăng ký | |
+| B02 📱 | 24520001 | Bấm "Chọn lớp SE121.P21" và "Chọn lớp CE119.P21.1", rồi bấm **Đăng ký 2 lớp** | Thông báo xanh "Đã đăng ký 2 lớp."; hai lớp hiện trong phiếu đăng ký | |
 | B03 📱 | 24520001 | Bấm "Huỷ lớp SE121.P21" → dialog **Huỷ lớp** → **Xác nhận huỷ** | SE121.P21 chuyển sang danh sách đã huỷ | |
 | B04 | 24520001 | Bật bộ lọc **Không trùng lịch** | Nút ở trạng thái bật; các lớp trùng giờ với phiếu bị ẩn | |
 | B05 | 24520001 | Bấm **In phiếu đăng ký (BM5)** | Mở BM5, có MSSV 24520001 và dòng SE104.P21 | |
@@ -76,6 +76,9 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | B08 | 24520014 | Xem lớp SE104.P23 | Lớp hiện là lớp tiếng Anh, đăng ký được theo hệ CLC | |
 | B09 | 23520003 | Đăng ký SE113 | Ghi nhận là học cải thiện | |
 | B10 | 24520001 | Chọn 2 lớp trùng giờ, bấm đăng ký | Báo trùng lịch, lớp trùng không vào phiếu | |
+| B11 📱 | 24520001 | Chọn lớp LT IT002.P21 (chỉ có một nhóm TH) | IT002.P22 bị ẩn; nhóm IT002.P21.1 **không** tự được chọn; nút Đăng ký bị khoá và nhắc "Chọn nhóm TH cho IT002.P21." | |
+| B12 📱 | 24520001 | Chọn tiếp IT002.P21.1, rồi bấm lại IT002.P21.1 | Lần đầu nút Đăng ký mở; lần sau bỏ chọn cả LT và TH | |
+| B13 | 24520001 | Gửi một lượt có lớp vừa đầy và một lớp hợp lệ | Hộp thoại "Đăng ký được 1/2 lớp" liệt kê từng lớp: lớp giữ được chỗ màu xanh, lớp lỗi màu đỏ kèm lối ra | |
 
 ## C. Sinh viên — Lịch học
 
@@ -96,7 +99,7 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | D04 | 24520011 | Sao chép nội dung chuyển khoản | Hiện trạng thái chờ tiền về | |
 | D05 | 24520002 | Chọn kỳ 20261 | Giảm 12.000.000 đ, đã đóng 3.000.000 đ, còn 0 đ | |
 | D06 | 24520005 | Chọn kỳ 20262 | Hiện riêng 500.000 đ có từ kỳ trước | |
-| D07 | 24520009 | Chọn kỳ 20262 | Chỉ tính lớp IT002 còn hiệu lực, dự kiến 81.000 đ | |
+| D07 | 24520009 | Chọn kỳ 20262 | Chỉ tính cặp IT002/IT002TH còn hiệu lực, dự kiến 118.000 đ | |
 | D08 | 24520011 | Chọn kỳ 20261 | Banner quá hạn, hạn 31/10/2026 | |
 | D09 | 24520004 | Chọn kỳ 20261 | Một mức giảm 70%, không cộng dồn | |
 | D10 | 25520001 | Chọn kỳ 20262 | Chờ bảng phí, không có QR | |
@@ -110,12 +113,12 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | E01 | Mở **Tổng quan** (`/staff`) | Heading "Tổng quan", dòng thời gian học kỳ, thẻ "Lớp đầy"; việc cần làm có "lớp đã đầy". Cảnh báo thiếu giá dành cho Tài vụ | |
 | E02 | **Sinh viên** → **Thêm sinh viên**: điền MSSV mới, Họ tên, Email, Khoá "K20 · 2025", Hệ "CQUI · Chính quy", **Lưu** | Dialog "Mật khẩu ban đầu" hiện **một lần**; nút **Đóng** bị khoá tới khi tick "Tôi đã lưu" | |
 | E03 | Đăng xuất, đăng nhập bằng MSSV vừa tạo + mật khẩu tạm | Bị chuyển sang "Đặt mật khẩu mới" | |
-| E04 | Đăng nhập lại `pdt.hang`, gõ `24520001` ở ô topbar "Tìm sinh viên theo MSSV" + Enter | Mở `/staff/students/24520001`, heading "Nguyễn Minh An"; có tab "Phiếu đăng ký" và "Nhật ký" | |
-| E05 | Ở hồ sơ 24520001, rê chuột vào **Xoá hồ sơ** | Nút bị khoá, tooltip "Đã có phiếu đăng ký" | |
-| E06 | Mở hồ sơ sinh viên tạo ở E02 → **Xoá hồ sơ** | Dialog "Xoá hồ sơ" bắt "Gõ lại MSSV để xác nhận"; gõ đúng mới xoá được | |
+| E04 | Đăng nhập lại `pdt.hang`, gõ `24520001` ở ô topbar "Tìm sinh viên theo MSSV" + Enter | Mở `/staff/students/24520001`, heading "Nguyễn Minh An"; hồ sơ BM1 và phiếu đăng ký theo học kỳ hiển thị cùng trang | |
+| E05 | Ở hồ sơ 24520001, kiểm tra thao tác | Có Sửa hồ sơ và Đặt lại mật khẩu; không có nút Xóa | |
+| E06 | Mở hồ sơ sinh viên tạo ở E02 → **Sửa hồ sơ** | MSSV bị khóa; cập nhật được ngày sinh, giới tính, tỉnh/huyện và khoa/ngành | |
 | E07 | **Đối tượng ưu tiên và khoá** (`/staff/groups`) | Hai tab "Đối tượng ưu tiên" và "Khoá tuyển sinh". Dòng "Con liệt sĩ" có 80%, nút **Xoá** bị khoá | |
 | E08 | Bấm **Sửa** Con liệt sĩ | Có ghi chú "Không hồi tố. Chỉ áp cho khoản nợ phát sinh sau khi lưu." | |
-| E09 | Tab Khoá tuyển sinh | Nút Xoá khoá K18 bị khoá (đã có sinh viên) | |
+| E09 | Tab Khoá tuyển sinh | Có nút Sửa; không có nút Xóa khóa | |
 | E10 | **Thêm đối tượng**: Mã mới, Tên "Nhóm cảnh báo", Tỉ lệ giảm 30, Độ ưu tiên trùng với nhóm có sẵn (vd 40), **Lưu** | Chỉ **cảnh báo** "Cùng độ ưu tiên…", vẫn lưu được; dòng hiện 30%. Xoá đi được | |
 | E11 | **Thêm khoá**: Mã mới, Năm nhập học 2027 → Lưu; Sửa thành 2028; Xoá | Thêm/sửa/xoá đều được với khoá chưa có sinh viên | |
 | E12 | **Thời khoá biểu và lớp** (`/staff/sections`), kỳ 20263 (Chuẩn bị) | Ba tab "Môn mở", "Lớp học phần", "Lịch tổng". Sửa được "Tín chỉ IT003" ngay trong ô | |

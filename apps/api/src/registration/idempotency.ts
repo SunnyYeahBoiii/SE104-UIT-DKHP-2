@@ -47,7 +47,11 @@ export class RegistrationIdempotency implements OnModuleDestroy {
     return `dkhp:idem:${scope}:${userId}:${key}`
   }
 
-  /** Replaying a key returns the original result, including the original error. */
+  /**
+   * Replaying a key returns the original result, including the original business error. A 5xx or 429
+   * decided nothing, so register/cancel release the key and a retry runs again: the form lock and the
+   * unique index stop a double write. Payments have no such net and keep replaying the failure.
+   */
   async run<T>(
     scope: 'register' | 'cancel' | 'payment',
     userId: number,
@@ -76,10 +80,10 @@ export class RegistrationIdempotency implements OnModuleDestroy {
       for (let attempt = 0; attempt < 100; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 50))
         const value = await this.redis.get(name)
-        if (value) {
-          const stored = JSON.parse(value) as Stored<T>
-          if (!isPending(stored)) return this.replay(stored)
-        }
+        // The owner failed transiently and released the key: compete for it again.
+        if (!value) return this.run(scope, userId, key, work)
+        const stored = JSON.parse(value) as Stored<T>
+        if (!isPending(stored)) return this.replay(stored)
       }
       throw new HttpException(
         { code: 'REQUEST_IN_PROGRESS', message: 'Thao tác trước đang xử lý. Vui lòng thử lại.' },
@@ -87,25 +91,30 @@ export class RegistrationIdempotency implements OnModuleDestroy {
       )
     }
 
+    let value: T
     try {
-      const value = await work()
-      await this.redis.set(
-        name,
-        JSON.stringify({ ok: true, value } satisfies Stored<T>),
-        'EX',
-        IDEMPOTENCY_TTL_SECONDS,
-      )
-      return value
+      value = await work()
     } catch (error) {
       const failure = errorResponse(error)
-      await this.redis.set(
-        name,
-        JSON.stringify({ ok: false, ...failure } satisfies Stored<T>),
-        'EX',
-        IDEMPOTENCY_TTL_SECONDS,
-      )
+      if (scope !== 'payment' && (failure.status >= 500 || failure.status === 429))
+        await this.redis.del(name)
+      else
+        await this.redis.set(
+          name,
+          JSON.stringify({ ok: false, ...failure } satisfies Stored<T>),
+          'EX',
+          IDEMPOTENCY_TTL_SECONDS,
+        )
       throw error
     }
+    // Outside the try: the work is committed, so a Redis hiccup here must not be stored as its failure.
+    await this.redis.set(
+      name,
+      JSON.stringify({ ok: true, value } satisfies Stored<T>),
+      'EX',
+      IDEMPOTENCY_TTL_SECONDS,
+    )
+    return value
   }
 
   /** NFR-05: a fixed window per student; counted only on real work, never on idempotent replays. */

@@ -1,3 +1,4 @@
+import { readTermCatalog } from '../academics/course-catalog'
 import { HttpException, Injectable, NotFoundException } from '@nestjs/common'
 
 import { ReceivingAccountService } from '../finance/receiving-account.service'
@@ -12,7 +13,7 @@ import {
   type Term,
 } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import { activeLines, bestPolicy, lockedRates, quote } from './credit-pricing'
+import { activeLines, bestPolicy, lockedRates, pricedLines, quote } from './credit-pricing'
 import { recalculationReason, recalculationGroupOf, type ProfileFacts } from './recalculation'
 
 type Db = Prisma.TransactionClient | PrismaService
@@ -287,39 +288,6 @@ export class TuitionService {
     })
   }
 
-  /** HP-11: a negative previous-term balance becomes a DEBIT there and a CREDIT in the new term. */
-  async carryBalance(
-    db: Db,
-    term: Term,
-    previous: Term & { academicYear?: AcademicYear },
-    studentId: number,
-  ): Promise<void> {
-    const totals = await this.totals(db, studentId, previous.id)
-    const balance = totals.credits - totals.debits
-    if (balance <= 0n) return
-    const out = await db.ledgerEntry.create({
-      data: {
-        studentId,
-        termId: previous.id,
-        type: LedgerEntryType.BALANCE_CARRY_OUT,
-        direction: LedgerDirection.DEBIT,
-        amount: balance,
-        description: `Chuyển số dư có sang ${termName(term)}`,
-      },
-    })
-    await db.ledgerEntry.create({
-      data: {
-        studentId,
-        termId: term.id,
-        type: LedgerEntryType.BALANCE_CARRY_IN,
-        direction: LedgerDirection.CREDIT,
-        amount: balance,
-        description: `Số dư có chuyển từ ${termName(previous)}`,
-        relatedEntryId: out.id,
-      },
-    })
-  }
-
   private async totals(db: Db, studentId: number, termId: number): Promise<LedgerTotals> {
     const rows = await db.ledgerEntry.findMany({
       where: { studentId, termId },
@@ -372,11 +340,12 @@ export class TuitionService {
         include: { enrollments: activeLines },
       })
       if (!form || form.finalizedAt) continue
+      const lines = pricedLines(await readTermCatalog(this.prisma, term.id), form.enrollments)
       const before = await lockedRates(this.prisma, term.id, student)
       const after = await lockedRates(this.prisma, term.id, draft)
       const row = (rates: typeof before, policy: ReturnType<typeof bestPolicy>) => {
         const price = quote(
-          form.enrollments,
+          lines,
           rates ?? { theoryCreditRate: 0n, practiceCreditRate: 0n },
           policy?.rate ?? 0,
         )
@@ -490,9 +459,10 @@ export class TuitionService {
       }
     }
     const term = chosen.term
+    const catalog = await readTermCatalog(this.prisma, term.id)
     const entries = await this.prisma.ledgerEntry.findMany({
       where: { studentId: student.id, termId: term.id },
-      include: { enrollment: { include: { section: true, course: true } }, receipt: true },
+      include: { enrollment: { include: { section: true } }, receipt: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     })
     const form = await this.prisma.registrationForm.findUnique({
@@ -509,7 +479,9 @@ export class TuitionService {
         : !term.feeLockedAt && chosen.bm7.discountAmount > 0
           ? bestPolicy(student.priorityGroups.map((link) => link.priorityGroup))
           : null
-    const price = rates ? quote(form?.enrollments ?? [], rates, priority?.rate ?? 0) : null
+    const price = rates
+      ? quote(pricedLines(catalog, form?.enrollments ?? []), rates, priority?.rate ?? 0)
+      : null
     const preview =
       price && rates
         ? {
@@ -545,7 +517,7 @@ export class TuitionService {
         preview,
         pending,
         ledger: entries.map((entry): LedgerRow => {
-          const course = entry.enrollment?.course
+          const course = entry.enrollment ? catalog.course(entry.enrollment.courseId) : null
           const section = entry.enrollment?.section
           const description = entry.description ?? ''
           const group = recalculationGroupOf(description)

@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 
+import { DebtBody } from '@/components/skeletons/staff'
 import { Banner, Button, Card, cellLinkClass, fieldClass, Input, PageHeader } from '@/components/ui'
 import { PHASE_LABELS } from '@/lib/registration'
 import { api, ApiError } from '@/lib/auth'
@@ -65,6 +66,7 @@ export function DebtPage() {
         </form>
       </Card>
       {error ? <Banner tone="danger">{error}</Banner> : null}
+      {loading && !debt ? <DebtBody /> : null}
       {debt ? (
         <>
           <Card>

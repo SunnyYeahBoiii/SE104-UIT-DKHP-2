@@ -330,6 +330,12 @@ function registrations(terms: Map<string, TermInfo>): RegistrationSeed[] {
       registeredAt: at('2027-01-05', 9),
     },
     {
+      student: DEMO.improvement,
+      sectionCode: 'SE113.P21.1',
+      attempt: AttemptType.FIRST,
+      registeredAt: at('2027-01-05', 9),
+    },
+    {
       student: DEMO.retakeReregistered,
       sectionCode: 'IT002.P21',
       attempt: AttemptType.RETAKE,
@@ -339,8 +345,22 @@ function registrations(terms: Map<string, TermInfo>): RegistrationSeed[] {
     },
     {
       student: DEMO.retakeReregistered,
+      sectionCode: 'IT002.P21.1',
+      attempt: AttemptType.IMPROVEMENT,
+      registeredAt: at('2027-01-06', 8),
+      status: EnrollmentStatus.CANCELLED,
+      cancelledAt: at('2027-01-06', 9),
+    },
+    {
+      student: DEMO.retakeReregistered,
       sectionCode: 'IT002.P22',
       attempt: AttemptType.RETAKE,
+      registeredAt: at('2027-01-06', 10),
+    },
+    {
+      student: DEMO.retakeReregistered,
+      sectionCode: 'IT002.P22.1',
+      attempt: AttemptType.IMPROVEMENT,
       registeredAt: at('2027-01-06', 10),
     },
     {

@@ -6,6 +6,7 @@ import Link from 'next/link'
 import QRCode from 'qrcode'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { MyReceiptsSkeleton, QrSkeleton, TuitionSkeleton } from '@/components/skeletons/student'
 import { Banner, Button, Card, fieldClass } from '@/components/ui'
 import { api, ApiError } from '@/lib/auth'
 import { formatCountdown } from '@/lib/registration'
@@ -114,7 +115,9 @@ export function TuitionPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [now, setNow] = useState(() => Date.now())
-  const [receipts, setReceipts] = useState<ReceiptDetail[]>([])
+  const [receipts, setReceipts] = useState<ReceiptDetail[] | null>(null)
+  const [receiptsFailed, setReceiptsFailed] = useState(false)
+  const [qrFailed, setQrFailed] = useState(false)
   const [qr, setQr] = useState('')
   const [waiting, setWaiting] = useState(false)
   const [arrived, setArrived] = useState<number | null>(null)
@@ -166,7 +169,7 @@ export function TuitionPage() {
   useEffect(() => {
     void api<ReceiptDetail[]>('/tuition/receipts')
       .then(setReceipts)
-      .catch(() => undefined)
+      .catch(() => setReceiptsFailed(true))
   }, [])
 
   useEffect(() => {
@@ -182,9 +185,13 @@ export function TuitionPage() {
           tuitionQrPayload(payment.payment, payment.bm7.outstandingAmount, payment.paymentCode),
           { width: 240, margin: 1 },
         )
-        if (active) setQr(url)
+        if (!active) return
+        setQr(url)
+        setQrFailed(false)
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (active) setQrFailed(true)
+      })
     return () => {
       active = false
     }
@@ -227,8 +234,7 @@ export function TuitionPage() {
   const status = selected ? tuitionStatus(selected.bm7, selected.tuitionDeadline, now) : null
   const remaining = selected ? Date.parse(selected.tuitionDeadline) - now : 0
 
-  if (loading && !data)
-    return <p className="py-10 text-center text-sm text-muted">Đang tải học phí…</p>
+  if (loading && !data) return <TuitionSkeleton />
   if (error)
     return (
       <Banner tone="danger">
@@ -440,7 +446,9 @@ export function TuitionPage() {
                           unoptimized
                           className="aspect-square h-auto w-full max-w-60 bg-white p-2 md:max-w-48"
                         />
-                      ) : null}
+                      ) : qrFailed ? null : (
+                        <QrSkeleton />
+                      )}
                       <Button variant="secondary" onClick={saveQr} data-testid="tuition-qr-save">
                         <Download size={18} strokeWidth={1.5} />
                         Lưu ảnh QR
@@ -510,7 +518,7 @@ export function TuitionPage() {
                     }
                   >
                     Đã nhận {money(arrived)}.{' '}
-                    {receipts[0] ? `Phiếu thu ${receipts[0].number}. ` : ''}
+                    {receipts?.[0] ? `Phiếu thu ${receipts[0].number}. ` : ''}
                     {bm7.outstandingAmount <= 0 && data.student.email
                       ? `Email xác nhận sẽ gửi tới ${data.student.email}.`
                       : ''}
@@ -524,7 +532,13 @@ export function TuitionPage() {
       <section data-testid="tuition-receipts" className="order-5 min-w-0">
         <h2 className="mb-2 text-base font-semibold text-ink">Phiếu thu của tôi</h2>
         <Card flush className="divide-y divide-line">
-          {receipts.length === 0 ? (
+          {!receipts ? (
+            receiptsFailed ? (
+              <p className="px-4 py-4 text-sm text-muted">Không tải được phiếu thu.</p>
+            ) : (
+              <MyReceiptsSkeleton />
+            )
+          ) : receipts.length === 0 ? (
             <p className="px-4 py-4 text-sm text-muted">Chưa có phiếu thu nào.</p>
           ) : (
             receipts.map((receipt) => (
