@@ -3,6 +3,8 @@
 import { Printer, Search } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { Line } from '@/components/skeletons/primitives'
+import { CounterStudentSkeleton, ShiftReceiptsSkeleton } from '@/components/skeletons/staff'
 import { Banner, Button, Card, Field, fieldClass, Input, Modal, PageHeader } from '@/components/ui'
 import { ReceiptPrint, type ReceiptFormat } from '@/components/receipt/receipt-print'
 import { api, ApiError } from '@/lib/auth'
@@ -28,6 +30,8 @@ export function CounterPage() {
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<PaymentResult | null>(null)
   const [shift, setShift] = useState<ShiftReceipts | null>(null)
+  const [shiftFailed, setShiftFailed] = useState(false)
+  const [searching, setSearching] = useState(false)
   const [format, setFormat] = useState<ReceiptFormat>('a5')
   const [error, setError] = useState('')
   const [now, setNow] = useState(() => Date.now())
@@ -35,12 +39,15 @@ export function CounterPage() {
   const loadShift = useCallback(async () => {
     try {
       setShift(await api<ShiftReceipts>('/counter/receipts'))
+      setShiftFailed(false)
     } catch {
       setShift(null)
+      setShiftFailed(true)
     }
   }, [])
 
   const search = useCallback(async (studentCode: string) => {
+    setSearching(true)
     try {
       const found = await api<CounterStudent>(`/counter/students/${studentCode}`)
       setStudent(found)
@@ -51,6 +58,8 @@ export function CounterPage() {
       setNote('')
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : 'Không tìm thấy sinh viên.')
+    } finally {
+      setSearching(false)
     }
   }, [])
 
@@ -61,7 +70,9 @@ export function CounterPage() {
       .then((data) => {
         if (active) setShift(data)
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (active) setShiftFailed(true)
+      })
     const timer = window.setInterval(() => setNow(Date.now()), 30_000)
     return () => {
       active = false
@@ -192,6 +203,7 @@ export function CounterPage() {
             {error ? <Banner tone="danger">{error}</Banner> : null}
           </Card>
 
+          {searching && !student && !result ? <CounterStudentSkeleton /> : null}
           {student ? (
             <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-6">
               <Card className="space-y-4">
@@ -369,12 +381,18 @@ export function CounterPage() {
         <section data-testid="counter-shift" className="min-w-0 space-y-2">
           <div className="flex items-baseline justify-between">
             <h2 className="text-sm font-semibold text-ink">Phiếu thu ca này</h2>
-            <strong data-testid="counter-shift-total" className="tabular-nums">
-              {money(shift?.totalAmount ?? 0)}
-            </strong>
+            {shift || shiftFailed ? (
+              <strong data-testid="counter-shift-total" className="tabular-nums">
+                {shift ? money(shift.totalAmount) : '—'}
+              </strong>
+            ) : (
+              <Line className="w-20" />
+            )}
           </div>
           <Card flush className="divide-y divide-line">
-            {shift?.receipts.length ? (
+            {!shift && !shiftFailed ? (
+              <ShiftReceiptsSkeleton />
+            ) : shift?.receipts.length ? (
               shift.receipts.map((receipt) => (
                 <div key={receipt.id} className="flex items-center justify-between gap-3 px-4 py-3">
                   <div>
@@ -389,7 +407,11 @@ export function CounterPage() {
                 </div>
               ))
             ) : (
-              <p className="px-4 py-4 text-sm text-muted">Chưa có phiếu thu nào trong ca này.</p>
+              <p className="px-4 py-4 text-sm text-muted">
+                {shiftFailed
+                  ? 'Không tải được phiếu thu ca này.'
+                  : 'Chưa có phiếu thu nào trong ca này.'}
+              </p>
             )}
           </Card>
         </section>

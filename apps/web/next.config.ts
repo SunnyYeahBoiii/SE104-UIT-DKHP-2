@@ -1,5 +1,9 @@
 import type { NextConfig } from 'next'
 
+const apiOrigin =
+  process.env.API_ORIGIN ??
+  (process.env.NODE_ENV === 'production' ? 'http://127.0.0.1:3411' : 'http://127.0.0.1:3001')
+
 const nextConfig: NextConfig = {
   // Self-contained server bundle for the production Docker image (ADR-0012, ADR-0015).
   output: 'standalone',
@@ -9,7 +13,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: '/api/:path*',
-        destination: `${process.env.API_ORIGIN ?? 'http://127.0.0.1:3001'}/api/:path*`,
+        destination: `${apiOrigin}/api/:path*`,
       },
     ]
   },

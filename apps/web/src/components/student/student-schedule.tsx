@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Printer } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 
+import { ScheduleSkeleton } from '@/components/skeletons/student'
 import { Banner, Button, Card, chipClass, fieldClass } from '@/components/ui'
 import { api } from '@/lib/auth'
 import { DAY_LABELS } from '@/lib/registration'
@@ -61,12 +62,7 @@ export function StudentSchedule() {
   }, [scope])
 
   if (error) return <Banner tone="danger">{error}</Banner>
-  if (!data)
-    return (
-      <Card>
-        <p className="text-sm text-muted">Đang tải lịch học…</p>
-      </Card>
-    )
+  if (!data) return <ScheduleSkeleton />
   if (!data.term)
     return (
       <Card>
