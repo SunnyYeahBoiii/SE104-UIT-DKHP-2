@@ -1,3 +1,4 @@
+import { readTermCatalog } from '../academics/course-catalog'
 import { HttpException, Injectable, NotFoundException } from '@nestjs/common'
 import { randomBytes } from 'node:crypto'
 
@@ -143,7 +144,6 @@ export class StudentsService {
               include: { academicYear: true },
             },
             enrollments: {
-              include: { course: true },
               orderBy: { id: 'asc' },
             },
           },
@@ -160,13 +160,17 @@ export class StudentsService {
       this.prisma.priorityGroup.findMany({ orderBy: [{ priority: 'desc' }, { code: 'asc' }] }),
     ])
 
+    const catalogs = await Promise.all(
+      student.registrationForms.map((form) => readTermCatalog(this.prisma, form.termId)),
+    )
+
     return {
       ...profileCatalog,
       item: this.toItem(student),
       cohorts: cohorts.map(({ id, code, admissionYear }) => ({ id, code, admissionYear })),
       trainingSystems: trainingSystems.map(({ id, code, name }) => ({ id, code, name })),
       priorityGroups: priorityGroups.map((group) => this.toGroup(group)),
-      registrationForms: student.registrationForms.map((form) => ({
+      registrationForms: student.registrationForms.map((form, index) => ({
         id: form.id,
         term: termLabel(form.term),
         totalCredits: form.enrollments
@@ -175,8 +179,8 @@ export class StudentsService {
         finalizedAt: form.finalizedAt?.toISOString() ?? null,
         enrollments: form.enrollments.map((enrollment) => ({
           id: enrollment.id,
-          code: enrollment.course.code,
-          name: enrollment.course.name,
+          code: catalogs[index]!.course(enrollment.courseId).code,
+          name: catalogs[index]!.course(enrollment.courseId).name,
           status: enrollment.status,
           attemptType: enrollment.attemptType,
           credits: enrollment.credits,

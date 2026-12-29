@@ -63,6 +63,7 @@ model TrainingSystem {
   students       Student[]
   courseSections CourseSection[]
   feeSchedules   FeeSchedule[]
+  curricula      Curriculum[]
 
   @@map("training_system")
 }
@@ -76,6 +77,7 @@ model Cohort {
   students          Student[]
   feeSchedules      FeeSchedule[]
   registrationSlots RegistrationSlotCohort[]
+  curricula         Curriculum[]
 
   @@map("cohort")
 }
@@ -167,8 +169,8 @@ enum CourseType {
 }
 
 /// DT-01/DT-02: one type per course; credits = totalPeriods / 15 (THEORY) or / 30 (PRACTICE).
-/// A course with both parts is two courses (ADR-0002): every PRACTICE course points at exactly one companion
-/// THEORY course (CHECK), and a THEORY course has at most one PRACTICE course (unique). A standalone
+/// A course with both parts is two courses (ADR-0002): the PRACTICE course points at its companion
+/// THEORY course, and a THEORY course has at most one PRACTICE course (unique). A standalone
 /// PRACTICE course (e.g. CE119) has no companion and no suffix.
 model Course {
   id                      Int        @id @default(autoincrement())
@@ -191,9 +193,35 @@ model Course {
   offeredCourses OfferedCourse[]
   enrollments    Enrollment[]
   takenCourses   TakenCourse[]
+  curriculumCourses CurriculumCourse[]
 
   @@index([equivalenceId])
   @@map("course")
+}
+
+model Curriculum {
+  id               Int            @id @default(autoincrement())
+  majorCode        String         @map("major_code")
+  cohortId         Int            @map("cohort_id")
+  trainingSystemId Int            @map("training_system_id")
+  cohort           Cohort         @relation(fields: [cohortId], references: [id])
+  trainingSystem   TrainingSystem @relation(fields: [trainingSystemId], references: [id])
+  courses          CurriculumCourse[]
+
+  @@unique([majorCode, cohortId, trainingSystemId])
+  @@map("curriculum")
+}
+
+model CurriculumCourse {
+  curriculumId Int        @map("curriculum_id")
+  courseId     Int        @map("course_id")
+  semester     Int
+  note         String?
+  curriculum   Curriculum @relation(fields: [curriculumId], references: [id])
+  course       Course     @relation(fields: [courseId], references: [id])
+
+  @@id([curriculumId, courseId])
+  @@map("curriculum_course")
 }
 
 /// DT-04: courses in one group count as a single course for attempt type and prerequisites (KQ-04).
@@ -276,6 +304,7 @@ model Term {
 
   academicYear AcademicYear @relation(fields: [academicYearId], references: [id])
 
+  catalogSnapshot   TermCourseCatalog?
   registrationSlots RegistrationSlot[]
   offeredCourses    OfferedCourse[]
   registrationForms RegistrationForm[]
@@ -287,6 +316,17 @@ model Term {
 
   @@unique([academicYearId, type])
   @@map("term")
+}
+
+/// DT-18: immutable BM2 snapshot for a term. The current catalog stays editable for future terms.
+model TermCourseCatalog {
+  termId   Int      @id @map("term_id")
+  lockedAt DateTime @default(now()) @map("locked_at") @db.Timestamptz(3)
+  snapshot Json
+  curricula Json?
+  term     Term     @relation(fields: [termId], references: [id], onDelete: Cascade)
+
+  @@map("term_course_catalog")
 }
 
 /// HK-05: a window inside the REGISTRATION phase reserved for a set of cohorts.

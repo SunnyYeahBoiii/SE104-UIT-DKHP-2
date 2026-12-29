@@ -4,8 +4,11 @@
  * "now" is 06/01/2027, the open term is 20262, and every scenario has fixed dates. Run with
  * `bun run db:seed`; running it twice yields the same rows (TRUNCATE, not incremental inserts).
  */
+import { readDraftCatalog } from '../../src/academics/course-catalog'
+import { readCurricula } from '../../src/academics/curriculum.service'
 import { seedAcademics } from './academics'
 import { seedCatalog } from './catalog'
+import { seedCurricula } from './curricula'
 import { createClient, type Db } from './lib'
 import { seedParameters } from './parameters'
 import { seedPeople } from './people'
@@ -37,6 +40,20 @@ async function main() {
     const catalog = await seedCatalog(db)
     const people = await seedPeople(db, catalog)
     const terms = await seedTerms(db, catalog)
+    await seedCurricula(db)
+    const snapshot = await readDraftCatalog(db)
+    const curricula = await readCurricula(db)
+    const startedTerms = await db.term.findMany({
+      where: { phase: { not: 'PREPARATION' } },
+      select: { id: true, termCode: true },
+    })
+    await db.termCourseCatalog.createMany({
+      data: startedTerms.map(({ id, termCode }) => ({
+        termId: id,
+        snapshot,
+        ...(termCode === '20262' && { curricula }),
+      })),
+    })
     const enrollments = await seedAcademics(db, catalog, people, terms)
     await seedTuition(db, catalog, people, terms, enrollments)
     await seedParameters(db, people.finance)

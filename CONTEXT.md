@@ -57,7 +57,7 @@ thống, trừ các môn đã học: phần này là dữ liệu nền, chỉ đ
 Ngành đào tạo thuộc một khoa. Mỗi sinh viên theo học một ngành theo BM1.
 
 **Chương trình học** (`Curriculum`):
-Danh sách môn học của một ngành, sắp theo học kỳ đề xuất. Mỗi ngành có một chương trình chung cho mọi khoá tuyển sinh và hệ đào tạo.
+Danh sách môn học sắp theo học kỳ đề xuất, xác định bởi bộ ngành × khoá tuyển sinh × hệ đào tạo (ADR-0025). Chương trình chỉ dùng để tra cứu và lập kế hoạch mở môn, không ràng buộc đăng ký. Khi chốt danh mục môn học, hệ thống lưu một bản chỉ đọc theo học kỳ.
 
 **Quê quán**:
 Cặp tỉnh và huyện ghi trong hồ sơ sinh viên theo BM1. Tỉnh/huyện và khoa/ngành dùng danh mục mẫu tĩnh tại `apps/api/src/students/profile-catalog.ts`, dùng chung cho seed và API. Hồ sơ lưu mã huyện và mã ngành. Thông tin huyện thuộc vùng sâu, vùng xa giúp Phòng Đào tạo đối chiếu khi xét diện ưu tiên.
