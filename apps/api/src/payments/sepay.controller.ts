@@ -8,7 +8,12 @@ export class SepayWebhookController {
 
   @Post('sepay')
   @HttpCode(200)
-  receive(@Headers('authorization') authorization: string | undefined, @Body() body: unknown) {
-    return this.sepay.receive(authorization, body)
+  async receive(
+    @Headers('authorization') authorization: string | undefined,
+    @Body() body: unknown,
+  ) {
+    await this.sepay.receive(authorization, body)
+    // SePay requires the same acknowledgement for new and repeated deliveries.
+    return { success: true }
   }
 }

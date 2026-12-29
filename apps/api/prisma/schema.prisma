@@ -92,12 +92,12 @@ model PriorityGroup {
   @@map("priority_group")
 }
 
-/// HS-18: BM1 profile. New fields are nullable for profiles created before the BM1 migration.
 enum Gender {
   MALE
   FEMALE
 }
 
+/// HS-18: BM1 profile. New fields are nullable for profiles created before the BM1 migration.
 model Student {
   id               Int      @id @default(autoincrement())
   /// MSSV: immutable business identifier, also used as the login name and payment code.

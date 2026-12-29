@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
+import { StudentDetailSkeleton } from '@/components/skeletons/staff'
 import { Banner, Button, Card, PageHeader } from '@/components/ui'
 import { api, ApiError } from '@/lib/auth'
 import {
@@ -116,7 +117,7 @@ export function StudentDetail({ code }: { code: string }) {
   }
 
   if (error && !data) return <Banner tone="danger">{error}</Banner>
-  if (!data) return <p className="text-muted">Đang tải hồ sơ…</p>
+  if (!data) return <StudentDetailSkeleton />
 
   const student: Student = data.item
   const district = data.districts.find((row) => row.code === student.hometownDistrictCode)

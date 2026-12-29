@@ -72,6 +72,9 @@ function termLabel(term: {
   return `${label} · ${term.termCode}`
 }
 
+/** The calendar date in Vietnam (UTC+7, no daylight saving); the server clock runs in UTC. */
+const vietnamToday = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10)
+
 @Injectable()
 export class StudentsService {
   constructor(
@@ -417,7 +420,7 @@ export class StudentsService {
       (!/^\d{4}-\d{2}-\d{2}$/.test(input.dateOfBirth) ||
         Number.isNaN(Date.parse(input.dateOfBirth)) ||
         new Date(input.dateOfBirth).toISOString().slice(0, 10) !== input.dateOfBirth ||
-        input.dateOfBirth > new Date().toISOString().slice(0, 10))
+        input.dateOfBirth > vietnamToday())
     )
       throw new HttpException(
         { code: 'INVALID_DATE_OF_BIRTH', message: 'Ngày sinh không hợp lệ.' },

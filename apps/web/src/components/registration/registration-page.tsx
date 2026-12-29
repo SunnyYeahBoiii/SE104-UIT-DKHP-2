@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Clock3, Printer, Search, X } from 'lucide-react'
 import Link from 'next/link'
 
+import { RegistrationSkeleton } from '@/components/skeletons/student'
 import { Banner, Button, Card, chipClass, Input, Modal } from '@/components/ui'
 import { api } from '@/lib/auth'
+import { notifyApiError, notifySuccess } from '@/lib/notifications'
 import { clashLabel, sectionClash } from '@/lib/schedule'
 import {
   ATTEMPT_LABELS,
@@ -64,11 +66,13 @@ export function RegistrationPage() {
   const [showBm5, setShowBm5] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
   const [nowMs, setNowMs] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
   const keyRef = useRef<string | null>(null)
 
   useEffect(() => {
     let active = true
     const load = () => {
+      setRefreshing(true)
       void api<RegistrationOverview>(`/registration${queryOf(filters)}`)
         .then((response) => {
           if (active) {
@@ -78,12 +82,19 @@ export function RegistrationPage() {
           }
         })
         .catch((error: unknown) => {
-          if (active)
+          if (active) {
             setLoadError(error instanceof Error ? error.message : 'Không tải được danh sách lớp.')
+            notifyApiError(error, load, 'Không tải được danh sách lớp.')
+          }
+        })
+        .finally(() => {
+          if (active) setRefreshing(false)
         })
     }
     load()
-    const timer = setInterval(load, 5000)
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') load()
+    }, 15000)
     return () => {
       active = false
       clearInterval(timer)
@@ -123,15 +134,18 @@ export function RegistrationPage() {
       keyRef.current = null
       setResults(response.results)
       const wins = response.results.filter((result) => result.ok).length
+      if (wins === response.results.length) notifySuccess(`Đã đăng ký ${wins} lớp.`)
+      else
+        notifyApiError(
+          new Error('Một số lớp không được đăng ký.'),
+          () => refresh(),
+          'Có lớp chưa đăng ký được.',
+        )
       setNotice(`Đã đăng ký ${wins}/${response.results.length} lớp.`)
       setSelected([])
       refresh()
     } catch (error) {
-      setNotice(
-        error instanceof Error
-          ? `${error.message} Đã giữ khoá chống lặp; bấm lại sẽ không đăng ký trùng.`
-          : 'Không gửi được đăng ký. Vui lòng thử lại.',
-      )
+      notifyApiError(error, () => void submit(), 'Không gửi được đăng ký.')
     } finally {
       setSubmitting(false)
     }
@@ -149,25 +163,35 @@ export function RegistrationPage() {
           headers: { 'Idempotency-Key': crypto.randomUUID() },
         },
       )
+      notifySuccess(
+        `Đã huỷ ${response.cancelledEnrollments.length} dòng, gồm ${cancelTarget.sectionCode}.`,
+      )
       setNotice(
         `Đã huỷ ${response.cancelledEnrollments.length} dòng, gồm ${cancelTarget.sectionCode}. Chỗ đã được trả ngay.`,
       )
       setCancelTarget(null)
       refresh()
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Không huỷ được lớp.')
+      notifyApiError(error, () => void cancel(), 'Không huỷ được lớp.')
     } finally {
       setCancelling(false)
     }
   }
 
-  if (loadError) return <Banner tone="danger">{loadError}</Banner>
-  if (!data)
+  if (loadError)
     return (
-      <Card>
-        <p className="text-sm text-muted">Đang tải danh sách lớp…</p>
-      </Card>
+      <Banner
+        tone="danger"
+        action={
+          <Button variant="secondary" onClick={refresh}>
+            Thử lại
+          </Button>
+        }
+      >
+        {loadError}
+      </Banner>
     )
+  if (!data) return <RegistrationSkeleton />
 
   const full = (section: (typeof data.sections)[number]) => section.remaining === 0
   const retakeHint = retakeSplitHint(data.sections)
@@ -254,6 +278,11 @@ export function RegistrationPage() {
         <Card className="min-w-0 self-start">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-lg font-semibold text-ink">Môn mở trong kỳ</h2>
+            {refreshing ? (
+              <span className="text-xs text-muted" role="status">
+                Đang cập nhật…
+              </span>
+            ) : null}
           </div>
           <p className="mt-1 text-xs text-muted">
             Lớp LT và nhóm thực hành là hai dòng riêng. Huỷ một trong hai thì huỷ luôn cái kia.
@@ -369,7 +398,7 @@ export function RegistrationPage() {
                   <li
                     key={section.id}
                     data-testid={`section-${section.code}`}
-                    className={`rounded-md border p-4 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-4 ${group ? 'ml-2 border-l-2 border-brand-200' : ''} ${clash ? 'border-danger-600 bg-danger-50' : chosen ? 'border-brand-500 bg-brand-50' : 'border-line bg-surface'} ${section.prerequisite.state === 'MISSING' ? 'opacity-75' : ''}`}
+                    className={`course-card rounded-md border p-4 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-4 ${group ? 'ml-2 border-l-2 border-brand-200' : ''} ${clash ? 'border-danger-600 bg-danger-50' : chosen ? 'border-brand-500 bg-brand-50' : 'border-line bg-surface'} ${section.prerequisite.state === 'MISSING' ? 'opacity-75' : ''}`}
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -394,6 +423,20 @@ export function RegistrationPage() {
                         {sectionDays(section)} · {section.lecturer ?? 'Chưa phân công'}
                         {section.language ? ` · ${section.language}` : ''}
                       </p>
+                      {section.meetings.length > 0 ? (
+                        <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Chi tiết lịch học">
+                          {section.meetings.map((meeting, index) => (
+                            <span
+                              key={`${meeting.dayOfWeek}-${meeting.startSlot}-${index}`}
+                              className="schedule-chip"
+                            >
+                              {DAY_LABELS[meeting.dayOfWeek]} · tiết {meeting.startSlot}–
+                              {meeting.endSlot}
+                              {meeting.room ? ` · ${meeting.room}` : ''}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
                       {section.reservedAdmissionYear ? (
                         <p className="mt-1 text-xs text-muted">
                           Dành cho khoá {section.reservedAdmissionYear}

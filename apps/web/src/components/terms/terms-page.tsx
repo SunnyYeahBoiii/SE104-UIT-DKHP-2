@@ -15,6 +15,7 @@ import {
   type TermView,
   type TermsResponse,
 } from '@/lib/terms'
+import { TermsSkeleton } from '@/components/skeletons/staff'
 import { Banner, Button, Card, Field, Input, Modal, PageHeader } from '@/components/ui'
 import { TermTimeline } from './term-timeline'
 
@@ -257,12 +258,8 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
   }
 
   if (loadError) return <Banner tone="danger">{loadError}</Banner>
-  if (!data || !term || !draft)
-    return (
-      <Card>
-        <p className="text-sm text-muted">Đang tải học kỳ…</p>
-      </Card>
-    )
+  if (!data) return <TermsSkeleton />
+  if (!term || !draft) return <Banner tone="danger">Không tìm thấy học kỳ này.</Banner>
 
   const errors = { ...(preview?.fieldErrors ?? {}), ...serverErrors }
   const invalidRanges = preview?.invalidRanges ?? []
