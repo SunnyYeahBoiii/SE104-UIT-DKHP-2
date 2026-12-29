@@ -16,6 +16,7 @@ import { TimetableService } from '../src/timetable/timetable.service'
 
 type ApiError = { code: string; message: string; fieldErrors?: Record<string, string> }
 
+const CURRICULA = '/academics/curricula'
 const CATALOG = '/academics/course-catalog'
 const suffix = randomUUID().slice(0, 8).toUpperCase()
 const draft = (code: string) => ({
@@ -33,6 +34,7 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
   let staff: string
   const courseIds: number[] = []
   const termIds: number[] = []
+  const curriculumIds: number[] = []
   const equivalenceName = `Nhóm BM2 ${suffix}`
   const historyGroupName = `Nhóm lịch sử BM2 ${suffix}`
   let yearId: number | undefined
@@ -94,6 +96,8 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
     await db.offeredCourse.deleteMany({ where: { termId: { in: termIds } } })
     await db.term.deleteMany({ where: { id: { in: termIds } } })
     if (yearId) await db.academicYear.delete({ where: { id: yearId } })
+    await db.curriculumCourse.deleteMany({ where: { curriculumId: { in: curriculumIds } } })
+    await db.curriculum.deleteMany({ where: { id: { in: curriculumIds } } })
     await db.prerequisite.deleteMany({ where: { courseId: { in: courseIds } } })
     await db.course.deleteMany({ where: { id: { in: courseIds } } })
     await db.courseEquivalence.deleteMany({
@@ -107,6 +111,8 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
     expect((await send(CATALOG, 'GET', undefined, '')).status).toBe(401)
     for (const username of ['24520001', 'tv.lan']) {
       const cookie = await login(username)
+      expect((await send(CURRICULA, 'GET', undefined, cookie)).status).toBe(403)
+      expect((await send(CURRICULA, 'POST', {}, cookie)).status).toBe(403)
       expect((await send(CATALOG, 'GET', undefined, cookie)).status).toBe(403)
       expect((await send(`${CATALOG}/courses`, 'POST', input, cookie)).status).toBe(403)
       expect((await lock('20263', cookie)).status).toBe(403)
@@ -201,6 +207,36 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
     const oldTerm = terms.find((term) => term.type === 'FIRST')!
     const future = terms.find((term) => term.type === 'SECOND')!
     const system = await db.trainingSystem.findFirstOrThrow()
+    const cohort = await db.cohort.findFirstOrThrow()
+    const curriculum = {
+      majorCode: 'KTPM',
+      facultyCode: 'CNPM',
+      cohortId: cohort.id,
+      trainingSystemId: system.id,
+      courses: [{ courseId: aId, semester: 2, note: 'Bản ban đầu' }],
+    }
+    const invalidSemester = { ...curriculum, courses: [{ courseId: aId, semester: 0 }] }
+    expect((await send(CURRICULA, 'POST', invalidSemester)).status).toBe(400)
+    expect((await send(CURRICULA, 'POST', { ...curriculum, facultyCode: 'KHMT' })).status).toBe(400)
+    const competing = await Promise.all([
+      send(CURRICULA, 'POST', curriculum),
+      send(CURRICULA, 'POST', curriculum),
+    ])
+    const winner = competing.find((response) => response.status === 201)!
+    expect(competing.map((response) => response.status).sort()).toEqual([201, 409])
+    const { id: curriculumId } = (await winner.json()) as { id: number }
+    curriculumIds.push(curriculumId)
+    const other = await send(CURRICULA, 'POST', { ...curriculum, majorCode: 'TTDPT' })
+    expect(other.status).toBe(201)
+    curriculumIds.push(((await other.json()) as { id: number }).id)
+    expect((await send(`${CURRICULA}/${curriculumId}`, 'DELETE')).status).toBe(404)
+    expect(
+      (await send(`${CURRICULA}/${curriculumId}`, 'PUT', { ...curriculum, majorCode: 'KHMT' }))
+        .status,
+    ).toBe(409)
+    const legacy = await send(`${CURRICULA}?termCode=20262`)
+    expect(((await legacy.json()) as { curricula: unknown }).curricula).toBeNull()
+
     const parent = await db.courseSection.create({
       data: {
         code: `${a.code}.1`,
@@ -239,6 +275,41 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
     const detached = { ...practice, code: practice.code + 'M', totalPeriods: 60 }
     expect((await edit(practiceId, detached)).status).toBe(200)
     expect((await edit(aId, { ...renamed, type: 'PRACTICE' })).status).toBe(200)
+
+    expect(
+      (
+        await send(`${CURRICULA}/${curriculumId}`, 'PUT', {
+          courses: [{ courseId: aId, semester: 4, note: 'Bản đã sửa' }],
+        })
+      ).status,
+    ).toBe(200)
+    type CurriculumView = {
+      curricula: {
+        id: number
+        courses: { code: string; name: string; semester: number; note: string }[]
+      }[]
+    }
+    const currentView = (await (await send(CURRICULA)).json()) as CurriculumView
+    const historyView = (await (
+      await send(`${CURRICULA}?termCode=${oldTerm.termCode}`)
+    ).json()) as CurriculumView
+    expect(currentView.curricula.find((row) => row.id === curriculumId)?.courses[0]).toMatchObject({
+      code: renamed.code,
+      name: renamed.name,
+      semester: 4,
+      note: 'Bản đã sửa',
+    })
+    expect(historyView.curricula.find((row) => row.id === curriculumId)?.courses[0]).toMatchObject({
+      code: a.code,
+      name: a.name,
+      semester: 2,
+      note: 'Bản ban đầu',
+    })
+    expect(
+      await db.auditLog.count({
+        where: { entityType: 'Curriculum', entityId: String(curriculumId) },
+      }),
+    ).toBe(2)
 
     const next = { ...renamed, name: 'Tên đồng thời', totalPeriods: 90, type: 'PRACTICE' }
     const [changed, locked] = await Promise.all([edit(aId, next), lock(future.termCode)])

@@ -10,6 +10,7 @@ import {
   readDraftCatalog,
   type CatalogCourse,
 } from './course-catalog'
+import { readCurricula } from './curriculum.service'
 
 function fail(code: string, message: string, status = 400, field?: string): never {
   throw new HttpException(
@@ -362,7 +363,9 @@ export class CourseCatalogService {
           `Sửa thời khoá biểu để khớp cặp LT–TH trước khi chốt: ${inconsistent.map((row) => row.code).join(', ')}.`,
           409,
         )
-      const locked = await tx.termCourseCatalog.create({ data: { termId: term.id, snapshot } })
+      const locked = await tx.termCourseCatalog.create({
+        data: { termId: term.id, snapshot, curricula: await readCurricula(tx) },
+      })
       await tx.auditLog.create({
         data: {
           actorId: actor.userId,

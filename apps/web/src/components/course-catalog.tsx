@@ -17,6 +17,8 @@ import {
   tabListClass,
 } from './ui'
 
+import { CurriculumPanel } from './curriculum'
+
 type CourseType = 'THEORY' | 'PRACTICE'
 type Prerequisite = {
   prerequisiteCourseId: number
@@ -62,6 +64,41 @@ const formatDate = (value: string) =>
   })
 
 export function CourseCatalogPage() {
+  const [tab, setTab] = useState<'bm3' | 'bm2'>('bm2')
+
+  return (
+    <div className="space-y-4 md:space-y-5">
+      <PageHeader title="Chương trình học" />
+      <div className={tabListClass} role="tablist" aria-label="Chương trình học">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'bm3'}
+          aria-controls="curriculum-panel"
+          id="curriculum-tab"
+          className={tabClass(tab === 'bm3')}
+          onClick={() => setTab('bm3')}
+        >
+          Chương trình học
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'bm2'}
+          aria-controls="course-catalog-panel"
+          id="course-catalog-tab"
+          className={tabClass(tab === 'bm2')}
+          onClick={() => setTab('bm2')}
+        >
+          Danh sách môn học
+        </button>
+      </div>
+      {tab === 'bm3' ? <CurriculumPanel /> : <CourseCatalogPanel />}
+    </div>
+  )
+}
+
+function CourseCatalogPanel() {
   const [termCode, setTermCode] = useState('')
   const [view, setView] = useState<{ termCode: string; catalog: Catalog } | null>(null)
   const catalog = view?.termCode === termCode ? view.catalog : null
@@ -122,28 +159,6 @@ export function CourseCatalogPage() {
 
   return (
     <div className="space-y-4 md:space-y-5">
-      <PageHeader title="Chương trình học" />
-      <div className={tabListClass} role="tablist" aria-label="Chương trình học">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={false}
-          disabled
-          className={`${tabClass(false)} opacity-60`}
-        >
-          Chương trình học
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected
-          aria-controls="course-catalog-panel"
-          id="course-catalog-tab"
-          className={tabClass(true)}
-        >
-          Danh sách môn học
-        </button>
-      </div>
       <div
         role="tabpanel"
         id="course-catalog-panel"

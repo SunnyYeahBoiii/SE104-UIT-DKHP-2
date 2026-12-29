@@ -72,7 +72,7 @@ Ngoài ra có ba tác nhân tự động không phải người:
 
 - **Hồ sơ sinh viên đầy đủ:** ngày sinh, giới tính, quê quán (Tỉnh, Huyện), Khoa, Ngành, trạng thái sinh viên,
   bảo lưu, thôi học, đổi ngành. Sinh viên có hồ sơ được coi là đang học.
-- **Chương trình học (BM3):** khối kiến thức, học kỳ gợi ý, tiến độ chương trình, môn tự do.
+- **Mở rộng ngoài BM3:** khối kiến thức, theo dõi tiến độ chương trình, môn tự do.
 - **Quản lý điểm và kết quả học tập:** nhập điểm, bảng điểm, GPA, tín chỉ tích lũy, xếp loại. Hệ thống chỉ đọc môn
   đã học và điểm học phần có sẵn để xét tiên quyết và hình thức học (mục 9, ADR-0018).
 - **Quản lý thi:** cấm thi, gỡ cấm thi, lịch thi. Hệ thống chỉ cho biết sinh viên nào chưa đóng đủ học phí đúng
@@ -131,7 +131,7 @@ Ngoài ra có ba tác nhân tự động không phải người:
 | --- | --- | --- |
 | 1. Lập hồ sơ sinh viên | BM1, QĐ1 | YC08 (hồ sơ tối giản) |
 | 2. Nhập danh sách môn học | BM2, QĐ2 | Dữ liệu nền, không có yêu cầu riêng |
-| 3. Nhập chương trình học | BM3, QĐ3 | Không thực hiện (ADR-0019) |
+| 3. Nhập chương trình học | BM3, QĐ3 | Thực hiện theo ADR-0025 |
 | 4. Nhập môn học mở trong học kỳ | BM4, QĐ4 | YC10, YC11, YC12 |
 | 5. Lập phiếu đăng ký học phần | BM5, QĐ5 | YC03, YC04, YC05, YC18 |
 | 6. Lập phiếu thu học phí | BM6, QĐ6 | YC07, YC14, YC15, YC20 |
@@ -179,7 +179,7 @@ Có thể chọn kỳ để xem bản đã chốt. Danh mục và điều kiện
 
 ### 3.3. BM3 – Chương trình học
 
-Không thực hiện. Chương trình học không được dùng bởi qui định đăng ký hay học phí nào còn lại (ADR-0019).
+Phòng Đào tạo quản lý chương trình theo ngành, khóa tuyển sinh và hệ đào tạo. Mỗi dòng có môn BM2, học kỳ khuyến nghị và ghi chú. Bản BM3 theo kỳ được lưu cùng lúc chốt BM2 và dùng để tra cứu khi lập kế hoạch mở môn.
 
 ### 3.4. BM4 – Danh sách môn học mở (thời khoá biểu học kỳ)
 
@@ -793,7 +793,7 @@ Ngoài bảng phân quyền trên:
 | ------------------------------------------------------ | -------------------------------------------------------------------------------- |
 | BM1 – Hồ sơ sinh viên                                  | YC08                                                       |
 | BM2 – Danh sách môn học                                | Dữ liệu nền, được đọc ở YC02, YC03, YC11                   |
-| BM3 – Chương trình học                                 | Không thực hiện                                            |
+| BM3 – Chương trình học                                 | Tham khảo khi lập thời khoá biểu                          |
 | BM4 – Danh sách môn học mở (thời khoá biểu học kỳ)     | YC11                                                       |
 | BM5 – Phiếu đăng ký học phần                           | YC03, YC04, YC05, YC18, YC22                               |
 | BM6 – Phiếu thu học phí                                | YC07, YC14, YC15, YC20                                     |
@@ -807,7 +807,7 @@ Ngoài bảng phân quyền trên:
 **Điểm lệch so với đề bài.** Nhóm thống nhất một số qui ước để làm rõ những chỗ đề bài không qui định chi tiết:
 
 - **Thu hẹp BM1–BM3** (ADR-0019). BM1 chỉ giữ các trường việc đăng ký và tính học phí cần, thêm email để gửi email
-  đóng đủ. BM2 là dữ liệu nền nạp sẵn. BM3 không thực hiện, nên không có môn tự do.
+  đóng đủ. BM2 và BM3 được bổ sung lại theo ADR-0026 và ADR-0025.
 - **Học phí lai thay cho QĐ5** (ADR-0003). Học phí gồm học phí cố định mỗi học kỳ chính theo khoá, cộng phụ thu
   theo tín chỉ cho học lại, cải thiện và học hè. Đơn giá 27.000đ/37.000đ của đề được giữ làm đơn giá phụ thu mặc
   định.

@@ -16,6 +16,7 @@ import { Role } from '../generated/prisma/enums'
 import { Roles, type AuthRequest } from '../auth/auth.guard'
 import { AcademicsService, type Actor } from './academics.service'
 import { CourseCatalogService } from './course-catalog.service'
+import { CurriculumService } from './curriculum.service'
 
 @Roles(Role.ACADEMIC_OFFICE)
 @Controller('academics')
@@ -23,6 +24,7 @@ export class AcademicsController {
   constructor(
     private readonly academics: AcademicsService,
     private readonly courseCatalog: CourseCatalogService,
+    private readonly curriculum: CurriculumService,
   ) {}
 
   private actor(req: AuthRequest): Actor {
@@ -45,6 +47,21 @@ export class AcademicsController {
         400,
       )
     return id
+  }
+
+  @Get('curricula')
+  listCurricula(@Query('termCode') termCode?: string) {
+    return this.curriculum.list(termCode)
+  }
+
+  @Post('curricula')
+  createCurriculum(@Body() body: unknown, @Req() req: AuthRequest) {
+    return this.curriculum.save(null, body, this.actor(req))
+  }
+
+  @Put('curricula/:id')
+  updateCurriculum(@Param('id') id: string, @Body() body: unknown, @Req() req: AuthRequest) {
+    return this.curriculum.save(Number(id), body, this.actor(req))
   }
 
   @Get('course-catalog')
