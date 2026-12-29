@@ -106,8 +106,8 @@ tính và không hiển thị bảng điểm (ADR-0018).
     hè), để không quá tải.
 23. Là sinh viên, tôi muốn gửi nhiều lớp (cả lớp lý thuyết và nhóm thực hành con) trong một lượt đăng ký và nhận kết
     quả từng lớp, để một lớp đầy không kéo các lớp khác bị từ chối.
-24. Là sinh viên đã đạt phần lý thuyết nhưng trượt phần thực hành, tôi muốn được đăng ký riêng nhóm thực hành ở bất kỳ
-    lớp lý thuyết nào, để không phải học lại phần đã đạt.
+24. Là sinh viên học lại hoặc cải thiện, tôi muốn được báo rõ rằng học phần có thực hành luôn phải đăng ký cả lớp lý
+    thuyết và một nhóm thực hành, để không gửi nhầm một phần.
 25. Là sinh viên, tôi muốn hệ thống tự xác định hình thức học của từng dòng đăng ký (lần đầu, học lại, cải thiện), để
     tôi không phải khai và phụ thu được tính đúng.
 26. Là sinh viên, tôi muốn thấy ngay phụ thu và giảm trừ của dòng vừa đăng ký, để biết chi phí trước khi quyết định
@@ -118,8 +118,8 @@ tính và không hiển thị bảng điểm (ADR-0018).
 29. Là sinh viên, tôi muốn huỷ lớp lý thuyết thì nhóm thực hành con cũng bị huỷ, và huỷ nhóm thực hành thì lớp lý
     thuyết cha cũng bị huỷ, để phiếu không còn dòng mồ côi.
 30. Là sinh viên, tôi muốn phụ thu của lớp đã huỷ được đảo trong công nợ, để không phải đóng tiền cho lớp không học.
-31. Là sinh viên chọn nhóm thực hành, tôi muốn chỉ thấy các nhóm con của lớp lý thuyết mình đang đăng ký, kèm hình
-    thức thực hành (HT1 theo lịch, HT2 tự xếp lịch, không có buổi học), để không chọn nhầm nhóm.
+31. Là sinh viên chọn nhóm thực hành, tôi muốn tự chọn một trong các nhóm con của lớp lý thuyết vừa chọn (kể cả khi chỉ
+    có một nhóm), kèm hình thức thực hành (HT1 theo lịch, HT2 tự xếp lịch, không có buổi học), để không nhầm nhóm.
 32. Là sinh viên học môn thực hành đứng riêng (không có môn lý thuyết đi kèm, ví dụ `CE119`), tôi muốn đăng ký lớp đó
     như lớp thường, để không phải chọn lớp cha nào.
 33. Là sinh viên, tôi muốn xem phiếu đăng ký học phần (BM5) và in ra, để có bằng chứng các môn đã đăng ký.

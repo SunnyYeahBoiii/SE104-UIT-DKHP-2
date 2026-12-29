@@ -204,7 +204,7 @@ _Tránh_: lớp (không kèm "học phần"), class, section (trong văn bản)
 
 **Nhóm thực hành** (`PracticeSection`):
 Lớp học phần của môn TH, là con của một lớp thuộc môn LT đi kèm (ví dụ `SE104.P21.1` thuộc `SE104.P21`). Mỗi lớp LT
-có một hoặc nhiều nhóm, mã `.1`, `.2`, `.3`… Sinh viên đăng ký LT và một nhóm TH như hai dòng riêng nhưng cùng một thao tác. Với học phần có cả LT và TH, phải chọn đủ cả hai; không được giữ một phần. Khi chọn một lớp LT, các lớp khác của cùng môn bị ẩn; nếu có nhiều nhóm TH thì sinh viên chọn một nhóm, còn nếu chỉ có một nhóm thì hệ thống chọn ngay.
+có một hoặc nhiều nhóm, mã `.1`, `.2`, `.3`… Sinh viên đăng ký LT và một nhóm TH như hai dòng riêng nhưng cùng một thao tác. Với học phần có cả LT và TH, phải chọn đủ cả hai; không được giữ một phần. Khi chọn một lớp LT, các lớp khác của cùng môn bị ẩn; sinh viên luôn tự chọn một nhóm TH của lớp đó, kể cả khi chỉ có một nhóm.
 _Tránh_: lớp TH độc lập
 
 **Hình thức thực hành** (`PracticeMode`):
@@ -243,7 +243,7 @@ _Tránh_: phiếu ĐKHP (chỉ dùng khi viết tắt trong văn bản), đơn �
 
 **Lượt đăng ký** (`RegistrationRequest`):
 Một lần sinh viên gửi đăng ký nhiều lớp cùng lúc. Mỗi lớp trong lượt được xét và giành chỗ độc lập: lớp này lỗi
-không kéo lớp khác lỗi theo. Lớp LT và nhóm thực hành của nó là hai lớp riêng trong lượt.
+không kéo lớp khác lỗi theo. Riêng lớp LT và nhóm thực hành của nó là một cặp: một bên lỗi thì cả cặp không được ghi nhận.
 _Tránh_: giỏ môn, batch (trong văn bản)
 
 **Dòng đăng ký** (`Enrollment`):

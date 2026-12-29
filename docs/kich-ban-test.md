@@ -25,7 +25,7 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | 24520004 | Thuộc hai nhóm ưu tiên, áp mức 70% |
 | 24520005 | Dư 500.000 đ chuyển từ kỳ trước |
 | 24520006 | Lớp CS106.P21 đã đầy |
-| 24520009 | Học lại IT002, nợ 15.081.000 đ |
+| 24520009 | Học lại IT002 kèm nhóm TH, nợ 15.118.000 đ |
 | 24520010 | Học lại hè IT003 |
 | 24520011 | Quá hạn 5.000.000 đ kỳ 20261 |
 | 24520013 | Tính lại học phí CQUI → CLC; có lớp không có lịch cố định |
@@ -67,7 +67,7 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | ID | Tài khoản | Bước | Kết quả mong đợi | KQ |
 |---|---|---|---|---|
 | B01 📱 | 24520001 | Mở **Đăng ký** (`/student/registration`) | Heading "Đăng ký học phần", thông báo "Bạn đang trong khung giờ đăng ký" | |
-| B02 📱 | 24520001 | Bấm "Chọn lớp SE121.P21" và "Chọn lớp CE119.P21.1", rồi bấm **Đăng ký 2 lớp** | Hai kết quả đều OK; hai lớp hiện trong phiếu đăng ký | |
+| B02 📱 | 24520001 | Bấm "Chọn lớp SE121.P21" và "Chọn lớp CE119.P21.1", rồi bấm **Đăng ký 2 lớp** | Thông báo xanh "Đã đăng ký 2 lớp."; hai lớp hiện trong phiếu đăng ký | |
 | B03 📱 | 24520001 | Bấm "Huỷ lớp SE121.P21" → dialog **Huỷ lớp** → **Xác nhận huỷ** | SE121.P21 chuyển sang danh sách đã huỷ | |
 | B04 | 24520001 | Bật bộ lọc **Không trùng lịch** | Nút ở trạng thái bật; các lớp trùng giờ với phiếu bị ẩn | |
 | B05 | 24520001 | Bấm **In phiếu đăng ký (BM5)** | Mở BM5, có MSSV 24520001 và dòng SE104.P21 | |
@@ -76,6 +76,9 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | B08 | 24520014 | Xem lớp SE104.P23 | Lớp hiện là lớp tiếng Anh, đăng ký được theo hệ CLC | |
 | B09 | 23520003 | Đăng ký SE113 | Ghi nhận là học cải thiện | |
 | B10 | 24520001 | Chọn 2 lớp trùng giờ, bấm đăng ký | Báo trùng lịch, lớp trùng không vào phiếu | |
+| B11 📱 | 24520001 | Chọn lớp LT IT002.P21 (chỉ có một nhóm TH) | IT002.P22 bị ẩn; nhóm IT002.P21.1 **không** tự được chọn; nút Đăng ký bị khoá và nhắc "Chọn nhóm TH cho IT002.P21." | |
+| B12 📱 | 24520001 | Chọn tiếp IT002.P21.1, rồi bấm lại IT002.P21.1 | Lần đầu nút Đăng ký mở; lần sau bỏ chọn cả LT và TH | |
+| B13 | 24520001 | Gửi một lượt có lớp vừa đầy và một lớp hợp lệ | Hộp thoại "Đăng ký được 1/2 lớp" liệt kê từng lớp: lớp giữ được chỗ màu xanh, lớp lỗi màu đỏ kèm lối ra | |
 
 ## C. Sinh viên — Lịch học
 
@@ -96,7 +99,7 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | D04 | 24520001 | Bấm "Sao chép Nội dung chuyển khoản" | Clipboard có nội dung; hiện "Đang chờ tiền về" và liên kết "Tôi đã chuyển nhưng chưa thấy ghi nhận" | |
 | D05 | 24520002 | Mở Học phí | Đã đóng đủ, có "Con liệt sĩ", phải đóng 12.000.000 đ, còn 0 đ, **không** có QR | |
 | D06 | 24520005 | Mở Học phí | Dòng −500.000 đ "Số dư có chuyển từ HK1 2026–2027"; còn 14.500.000 đ | |
-| D07 | 24520009 | Mở Học phí | 15.081.000 đ, có "Phụ thu IT002" và dòng "đảo phụ thu" | |
+| D07 | 24520009 | Mở Học phí | 15.118.000 đ, có "Phụ thu IT002", "Phụ thu IT002TH" và các dòng "đảo phụ thu" | |
 | D08 | 24520011 | Chọn kỳ 20261 | Banner "quá hạn", hạn 31/10/2026 | |
 | D09 | 24520004 | Mở Học phí | Áp mức giảm 70% (lấy mức cao nhất giữa hai nhóm, không cộng dồn) | |
 | D10 | 24520013 | Mở Học phí | Học phí tính theo hệ CLC sau khi tính lại | |
