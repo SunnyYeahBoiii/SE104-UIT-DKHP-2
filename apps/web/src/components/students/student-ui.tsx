@@ -32,6 +32,16 @@ export function StudentForm({
 }) {
   const [studentCode, setStudentCode] = useState(initial?.studentCode ?? '')
   const [fullName, setFullName] = useState(initial?.fullName ?? '')
+  const [dateOfBirth, setDateOfBirth] = useState(initial?.dateOfBirth ?? '')
+  const [gender, setGender] = useState(initial?.gender ?? '')
+  const [districtCode, setDistrictCode] = useState(initial?.hometownDistrictCode ?? '')
+  const [majorCode, setMajorCode] = useState(initial?.majorCode ?? '')
+  const [provinceCode, setProvinceCode] = useState(
+    catalogs.districts.find((row) => row.code === districtCode)?.provinceCode ?? '',
+  )
+  const [facultyCode, setFacultyCode] = useState(
+    catalogs.majors.find((row) => row.code === majorCode)?.facultyCode ?? '',
+  )
   const [email, setEmail] = useState(initial?.email ?? '')
   const [cohortId, setCohortId] = useState(String(initial?.cohort.id ?? ''))
   const [systemId, setSystemId] = useState(String(initial?.trainingSystem.id ?? ''))
@@ -50,6 +60,10 @@ export function StudentForm({
   const submit = (event: FormEvent) => {
     event.preventDefault()
     onSubmit({
+      ...(dateOfBirth ? { dateOfBirth } : {}),
+      ...(gender ? { gender: gender as 'MALE' | 'FEMALE' } : {}),
+      ...(districtCode ? { hometownDistrictCode: districtCode, provinceCode } : {}),
+      ...(majorCode ? { majorCode, facultyCode } : {}),
       studentCode,
       fullName,
       email,
@@ -59,7 +73,9 @@ export function StudentForm({
     })
   }
 
-  const applied = catalogs.priorityGroups.find((group) => groupIds.includes(group.id))
+  const applied = catalogs.priorityGroups
+    .filter((group) => groupIds.includes(group.id))
+    .sort((a, b) => b.priority - a.priority || b.discountRate - a.discountRate)[0]
   const toggle = (id: number) =>
     setGroupIds((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
@@ -97,6 +113,103 @@ export function StudentForm({
           onChange={(event) => setFullName(event.target.value)}
           required
         />
+      </Field>
+      <Field label="Ngày sinh">
+        <Input
+          type="date"
+          aria-label="Ngày sinh"
+          value={dateOfBirth}
+          onChange={(event) => setDateOfBirth(event.target.value)}
+          required={!editing || Boolean(initial?.dateOfBirth)}
+        />
+      </Field>
+      <Field label="Giới tính">
+        <select
+          aria-label="Giới tính"
+          className={fieldClass}
+          value={gender}
+          onChange={(event) => setGender(event.target.value as typeof gender)}
+          required={!editing || Boolean(initial?.gender)}
+        >
+          <option value="">Chưa bổ sung</option>
+          <option value="MALE">Nam</option>
+          <option value="FEMALE">Nữ</option>
+        </select>
+      </Field>
+      <Field label="Tỉnh">
+        <select
+          aria-label="Tỉnh"
+          className={fieldClass}
+          value={provinceCode}
+          onChange={(event) => {
+            setProvinceCode(event.target.value)
+            setDistrictCode('')
+          }}
+          required={!editing || Boolean(initial?.hometownDistrictCode)}
+        >
+          <option value="">Chọn tỉnh</option>
+          {catalogs.provinces.map((row) => (
+            <option key={row.code} value={row.code}>
+              {row.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Huyện">
+        <select
+          aria-label="Huyện"
+          className={fieldClass}
+          value={districtCode}
+          onChange={(event) => setDistrictCode(event.target.value)}
+          required={!editing || Boolean(provinceCode) || Boolean(initial?.hometownDistrictCode)}
+        >
+          <option value="">Chọn huyện</option>
+          {catalogs.districts
+            .filter((row) => row.provinceCode === provinceCode)
+            .map((row) => (
+              <option key={row.code} value={row.code}>
+                {row.name}
+                {row.isRemote ? ' · Vùng sâu, vùng xa' : ''}
+              </option>
+            ))}
+        </select>
+      </Field>
+      <Field label="Khoa">
+        <select
+          aria-label="Khoa"
+          className={fieldClass}
+          value={facultyCode}
+          onChange={(event) => {
+            setFacultyCode(event.target.value)
+            setMajorCode('')
+          }}
+          required={!editing || Boolean(initial?.majorCode)}
+        >
+          <option value="">Chọn khoa</option>
+          {catalogs.faculties.map((row) => (
+            <option key={row.code} value={row.code}>
+              {row.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Ngành">
+        <select
+          aria-label="Ngành"
+          className={fieldClass}
+          value={majorCode}
+          onChange={(event) => setMajorCode(event.target.value)}
+          required={!editing || Boolean(facultyCode) || Boolean(initial?.majorCode)}
+        >
+          <option value="">Chọn ngành</option>
+          {catalogs.majors
+            .filter((row) => row.facultyCode === facultyCode)
+            .map((row) => (
+              <option key={row.code} value={row.code}>
+                {row.name}
+              </option>
+            ))}
+        </select>
       </Field>
       <Field label="Email">
         <Input

@@ -169,51 +169,6 @@ export class AcademicCatalogService {
     }
   }
 
-  async deleteCohort(id: number, actor: Actor) {
-    try {
-      const cohort = await this.prisma.cohort.findUnique({
-        where: { id },
-        include: {
-          _count: {
-            select: { students: true, feeSchedules: true, registrationSlots: true },
-          },
-        },
-      })
-      if (!cohort) throw this.notFound('khoá tuyển sinh')
-      // HS-15: every blocking relationship is named so the UI can show the reason.
-      const reasons: string[] = []
-      if (cohort._count.students > 0) reasons.push(`có ${cohort._count.students} sinh viên`)
-      if (cohort._count.feeSchedules > 0) reasons.push(`có ${cohort._count.feeSchedules} bảng phí`)
-      if (cohort._count.registrationSlots > 0)
-        reasons.push(`có ${cohort._count.registrationSlots} khung giờ`)
-      if (reasons.length > 0)
-        throw new HttpException(
-          {
-            code: 'COHORT_IN_USE',
-            message: `Không xoá được khoá ${cohort.code}: đang ${reasons.join(', ')}.`,
-            reasons,
-            counts: cohort._count,
-          },
-          409,
-        )
-
-      await this.prisma.$transaction(async (tx) => {
-        await tx.cohort.delete({ where: { id } })
-        await this.audit(
-          tx,
-          actor,
-          'COHORT_DELETE',
-          id,
-          { id: cohort.id, code: cohort.code, admissionYear: cohort.admissionYear },
-          null,
-        )
-      })
-      return { ok: true }
-    } catch (error) {
-      this.handleError(error, 'khoá tuyển sinh')
-    }
-  }
-
   private async audit(
     tx: Prisma.TransactionClient,
     actor: Actor,

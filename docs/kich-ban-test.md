@@ -110,12 +110,12 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | E01 | Mở **Tổng quan** (`/staff`) | Heading "Tổng quan", dòng thời gian học kỳ, thẻ "Lớp đầy"; việc cần làm có "chưa có bảng phí" và "lớp đã đầy" | |
 | E02 | **Sinh viên** → **Thêm sinh viên**: điền MSSV mới, Họ tên, Email, Khoá "K20 · 2025", Hệ "CQUI · Chính quy", **Lưu** | Dialog "Mật khẩu ban đầu" hiện **một lần**; nút **Đóng** bị khoá tới khi tick "Tôi đã lưu" | |
 | E03 | Đăng xuất, đăng nhập bằng MSSV vừa tạo + mật khẩu tạm | Bị chuyển sang "Đặt mật khẩu mới" | |
-| E04 | Đăng nhập lại `pdt.hang`, gõ `24520001` ở ô topbar "Tìm sinh viên theo MSSV" + Enter | Mở `/staff/students/24520001`, heading "Nguyễn Minh An"; có tab "Phiếu đăng ký" và "Nhật ký" | |
-| E05 | Ở hồ sơ 24520001, rê chuột vào **Xoá hồ sơ** | Nút bị khoá, tooltip "Đã có phiếu đăng ký" | |
-| E06 | Mở hồ sơ sinh viên tạo ở E02 → **Xoá hồ sơ** | Dialog "Xoá hồ sơ" bắt "Gõ lại MSSV để xác nhận"; gõ đúng mới xoá được | |
+| E04 | Đăng nhập lại `pdt.hang`, gõ `24520001` ở ô topbar "Tìm sinh viên theo MSSV" + Enter | Mở `/staff/students/24520001`, heading "Nguyễn Minh An"; hồ sơ BM1 và phiếu đăng ký theo học kỳ hiển thị cùng trang | |
+| E05 | Ở hồ sơ 24520001, kiểm tra thao tác | Có Sửa hồ sơ và Đặt lại mật khẩu; không có nút Xóa | |
+| E06 | Mở hồ sơ sinh viên tạo ở E02 → **Sửa hồ sơ** | MSSV bị khóa; cập nhật được ngày sinh, giới tính, tỉnh/huyện và khoa/ngành | |
 | E07 | **Đối tượng ưu tiên và khoá** (`/staff/groups`) | Hai tab "Đối tượng ưu tiên" và "Khoá tuyển sinh". Dòng "Con liệt sĩ" có 80%, nút **Xoá** bị khoá | |
 | E08 | Bấm **Sửa** Con liệt sĩ | Có ghi chú "Không hồi tố. Chỉ áp cho khoản nợ phát sinh sau khi lưu." | |
-| E09 | Tab Khoá tuyển sinh | Nút Xoá khoá K18 bị khoá (đã có sinh viên) | |
+| E09 | Tab Khoá tuyển sinh | Có nút Sửa; không có nút Xóa khóa | |
 | E10 | **Thêm đối tượng**: Mã mới, Tên "Nhóm cảnh báo", Tỉ lệ giảm 30, Độ ưu tiên trùng với nhóm có sẵn (vd 40), **Lưu** | Chỉ **cảnh báo** "Cùng độ ưu tiên…", vẫn lưu được; dòng hiện 30%. Xoá đi được | |
 | E11 | **Thêm khoá**: Mã mới, Năm nhập học 2027 → Lưu; Sửa thành 2028; Xoá | Thêm/sửa/xoá đều được với khoá chưa có sinh viên | |
 | E12 | **Thời khoá biểu và lớp** (`/staff/sections`), kỳ 20263 (Chuẩn bị) | Ba tab "Môn mở", "Lớp học phần", "Lịch tổng". Sửa được "Tín chỉ IT003" ngay trong ô | |
