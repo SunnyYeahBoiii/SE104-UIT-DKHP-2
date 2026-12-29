@@ -39,6 +39,8 @@ function section(id: number, code: string, overrides: Partial<Section> = {}): Se
     note: null,
     practiceMode: null,
     parentSectionId: null,
+    requiresPractice: false,
+    pairingIssue: null,
     days: [],
     meetings: [],
     clash: null,
@@ -110,7 +112,8 @@ test('sinh viên: đăng nhập → đăng ký 2 lớp → thấy phiếu → hu
 
   await expect(page.getByTestId('active-SE121.P21')).toBeVisible()
   await expect(page.getByTestId('active-CE119.P21.1')).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Lỗi đăng ký học phần' })).toHaveCount(0)
+  await expect(page.getByText('Đã đăng ký 2 lớp.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Kết quả đăng ký học phần' })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Huỷ lớp SE121.P21' }).click()
   const dialog = page.getByRole('dialog', { name: 'Huỷ lớp' })
@@ -142,19 +145,23 @@ test('sinh viên: lọc Không trùng lịch và in phiếu BM5', async ({ page 
 test('sinh viên: phải tự chọn nhóm TH duy nhất và chỉ chọn cặp cùng lớp LT P21/P22', async ({
   page,
 }) => {
-  const p21 = section(21, 'IT002.P21', { practiceMode: 'SCHEDULED' })
+  const p21 = section(21, 'IT002.P21', { practiceMode: 'SCHEDULED', requiresPractice: true })
   const p21Group = section(211, 'IT002.P21.1', {
     courseCode: 'IT002TH',
     courseType: 'PRACTICE',
     parentSectionId: p21.id,
   })
-  const p22 = section(22, 'IT002.P22', { practiceMode: 'SCHEDULED' })
+  const p22 = section(22, 'IT002.P22', { practiceMode: 'SCHEDULED', requiresPractice: true })
   const p22Group = section(221, 'IT002.P22.1', {
     courseCode: 'IT002TH',
     courseType: 'PRACTICE',
     parentSectionId: p22.id,
   })
-  const data = overview([p21, p21Group, p22, p22Group])
+  const p23 = section(23, 'IT002.P23', {
+    requiresPractice: true,
+    pairingIssue: 'Lớp LT này chưa mở nhóm TH nên chưa đăng ký được.',
+  })
+  const data = overview([p21, p21Group, p22, p22Group, p23])
   await page.route('**/api/registration', (route) => route.fulfill({ json: data }))
   await page.route('**/api/registration/requests', (route) => {
     data.form = { ...data.form, id: 1, totalCredits: 6, rows: [enrolled(p22), enrolled(p22Group)] }
@@ -176,6 +183,8 @@ test('sinh viên: phải tự chọn nhóm TH duy nhất và chỉ chọn cặp 
   await expect(choose(page, p22.code)).toBeEnabled()
   await expect(choose(page, p21Group.code)).toBeDisabled()
   await expect(choose(page, p22Group.code)).toBeDisabled()
+  await expect(choose(page, p23.code)).toBeDisabled()
+  await expect(page.getByTestId(`pairing-${p23.code}`)).toHaveText(p23.pairingIssue!)
 
   await choose(page, p21.code).click()
   await expect(choose(page, p21Group.code)).toHaveAttribute('aria-pressed', 'false')
@@ -205,7 +214,7 @@ test('sinh viên: phải tự chọn nhóm TH duy nhất và chỉ chọn cặp 
   await expect(page.getByTestId(`active-${p22Group.code}`)).toBeVisible()
 })
 
-test('sinh viên: đăng ký một phần giữ lớp thành công và chỉ báo lớp lỗi trong hộp thoại', async ({
+test('sinh viên: đăng ký một phần hiện kết quả từng lớp và giữ lớp thành công', async ({
   page,
 }) => {
   const success = section(31, 'SE121.P21')
@@ -245,14 +254,15 @@ test('sinh viên: đăng ký một phần giữ lớp thành công và chỉ bá
   await choose(page, failure.code).click()
   await submit(page, 2).click()
 
-  const dialog = page.getByRole('dialog', { name: 'Lỗi đăng ký học phần' })
-  await expect(dialog.getByRole('heading', { name: 'Các lớp không đăng ký được' })).toBeVisible()
-  await expect(dialog.getByRole('listitem')).toHaveCount(1)
+  const dialog = page.getByRole('dialog', { name: 'Kết quả đăng ký học phần' })
+  await expect(dialog.getByRole('heading', { name: 'Đăng ký được 1/2 lớp' })).toBeVisible()
+  await expect(dialog.getByRole('listitem')).toHaveCount(2)
+  await expect(dialog.getByTestId(`result-ok-${success.code}`)).toContainText('Đã đăng ký')
+  await expect(page.getByText(/^Đã đăng ký \d+ lớp\.$/)).toHaveCount(0)
   const error = dialog.getByTestId('result-DK-09')
   await expect(error.getByText(failure.code, { exact: true })).toBeVisible()
   await expect(error.getByText(message, { exact: true })).toBeVisible()
   await expect(error.getByText(`Lối ra: ${exit}`, { exact: true })).toBeVisible()
-  await expect(dialog.getByText(success.code, { exact: true })).toHaveCount(0)
 
   await dialog.getByRole('button', { name: 'Đóng', exact: true }).click()
   await expect(dialog).toHaveCount(0)

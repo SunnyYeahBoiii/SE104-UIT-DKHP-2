@@ -15,8 +15,9 @@ import {
   canSelectSection,
   formatCountdown,
   isPracticeGroup,
+  isTheoryAlone,
+  missingPractice,
   PRACTICE_MODE_LABELS,
-  requiresPracticeGroup,
   sectionDays,
   type FormRow,
   type RegistrationOverview,
@@ -43,7 +44,7 @@ const EMPTY_FILTERS: Filters = {
 }
 
 function matchesFilters(section: Section, filters: Filters, admissionYear: number): boolean {
-  const query = filters.q.toLocaleLowerCase('vi')
+  const query = filters.q.trim().toLocaleLowerCase('vi')
   const label = `${section.courseCode} ${section.courseName} ${section.code}`.toLocaleLowerCase(
     'vi',
   )
@@ -62,7 +63,7 @@ export function RegistrationPage() {
   const [data, setData] = useState<RegistrationOverview | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [selected, setSelected] = useState<number[]>([])
-  const [failures, setFailures] = useState<RegistrationResult[]>([])
+  const [results, setResults] = useState<RegistrationResult[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [cancelTarget, setCancelTarget] = useState<FormRow | null>(null)
   const [cancelling, setCancelling] = useState(false)
@@ -107,11 +108,7 @@ export function RegistrationPage() {
   const sections = data?.sections ?? []
   const selectedSections = sections.filter((section) => selected.includes(section.id))
   const selectedCredits = selectedSections.reduce((sum, section) => sum + section.credits, 0)
-  const missingPractice = selectedSections.filter(
-    (section) =>
-      requiresPracticeGroup(section, sections) &&
-      !selectedSections.some((item) => item.parentSectionId === section.id),
-  )
+  const waiting = missingPractice(selectedSections)
   const countdown = data?.permission.countdownTo
     ? formatCountdown(Date.parse(data.permission.countdownTo) - nowMs)
     : null
@@ -137,7 +134,7 @@ export function RegistrationPage() {
   }
 
   const submit = async () => {
-    if (submitting || selected.length === 0 || missingPractice.length > 0 || !canWrite) return
+    if (submitting || selected.length === 0 || waiting.length > 0 || !canWrite) return
     const previous = keyRef.current
     const sameRequest =
       previous?.sectionIds.length === selected.length &&
@@ -168,9 +165,10 @@ export function RegistrationPage() {
             })),
           },
       )
-      setFailures(response.results.filter((result) => !result.ok))
-      const wins = response.results.filter((result) => result.ok).length
-      if (wins > 0) notifySuccess(`Đã đăng ký ${wins}/${response.results.length} lớp.`)
+      // ADR-0029: green toast only when everything succeeded; otherwise one dialog lists every class.
+      if (response.results.every((result) => result.ok))
+        notifySuccess(`Đã đăng ký ${response.results.length} lớp.`)
+      else setResults(response.results)
       setSelected([])
       refresh()
     } catch (error) {
@@ -386,7 +384,6 @@ export function RegistrationPage() {
                   ? sections.find((item) => item.id === section.parentSectionId)
                   : undefined
                 const mode = parent?.practiceMode ?? section.practiceMode
-                const paired = requiresPracticeGroup(section, sections)
                 const chosen = selected.includes(section.id)
                 const clash = clashFor(section)
                 const blocked = !canSelectSection(section, selectedSections)
@@ -412,7 +409,7 @@ export function RegistrationPage() {
                             <span className="text-muted"> · {section.code}</span>
                           </p>
                           <p className="text-sm font-medium text-ink">{section.courseName}</p>
-                          {group || paired ? (
+                          {group || (section.requiresPractice && !section.pairingIssue) ? (
                             <p className="mt-1 text-xs font-medium text-brand-700">
                               {group ? 'Nhóm thực hành · ' : 'Có nhóm thực hành · '}
                               {PRACTICE_MODE_LABELS[mode ?? ''] ?? 'Theo lịch'}
@@ -430,6 +427,14 @@ export function RegistrationPage() {
                       {section.reservedAdmissionYear ? (
                         <p className="mt-1 text-xs text-muted">
                           Dành cho khoá {section.reservedAdmissionYear}
+                        </p>
+                      ) : null}
+                      {section.pairingIssue ? (
+                        <p
+                          data-testid={`pairing-${section.code}`}
+                          className="mt-1 text-xs font-semibold text-warning-700"
+                        >
+                          {section.pairingIssue}
                         </p>
                       ) : null}
                       {section.prerequisite.message ? (
@@ -503,16 +508,16 @@ export function RegistrationPage() {
                   <div className="text-sm">
                     <p className="font-semibold text-ink">Đã chọn {selected.length} lớp</p>
                     <p className="tabular text-muted">{selectedCredits} tín chỉ</p>
-                    {missingPractice.length > 0 ? (
+                    {waiting.length > 0 ? (
                       <p className="text-xs font-medium text-warning-700">
-                        {`Chọn nhóm TH cho ${missingPractice.map((section) => section.code).join(', ')}.`}
+                        {`Chọn nhóm TH cho ${waiting.map((section) => section.code).join(', ')}.`}
                       </p>
                     ) : null}
                   </div>
                   <Button
                     aria-label={`Đăng ký ${selected.length} lớp`}
                     className="shrink-0 whitespace-nowrap"
-                    disabled={!canWrite || missingPractice.length > 0}
+                    disabled={!canWrite || waiting.length > 0}
                     loading={submitting}
                     onClick={() => void submit()}
                   >
@@ -578,6 +583,14 @@ export function RegistrationPage() {
                           Đăng ký có điều kiện
                         </p>
                       ) : null}
+                      {isTheoryAlone(row, data.form.rows, sections) ? (
+                        <p
+                          data-testid={`theory-alone-${row.sectionCode}`}
+                          className="mt-1 rounded-sm bg-warning-50 px-2 py-0.5 text-xs font-semibold text-warning-700"
+                        >
+                          Thiếu nhóm TH. Huỷ lớp này rồi đăng ký lại cả LT và một nhóm TH.
+                        </p>
+                      ) : null}
                     </div>
                     <Button
                       variant="secondary"
@@ -634,30 +647,44 @@ export function RegistrationPage() {
         </aside>
       </div>
 
-      {failures.length > 0 ? (
+      {results.length > 0 ? (
         <div className="max-md:[&_dialog]:m-auto! max-md:[&_dialog]:w-[calc(100%_-_2rem)]! max-md:[&_dialog]:rounded-lg!">
           <Modal
-            label="Lỗi đăng ký học phần"
-            title="Các lớp không đăng ký được"
-            onClose={() => setFailures([])}
+            label="Kết quả đăng ký học phần"
+            title={`Đăng ký được ${results.filter((result) => result.ok).length}/${results.length} lớp`}
+            onClose={() => setResults([])}
           >
             <ul className="space-y-2">
-              {failures.map((result) => (
-                <li
-                  key={result.sectionId}
-                  data-testid={`result-${result.code ?? 'error'}`}
-                  className="rounded-sm border border-danger-600/30 bg-danger-50 p-3 text-sm text-danger-700"
-                >
-                  <p className="font-semibold">
-                    <X size={16} aria-hidden="true" className="mr-1 inline" />
-                    {result.sectionCode || `Lớp #${result.sectionId}`}
-                  </p>
-                  <p className="mt-1">{result.message ?? 'Không đăng ký được lớp này.'}</p>
-                  {result.exit ? (
-                    <p className="mt-1 text-xs font-medium">Lối ra: {result.exit}</p>
-                  ) : null}
-                </li>
-              ))}
+              {results.map((result) =>
+                result.ok ? (
+                  <li
+                    key={result.sectionId}
+                    data-testid={`result-ok-${result.sectionCode}`}
+                    className="rounded-sm border border-success-600/30 bg-success-50 p-3 text-sm text-success-700"
+                  >
+                    <p className="font-semibold">
+                      <Check size={16} aria-hidden="true" className="mr-1 inline" />
+                      {result.sectionCode}
+                    </p>
+                    <p className="mt-1">Đã đăng ký, chỗ được giữ trong phiếu.</p>
+                  </li>
+                ) : (
+                  <li
+                    key={result.sectionId}
+                    data-testid={`result-${result.code ?? 'error'}`}
+                    className="rounded-sm border border-danger-600/30 bg-danger-50 p-3 text-sm text-danger-700"
+                  >
+                    <p className="font-semibold">
+                      <X size={16} aria-hidden="true" className="mr-1 inline" />
+                      {result.sectionCode || `Lớp #${result.sectionId}`}
+                    </p>
+                    <p className="mt-1">{result.message ?? 'Không đăng ký được lớp này.'}</p>
+                    {result.exit ? (
+                      <p className="mt-1 text-xs font-medium">Lối ra: {result.exit}</p>
+                    ) : null}
+                  </li>
+                ),
+              )}
             </ul>
           </Modal>
         </div>

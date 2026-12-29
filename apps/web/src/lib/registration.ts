@@ -41,6 +41,8 @@ export type Section = {
   note: string | null
   practiceMode: string | null
   parentSectionId: number | null
+  requiresPractice: boolean
+  pairingIssue: string | null
   days: number[]
   meetings: SectionMeeting[]
   clash: SectionClash | null
@@ -114,18 +116,26 @@ export function isPracticeGroup(section: Section): boolean {
   return section.parentSectionId !== null
 }
 
-export function requiresPracticeGroup(section: Section, sections: Section[]): boolean {
-  return (
-    section.courseType === 'THEORY' &&
-    !isPracticeGroup(section) &&
-    (Boolean(section.practiceMode) ||
-      sections.some(
-        (item) => item.courseType === 'PRACTICE' && item.parentSectionId === section.id,
-      ))
+/** DK-11: the selected LT classes still waiting for the student to pick one of their groups. */
+export function missingPractice(selected: Section[]): Section[] {
+  return selected.filter(
+    (section) =>
+      section.requiresPractice && !selected.some((item) => item.parentSectionId === section.id),
   )
 }
 
+/** A form from before ADR-0028 can hold an LT without its group; it has to be cancelled first. */
+export function isTheoryAlone(row: FormRow, rows: FormRow[], sections: Section[]): boolean {
+  const section = sections.find((item) => item.id === row.sectionId)
+  if (!section?.requiresPractice) return false
+  const groups = new Set(
+    sections.filter((item) => item.parentSectionId === section.id).map((item) => item.id),
+  )
+  return !rows.some((item) => groups.has(item.sectionId))
+}
+
 export function canSelectSection(section: Section, selected: Section[]): boolean {
+  if (section.pairingIssue) return false
   if (isPracticeGroup(section)) {
     return (
       section.courseType === 'PRACTICE' &&
@@ -139,19 +149,6 @@ export function canSelectSection(section: Section, selected: Section[]): boolean
     )
   }
   return !selected.some((item) => !isPracticeGroup(item) && item.courseCode === section.courseCode)
-}
-
-export function retakeSplitHint(sections: Section[]): string | null {
-  if (sections.some((section) => isPracticeGroup(section) && section.attemptType === 'IMPROVEMENT'))
-    return 'Bạn đã Đạt phần thực hành: đăng ký lớp LT như môn không có thực hành.'
-  if (
-    sections.some(
-      (section) =>
-        !isPracticeGroup(section) && section.practiceMode && section.attemptType === 'IMPROVEMENT',
-    )
-  )
-    return 'Bạn đã Đạt phần lý thuyết: có thể chọn nhóm thực hành của bất kỳ lớp LT nào.'
-  return null
 }
 
 export const DAY_LABELS: Record<number, string> = {
