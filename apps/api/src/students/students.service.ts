@@ -158,9 +158,6 @@ export class StudentsService {
         this.prisma.priorityGroup.findMany({ orderBy: [{ priority: 'desc' }, { code: 'asc' }] }),
       ])
 
-    const catalogs = await Promise.all(
-      student.registrationForms.map((form) => readTermCatalog(this.prisma, form.termId)),
-    )
     const firstForm = student.registrationForms[0]
     const reason =
       formCount > 0 && firstForm
@@ -168,6 +165,10 @@ export class StudentsService {
         : ledgerCount > 0
           ? `Đã có ${ledgerCount} dòng sổ cái.`
           : null
+
+    const catalogs = await Promise.all(
+      student.registrationForms.map((form) => readTermCatalog(this.prisma, form.termId)),
+    )
 
     return {
       item: this.toItem(student),
