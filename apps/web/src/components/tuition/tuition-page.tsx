@@ -16,11 +16,11 @@ import {
   groupLedger,
   money,
   signedMoney,
-  tuitionQrPayload,
   tuitionStatus,
   type LedgerRow,
   type TuitionOverview,
 } from '@/lib/tuition'
+import { vietQrPayload } from '@/lib/vietqr'
 import type { ReceiptDetail } from '@/lib/receipt'
 
 function CopyField({
@@ -180,10 +180,19 @@ export function TuitionPage() {
           if (active) setQr('')
           return
         }
-        const url = await QRCode.toDataURL(
-          tuitionQrPayload(payment.payment, payment.bm7.outstandingAmount, payment.paymentCode),
-          { width: 240, margin: 1 },
+        const payload = vietQrPayload(
+          payment.payment,
+          payment.bm7.outstandingAmount,
+          payment.paymentCode,
         )
+        if (!payload) {
+          if (!active) return
+          setQr('')
+          setQrFailed(true)
+          return
+        }
+        // Four modules of quiet zone, so the saved image also scans on a dark background.
+        const url = await QRCode.toDataURL(payload, { width: 480, margin: 4 })
         if (!active) return
         setQr(url)
         setQrFailed(false)
@@ -434,15 +443,21 @@ export function TuitionPage() {
                           width={240}
                           height={240}
                           unoptimized
-                          className="aspect-square h-auto w-full max-w-60 bg-white p-2 md:max-w-48"
+                          className="aspect-square h-auto w-full max-w-60 bg-white md:max-w-48"
                         />
-                      ) : qrFailed ? null : (
+                      ) : qrFailed ? (
+                        <p data-testid="tuition-qr-failed" className="text-sm text-muted">
+                          Chưa tạo được mã QR. Hãy chuyển khoản theo thông tin bên dưới.
+                        </p>
+                      ) : (
                         <QrSkeleton />
                       )}
-                      <Button variant="secondary" onClick={saveQr} data-testid="tuition-qr-save">
-                        <Download size={18} strokeWidth={1.5} />
-                        Lưu ảnh QR
-                      </Button>
+                      {qrFailed ? null : (
+                        <Button variant="secondary" onClick={saveQr} data-testid="tuition-qr-save">
+                          <Download size={18} strokeWidth={1.5} />
+                          Lưu ảnh QR
+                        </Button>
+                      )}
                     </div>
                     <div className="border-t border-line pt-1">
                       <CopyField
