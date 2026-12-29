@@ -3,6 +3,8 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
+import { SkeletonRows } from '@/components/skeletons/primitives'
+import { RECONCILIATION_COLUMNS, ReconciliationDetailBody } from '@/components/skeletons/staff'
 import { Banner, buttonClass, Card, cellLinkClass, PageHeader } from '@/components/ui'
 import { api } from '@/lib/auth'
 import {
@@ -83,6 +85,7 @@ export function ReconciliationPage() {
               </tr>
             </thead>
             <tbody>
+              {!list && !error ? <SkeletonRows columns={RECONCILIATION_COLUMNS} rows={8} /> : null}
               {list?.items.map((row) => (
                 <tr
                   key={row.id}
@@ -154,6 +157,7 @@ export function ReconciliationDetail({ id }: { id: number }) {
       />
       <Banner tone="info">{reconciliationNote}</Banner>
       {error ? <Banner tone="danger">{error}</Banner> : null}
+      {!run && !error ? <ReconciliationDetailBody /> : null}
       {run ? (
         <>
           <Card>

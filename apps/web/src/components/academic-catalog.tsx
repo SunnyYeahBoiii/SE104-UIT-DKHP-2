@@ -3,6 +3,8 @@
 import { AlertTriangle, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
+import { SkeletonRows } from '@/components/skeletons/primitives'
+import { COHORT_COLUMNS, GROUP_COLUMNS } from '@/components/skeletons/staff'
 import { api, ApiError } from '@/lib/auth'
 import { Banner, Button, Card, Field, Input, Modal, PageHeader, tabClass, tabListClass } from './ui'
 
@@ -186,7 +188,6 @@ export function AcademicCatalog() {
       />
 
       {error && !drawer ? <Banner tone="danger">{error}</Banner> : null}
-      {loading ? <p className="text-sm text-muted">Đang tải…</p> : null}
 
       {duplicates.length > 0 ? (
         <Banner tone="warning">
@@ -234,6 +235,7 @@ export function AcademicCatalog() {
                 </tr>
               </thead>
               <tbody>
+                {loading ? <SkeletonRows columns={GROUP_COLUMNS} rows={6} cellClass={TD} /> : null}
                 {catalog.priorityGroups.map((group) => {
                   const reason = groupDeletionReason(group)
                   return (
@@ -292,6 +294,7 @@ export function AcademicCatalog() {
                 </tr>
               </thead>
               <tbody>
+                {loading ? <SkeletonRows columns={COHORT_COLUMNS} rows={5} cellClass={TD} /> : null}
                 {catalog.cohorts.map((cohort) => {
                   const reason = cohortDeletionReason(cohort)
                   return (

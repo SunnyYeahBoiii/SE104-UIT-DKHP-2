@@ -14,6 +14,8 @@ import {
   type UnderCreditResponse,
 } from '@/lib/monitor'
 import type { TermView } from '@/lib/terms'
+import { SkeletonRows } from '@/components/skeletons/primitives'
+import { MONITOR_COLUMNS, UNDER_CREDIT_COLUMNS } from '@/components/skeletons/staff'
 import {
   Banner,
   buttonClass,
@@ -48,9 +50,10 @@ export function RegistrationMonitor() {
   const [system, setSystem] = useState('')
   const [editing, setEditing] = useState<{ id: number; value: string } | null>(null)
   const [cellError, setCellError] = useState<{ id: number; message: string } | null>(null)
-  const [fetchedAt, setFetchedAt] = useState(new Date().toISOString())
+  const [fetchedAt, setFetchedAt] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
   const [error, setError] = useState('')
+  const [noTerm, setNoTerm] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -65,6 +68,7 @@ export function RegistrationMonitor() {
           open[0]
         // Only a default: a late response must never override a term the user already picked.
         if (preferred) setTermCode((current) => current || preferred.code)
+        else setNoTerm(true)
       })
       .catch((cause: Error) => {
         if (alive) setError(cause.message)
@@ -116,6 +120,7 @@ export function RegistrationMonitor() {
     }
   }, [termCode, tab])
 
+  const loading = !error && !noTerm
   const courses = [...new Set((data?.sections ?? []).map((section) => section.courseCode))].sort()
   const systems = [...new Set((data?.sections ?? []).map((section) => section.systemCode))].sort()
   const rows = filterSections(data?.sections ?? [], filter, course, system)
@@ -170,16 +175,29 @@ export function RegistrationMonitor() {
         title="Theo dõi đăng ký"
         description={
           <span data-testid="updated-ago" role="status">
-            {updatedLabel(secondsSince(fetchedAt, tick))}
+            {fetchedAt
+              ? updatedLabel(secondsSince(fetchedAt, tick))
+              : loading
+                ? 'Đang tải dữ liệu…'
+                : 'Chưa có dữ liệu'}
           </span>
         }
         actions={
           <select
             aria-label="Học kỳ"
             value={termCode}
-            onChange={(event) => setTermCode(event.target.value)}
+            onChange={(event) => {
+              setTermCode(event.target.value)
+              setData(null)
+              setUnder(null)
+              setFetchedAt(null)
+              setError('')
+            }}
             className={`${fieldClass} md:w-56`}
           >
+            {terms.length === 0 ? (
+              <option value="">{loading ? 'Đang tải…' : 'Không có học kỳ'}</option>
+            ) : null}
             {terms.map((term) => (
               <option key={term.code} value={term.code}>
                 {term.code} · {PHASE_LABELS[term.phase]}
@@ -270,6 +288,7 @@ export function RegistrationMonitor() {
                   </tr>
                 </thead>
                 <tbody>
+                  {loading && !data ? <SkeletonRows columns={MONITOR_COLUMNS} /> : null}
                   {rows.map((section) => (
                     <tr key={section.id} className="border-t border-line">
                       <td data-cell="title" className={`${TD} font-mono`}>
@@ -366,6 +385,7 @@ export function RegistrationMonitor() {
                   </tr>
                 </thead>
                 <tbody>
+                  {loading && !under ? <SkeletonRows columns={UNDER_CREDIT_COLUMNS} /> : null}
                   {(under?.rows ?? []).map((row) => (
                     <tr key={row.studentCode} className="border-t border-line">
                       <td data-label="STT" className={`${TD} tabular`}>
@@ -387,7 +407,7 @@ export function RegistrationMonitor() {
                   ))}
                 </tbody>
               </table>
-              {(under?.rows ?? []).length === 0 ? (
+              {under?.rows.length === 0 ? (
                 <p className="p-4 text-sm text-muted">Không có sinh viên dưới tín chỉ tối thiểu.</p>
               ) : null}
             </div>

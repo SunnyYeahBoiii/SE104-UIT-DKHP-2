@@ -203,6 +203,12 @@ const termName = (term: TermRecord): string => {
 }
 
 /** DK-02: one gating decision shared by the read model and both write paths. */
+export function slotsFor(term: TermRecord, student: StudentRecord) {
+  return term.registrationSlots
+    .filter((slot) => slot.cohorts.some((cohort) => cohort.cohortId === student.cohort.id))
+    .sort((left, right) => left.startAt.getTime() - right.startAt.getTime())
+}
+
 export function permissionFor(
   term: TermRecord | null,
   student: StudentRecord,
@@ -224,9 +230,7 @@ export function permissionFor(
       countdownTo: term.adjustmentEndAt.toISOString(),
     }
   if (phase === 'REGISTRATION') {
-    const slots = term.registrationSlots
-      .filter((slot) => slot.cohorts.some((cohort) => cohort.cohortId === student.cohort.id))
-      .sort((left, right) => left.startAt.getTime() - right.startAt.getTime())
+    const slots = slotsFor(term, student)
     const active = slots.find((slot) => now >= slot.startAt && now < slot.endAt)
     if (active)
       return {
@@ -288,6 +292,21 @@ export class RegistrationService {
     private readonly idempotency: RegistrationIdempotency,
     private readonly tuition: TuitionService,
   ) {}
+
+  /** Student home needs only this cohort's dates and totals, never the full section catalogue. */
+  async calendar(userId: number) {
+    const { student, term, permission, form } = await this.context(userId)
+    return {
+      now: this.clock.now().toISOString(),
+      term: { code: term.termCode, name: termName(term), ...milestonesOf(term) },
+      cohortCode: student.cohort.code,
+      permission,
+      slots: slotsFor(term, student).map(({ startAt, endAt }) => ({ startAt, endAt })),
+      credits: form.totalCredits,
+      maxCredits: term.maxCredits,
+      sectionCount: form.rows.length,
+    }
+  }
 
   async overview(userId: number, filters: SectionFilters) {
     const { student, term, permission, form } = await this.context(userId)
@@ -590,14 +609,12 @@ export class RegistrationService {
           include: { academicYear: true, registrationSlots: { include: { cohorts: true } } },
         }))
       if (!fallback) this.fail('NO_TERM', 'Chưa có học kỳ nào trong hệ thống.', 404)
-      return {
-        student,
-        term: fallback,
-        permission: permissionFor(fallback, student, this.clock.now()),
-        form: emptyForm(),
-        formId: null,
-      }
+      return this.formContext(student, fallback)
     }
+    return this.formContext(student, term)
+  }
+
+  private async formContext(student: StudentRecord, term: TermRecord): Promise<Context> {
     const permission = permissionFor(term, student, this.clock.now())
     const row = await this.prisma.registrationForm.findUnique({
       where: { studentId_termId: { studentId: student.id, termId: term.id } },

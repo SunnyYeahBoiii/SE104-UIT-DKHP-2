@@ -3,6 +3,8 @@
 import { ChevronRight, Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { SkeletonRows } from '@/components/skeletons/primitives'
+import { BANK_COLUMNS } from '@/components/skeletons/staff'
 import {
   Banner,
   Button,
@@ -13,6 +15,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  Skeleton,
 } from '@/components/ui'
 import { api, ApiError } from '@/lib/auth'
 import {
@@ -37,7 +40,9 @@ const TABS: { key: Tab; label: string; testId: string }[] = [
 
 export function BankTransactionsPage() {
   const [tab, setTab] = useState<Tab>('UNMATCHED')
-  const [list, setList] = useState<TransactionList>({ items: [], unmatchedCount: 0 })
+  const [list, setList] = useState<TransactionList | null>(null)
+  /** The rows on screen belong to the previous tab. */
+  const [switching, setSwitching] = useState(false)
   const [detail, setDetail] = useState<TransactionDetail | null>(null)
   const [terms, setTerms] = useState<TermOption[]>([])
   const [codeOptions, setCodeOptions] = useState<StudentOption[]>([])
@@ -58,14 +63,23 @@ export function BankTransactionsPage() {
   )
 
   useEffect(() => {
+    let active = true
     void fetchList()
-      .then(setList)
-      .catch((cause: unknown) =>
-        setError(cause instanceof ApiError ? cause.message : 'Không tải được danh sách giao dịch.'),
-      )
+      .then((data) => {
+        if (!active) return
+        setList(data)
+        setSwitching(false)
+      })
+      .catch((cause: unknown) => {
+        if (!active) return
+        setError(cause instanceof ApiError ? cause.message : 'Không tải được danh sách giao dịch.')
+      })
     void api<TermOption[]>('/bank-transactions/terms')
       .then(setTerms)
       .catch(() => undefined)
+    return () => {
+      active = false
+    }
   }, [fetchList])
 
   useEffect(() => {
@@ -112,6 +126,8 @@ export function BankTransactionsPage() {
     }
   }, [detail, student, termCode])
 
+  const pending = !error && (!list || switching)
+  const shown = switching ? undefined : list?.items
   const suggestions = useMemo(
     () =>
       mergeSuggestions(detail?.suggestedStudentCodes ?? [], query, [
@@ -197,7 +213,12 @@ export function BankTransactionsPage() {
             role="tab"
             aria-selected={tab === item.key}
             data-testid={item.testId}
-            onClick={() => setTab(item.key)}
+            onClick={() => {
+              if (item.key === tab) return
+              setTab(item.key)
+              setSwitching(true)
+              setError('')
+            }}
             className={`inline-flex items-center gap-2 ${chipClass(tab === item.key)}`}
           >
             {item.label}
@@ -206,7 +227,7 @@ export function BankTransactionsPage() {
                 data-testid="tx-unmatched-count"
                 className="rounded-full bg-warning-50 px-2 py-0.5 text-xs text-warning-700"
               >
-                {list.unmatchedCount}
+                {list ? list.unmatchedCount : error ? '—' : <Skeleton className="h-4 w-3" />}
               </span>
             ) : null}
           </button>
@@ -235,7 +256,8 @@ export function BankTransactionsPage() {
               </tr>
             </thead>
             <tbody>
-              {list.items.map((row) => (
+              {pending ? <SkeletonRows columns={BANK_COLUMNS} cellClass="px-3 py-3" /> : null}
+              {shown?.map((row) => (
                 <tr
                   key={row.id}
                   data-testid="tx-row"
@@ -287,7 +309,7 @@ export function BankTransactionsPage() {
                   </td>
                 </tr>
               ))}
-              {list.items.length === 0 ? (
+              {shown?.length === 0 ? (
                 <tr>
                   <td
                     colSpan={9}
