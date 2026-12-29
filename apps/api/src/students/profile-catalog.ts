@@ -1,3 +1,5 @@
+import { academicReference } from '../academics/academic-reference'
+
 // Tỉnh/thành theo Nghị quyết 202/2025/QH15. BM1 giữ tên quận/huyện cũ làm dữ liệu mẫu
 // cho hồ sơ lịch sử, mỗi tỉnh/thành có ít nhất một lựa chọn.
 const locations = [
@@ -50,27 +52,5 @@ export const profileCatalog = {
     { code: 'HCM-CC', name: 'Huyện Củ Chi', provinceCode: 'P01', isRemote: false },
     { code: 'HN-TT', name: 'Huyện Thanh Trì', provinceCode: 'HN', isRemote: false },
   ],
-  faculties: [
-    { code: 'CNPM', name: 'Công nghệ phần mềm' },
-    { code: 'KHMT', name: 'Khoa học máy tính' },
-    { code: 'HTTT', name: 'Hệ thống thông tin' },
-    { code: 'KTMT', name: 'Kỹ thuật máy tính' },
-    { code: 'MMTTT', name: 'Mạng máy tính và Truyền thông' },
-    { code: 'KHKT', name: 'Khoa học và Kỹ thuật Thông tin' },
-  ],
-  // Các ngành chính quy theo Cổng thông tin UIT. Mã là mã tham chiếu nội bộ của BM1.
-  majors: [
-    { code: 'KTPM', name: 'Kỹ thuật phần mềm', facultyCode: 'CNPM' },
-    { code: 'TTDPT', name: 'Truyền thông đa phương tiện', facultyCode: 'CNPM' },
-    { code: 'KHMT', name: 'Khoa học máy tính', facultyCode: 'KHMT' },
-    { code: 'TTNT', name: 'Trí tuệ nhân tạo', facultyCode: 'KHMT' },
-    { code: 'HTTT', name: 'Hệ thống thông tin', facultyCode: 'HTTT' },
-    { code: 'TMDT', name: 'Thương mại điện tử', facultyCode: 'HTTT' },
-    { code: 'KTMT', name: 'Kỹ thuật máy tính', facultyCode: 'KTMT' },
-    { code: 'TKVM', name: 'Thiết kế vi mạch', facultyCode: 'KTMT' },
-    { code: 'MMT', name: 'Mạng máy tính và Truyền thông dữ liệu', facultyCode: 'MMTTT' },
-    { code: 'ATTT', name: 'An toàn thông tin', facultyCode: 'MMTTT' },
-    { code: 'CNTT', name: 'Công nghệ thông tin', facultyCode: 'KHKT' },
-    { code: 'KHDL', name: 'Khoa học dữ liệu', facultyCode: 'KHKT' },
-  ],
+  ...academicReference,
 }
