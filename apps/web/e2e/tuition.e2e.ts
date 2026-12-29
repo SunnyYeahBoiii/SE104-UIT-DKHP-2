@@ -53,7 +53,7 @@ test('số dư có kỳ trước chuyển sang học kỳ này', async ({ page }
 
 test('huỷ lớp: sổ cái giữ dòng phụ thu cũ và dòng đảo mới', async ({ page }) => {
   await login(page, '24520009')
-  await expect(page.getByTestId('tuition-outstanding')).toHaveText('15.081.000 đ')
+  await expect(page.getByTestId('tuition-outstanding')).toHaveText('15.118.000 đ')
   await expect(page.getByTestId('tuition-ledger')).toContainText('Phụ thu IT002')
   await expect(page.getByTestId('tuition-ledger')).toContainText('đảo phụ thu')
 })

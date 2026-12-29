@@ -165,12 +165,12 @@ Có ba vai trò. Tài khoản Phòng Đào tạo và Phòng Tài vụ là dữ l
 | DK-10 | Thứ tự kiểm tra cho mỗi lớp khi đăng ký: DK-02 → DK-03 → DK-19 → DK-04 → DK-11 → DK-05 → DK-07 → DK-08 → DK-09. Lỗi trả về là lỗi đầu tiên gặp phải của lớp đó. Giành chỗ (DK-09) luôn làm cuối cùng. | Mở rộng |
 | DK-11 | Học phần có LT và TH đi kèm phải đăng ký đủ lớp LT và một nhóm TH trong cùng lượt. API từ chối request chỉ có một phần, kể cả sinh viên đã Đạt LT. Hai phần vẫn là hai dòng đăng ký riêng để giữ sĩ số, lịch và điểm. Hủy một phần hủy phần còn lại. Môn TH đứng riêng đăng ký độc lập. | Mở rộng, ADR-0002, ADR-0028 |
 | DK-12 | Không có ngoại lệ đăng ký riêng nhóm TH của học phần có LT đi kèm. Sinh viên đã Đạt LT vẫn phải đăng ký lại LT nếu muốn đăng ký nhóm TH. | Mở rộng, ADR-0028 |
-| DK-21 | Khi chọn lớp LT, các lớp khác của cùng môn bị ẩn. Nếu LT có một nhóm TH thì web tự chọn nhóm đó; nếu có nhiều nhóm, sinh viên phải chọn một nhóm. Chọn nhóm TH tự chọn LT. Sau khi chọn một nhóm, nhóm khác bị ẩn hoặc vô hiệu hóa. API kiểm tra cặp LT–TH tương ứng. | Biên bản họp, ADR-0028 |
+| DK-21 | Khi chọn lớp LT, các lớp khác của cùng môn bị ẩn. Sinh viên luôn phải tự chọn đúng một nhóm TH của lớp LT đó, kể cả khi chỉ có một nhóm; web không tự chọn thay và khoá nút Đăng ký cho đến khi đủ cặp. Chỉ chọn được nhóm TH sau khi đã chọn lớp LT cha. Sau khi chọn một nhóm, nhóm khác bị ẩn hoặc vô hiệu hóa. Bỏ chọn một bên thì bỏ chọn cả cặp. Lớp LT của môn có TH nhưng chưa mở nhóm nào thì không chọn được và web nêu lý do. API kiểm tra cặp LT–TH tương ứng theo dữ liệu lớp cha. | Biên bản họp, ADR-0028 |
 | DK-13 | Không có thao tác đổi lớp. Muốn sang lớp khác thì huỷ rồi đăng ký lại; chỗ cũ được trả ngay khi huỷ. | Mở rộng |
 | DK-14 | Huỷ lớp chỉ trong đợt đăng ký. Dòng đã huỷ không tạo lần học. | Mở rộng |
 | DK-15 | Hết giai đoạn Điều chỉnh, mọi phiếu tự chốt: dòng `REGISTERED` thành `FINALIZED`. Sau khi chốt không có rút môn. | Mở rộng |
 | DK-16 | Hình thức học được suy ra tự động lúc đăng ký: kết quả hiện hành là Không đạt → Học lại. Kết quả hiện hành là Đạt → Cải thiện. Còn lại → Lần đầu (kể cả học vượt). Không có môn tự do. | Mở rộng |
-| DK-18 | Sinh viên gửi được nhiều lớp trong một lượt đăng ký. Mỗi lớp được xét và giành chỗ độc lập, theo thứ tự trong lượt: lớp này không đạt không làm lớp khác bị từ chối. Cặp LT–TH là một đơn vị ràng buộc và chỉ ghi nhận khi đủ cả hai phần. Kết quả trả về theo từng lớp, kèm lý do. Nếu toàn bộ lựa chọn thành công, web hiện Sonner xanh; nếu có lỗi, web hiện dialog giữa màn hình với các lỗi đỏ, còn lớp hợp lệ vẫn được giữ chỗ. | Mở rộng, ADR-0029 |
+| DK-18 | Sinh viên gửi được nhiều lớp trong một lượt đăng ký. Mỗi lớp được xét và giành chỗ độc lập, theo thứ tự trong lượt: lớp này không đạt không làm lớp khác bị từ chối. Cặp LT–TH là một đơn vị ràng buộc và chỉ ghi nhận khi đủ cả hai phần. Kết quả trả về theo từng lớp, kèm lý do; lỗi hệ thống ở một lớp hoặc cặp không làm mất kết quả của các lớp khác. Nếu toàn bộ lựa chọn thành công, web hiện Sonner xanh; nếu có lỗi, web hiện dialog giữa màn hình liệt kê từng lớp, lớp lỗi màu đỏ và lớp đã giữ chỗ màu xanh. | Mở rộng, ADR-0029 |
 
 ## 6. Kết quả học tập (dữ liệu nền)
 
@@ -230,7 +230,7 @@ Xem [ADR-0011](./adr/0011-sepay-voi-ma-thanh-toan-tat-dinh.md).
 | NFR-01 | Chịu được 1000 người dùng đồng thời trong đợt đăng ký, 80–90% là đọc. |
 | NFR-02 | p95 thời gian phản hồi < 500 ms và 0 lỗi 5xx ở bài k6 1000 VU. |
 | NFR-03 | Tính đúng dưới tranh chấp: không bao giờ vượt sĩ số, vượt tín chỉ tối đa, trùng lịch hay trùng môn trong một phiếu, dù sinh viên gửi song song bao nhiêu request (xem [ADR-0005](./adr/0005-chien-luoc-dong-thoi-khi-dang-ky.md)). |
-| NFR-04 | Request ghi quan trọng (đăng ký, huỷ, thu tiền) có khoá chống lặp: gửi lại cùng khoá trả cùng kết quả. |
+| NFR-04 | Request ghi quan trọng (đăng ký, huỷ, thu tiền) có khoá chống lặp: gửi lại cùng khoá trả cùng kết quả. Riêng đăng ký và huỷ, lỗi tạm thời (5xx, 429) không được lưu, nên gửi lại cùng khoá sẽ xử lý lại. |
 | NFR-05 | Giới hạn tần suất theo sinh viên cho API đăng ký, và theo tài khoản/IP cho đăng nhập. |
 | NFR-06 | Giao diện sinh viên mobile-first: rộng tối thiểu 360 px, không cuộn ngang, vùng chạm ≥ 44 px. QR có nút lưu ảnh, và các nút sao chép số tài khoản, số tiền, nội dung chuyển khoản. |
 | NFR-07 | Giao diện nhân viên desktop-first nhưng dùng được trên di động. Bảng rộng cuộn ngang trong khung riêng của bảng. |

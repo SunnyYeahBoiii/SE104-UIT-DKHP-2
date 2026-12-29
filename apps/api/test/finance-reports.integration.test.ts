@@ -102,10 +102,10 @@ describe('finance reports (integration: Postgres dkhp_w57, seeded data)', () => 
     )
     const demo = report.rows.find((row) => row.studentCode === '24520009')!
     // #52: a surcharge reversal cancels its charge (gross), it is not a payment.
-    expect(demo.grossAmount).toBe(15_081_000)
-    expect(demo.netAmount).toBe(15_081_000)
+    expect(demo.grossAmount).toBe(15_118_000)
+    expect(demo.netAmount).toBe(15_118_000)
     expect(demo.paidAmount).toBe(0)
-    expect(demo.outstandingAmount).toBe(15_081_000)
+    expect(demo.outstandingAmount).toBe(15_118_000)
     expect(report.rows.find((row) => row.studentCode === '24520002')).toBeUndefined()
   })
 

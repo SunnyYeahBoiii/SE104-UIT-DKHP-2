@@ -44,6 +44,11 @@ export class CourseCatalog {
     const groupId = this.course(id).equivalenceId
     return groupId === null ? [id] : this.groups.get(groupId)!
   }
+
+  /** ADR-0028: a theory course whose companion practice course exists in this catalog. */
+  hasPracticeCourse(id: number): boolean {
+    return this.data.courses.some((course) => course.companionTheoryCourseId === id)
+  }
 }
 
 export async function readDraftCatalog(db: Db): Promise<CatalogData> {

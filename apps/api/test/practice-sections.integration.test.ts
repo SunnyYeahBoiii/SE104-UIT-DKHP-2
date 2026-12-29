@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import Redis from 'ioredis'
 
+import type { Prisma } from '../src/generated/prisma/client'
 import { AttemptType } from '../src/generated/prisma/enums'
 import { RegistrationIdempotency } from '../src/registration/idempotency'
 import { RegistrationClock, RegistrationService } from '../src/registration/registration.service'
@@ -24,7 +25,9 @@ class FakeClock extends RegistrationClock {
 
 const suffix = randomUUID().slice(0, 6)
 const code = `ZY${suffix}`
-const numberBase = 42000000 + (parseInt(suffix, 16) % 1000000) * 10
+const numberBase = 42000000 + (parseInt(suffix, 16) % 10000) * 100
+/** Users 0–9 belong to single-student cases; the rest race for the pair in the last test. */
+const RACERS = 40
 
 describe('practice sections and retake split (integration: Postgres dkhp_w47 + Redis 15)', () => {
   let prisma: PrismaService
@@ -44,6 +47,9 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
   let practiceCourseId: number
   let theoryOfferedId: number
   let practiceOfferedId: number
+  let loneTheoryId: number
+  let overlapPair: [number, number]
+  let race: { theory: number; small: number; large: number }
   let seedSectionIds: number[] = []
   let keySequence = 0
   const key = () => `ps-${suffix}-${++keySequence}`
@@ -73,7 +79,7 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
     const k19 = await prisma.cohort.findUniqueOrThrow({ where: { code: 'K19' } })
 
     const users = await prisma.user.createManyAndReturn({
-      data: Array.from({ length: 5 }, (_, index) => ({
+      data: Array.from({ length: 10 + RACERS }, (_, index) => ({
         username: `ps${suffix}${index}`,
         passwordHash: 'not-used',
         fullName: `Sinh viên thử nghiệm ${index}`,
@@ -174,6 +180,38 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
       })
     ).id
 
+    const addSection = async (
+      suffixCode: string,
+      capacity: number,
+      parentSectionId: number | null = null,
+      meetings: Prisma.MeetingCreateWithoutSectionInput[] = [],
+    ) =>
+      (
+        await prisma.courseSection.create({
+          data: {
+            offeredCourseId: parentSectionId === null ? theoryOfferedId : practiceOfferedId,
+            trainingSystemId: cqui.id,
+            code: `${code}.${suffixCode}`,
+            capacity,
+            parentSectionId,
+            meetings: { create: meetings },
+          },
+        })
+      ).id
+    loneTheoryId = await addSection('L', 5)
+    const monday = { dayOfWeek: 2, startSlot: 1, endSlot: 3, room: 'TEST', weeks: 0b1111 }
+    const overlapTheory = await addSection('C', 5, null, [monday])
+    overlapPair = [
+      overlapTheory,
+      await addSection('C.1', 5, overlapTheory, [{ ...monday, startSlot: 3, endSlot: 5 }]),
+    ]
+    const raceTheory = await addSection('R', 20)
+    race = {
+      theory: raceTheory,
+      small: await addSection('R.1', 8, raceTheory),
+      large: await addSection('R.2', 40, raceTheory),
+    }
+
     const fillerForm = await prisma.registrationForm.create({
       data: { studentId: studentIds[4]!, termId },
     })
@@ -214,8 +252,10 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
       ],
     })
     seedSectionIds = await Promise.all([
+      sectionId('SE104.P21'),
       sectionId('SE104.P21.2'),
       sectionId('IT002.P21'),
+      sectionId('IT002.P21.1'),
       sectionId('CE119.P21.1'),
     ])
   })
@@ -252,9 +292,9 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
     })
     await prisma.registrationForm.deleteMany({ where: { studentId: { in: studentIds } } })
     await prisma.takenCourse.deleteMany({ where: { studentId: { in: studentIds } } })
-    await prisma.courseSection.deleteMany({
-      where: { id: { in: [fullParentId, fullChildId, fullChildId2, freeParentId, freeChildId] } },
-    })
+    const ownSections = { offeredCourseId: { in: [theoryOfferedId, practiceOfferedId] } }
+    await prisma.meeting.deleteMany({ where: { section: ownSections } })
+    await prisma.courseSection.deleteMany({ where: ownSections })
     await prisma.offeredCourse.deleteMany({
       where: { id: { in: [theoryOfferedId, practiceOfferedId] } },
     })
@@ -271,10 +311,43 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
     await prisma.onModuleDestroy()
   })
 
-  it('DK-11: a group outside the form and the batch is refused, before the full-seat rule', async () => {
+  it('DK-11: LT alone is refused even when there is exactly one linked TH', async () => {
+    const result = await service.register(userIds[0]!, key(), { sectionIds: [freeParentId] })
+    expect(result.results[0]).toMatchObject({ sectionId: freeParentId, ok: false, code: 'DK-11' })
+    expect(result.results[0]?.message).toContain('cần đúng một nhóm TH')
+    expect(result.form.id).toBeNull()
+    expect(await seats(freeParentId)).toBe(0)
+    expect(await seats(freeChildId)).toBe(0)
+  })
+
+  it('DK-11: a TH cannot be paired with a different LT of the same course', async () => {
+    const result = await service.register(userIds[0]!, key(), {
+      sectionIds: [freeParentId, fullChildId],
+    })
+    expect(result.results).toMatchObject([
+      { sectionId: freeParentId, ok: false, code: 'DK-11' },
+      { sectionId: fullChildId, ok: false, code: 'DK-11' },
+    ])
+    expect(result.form.id).toBeNull()
+    expect(await seats(freeParentId)).toBe(0)
+    expect(await seats(fullChildId)).toBe(0)
+  })
+
+  it('DK-11: submitting two linked groups rejects the entire cluster before the seat rule', async () => {
+    const sectionIds = [fullChildId, fullChildId2, fullParentId]
+    const result = await service.register(userIds[0]!, key(), { sectionIds })
+    expect(result.results).toMatchObject(
+      sectionIds.map((sectionId) => ({ sectionId, ok: false, code: 'DK-11' })),
+    )
+    for (const row of result.results) expect(row.message).toContain('nhiều nhóm TH')
+    expect(result.form.id).toBeNull()
+    expect(await Promise.all(sectionIds.map(seats))).toEqual([0, 1, 1])
+  })
+
+  it('DK-11: a group without its parent in the request is refused before the full-seat rule', async () => {
     const result = await service.register(userIds[0]!, key(), { sectionIds: [fullChildId] })
     expect(result.results[0]?.code).toBe('DK-11')
-    expect(result.results[0]?.exit).toBe('Chọn nhóm của lớp LT trong phiếu')
+    expect(result.results[0]?.exit).toBe('Chọn lớp LT và một nhóm TH cùng lượt')
     expect(result.form.rows).toHaveLength(0)
 
     const full = await service.register(userIds[0]!, key(), { sectionIds: [fullChildId2] })
@@ -288,10 +361,47 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
     })
     expect(result.results[0]?.code).toBe('DK-11')
     expect(result.results[0]?.message).toContain('Lớp LT cha không đăng ký được')
-    expect(result.results[0]?.exit).toBe('Đăng ký lại lớp LT cha')
+    expect(result.results[0]?.exit).toBe('Chọn lớp LT và một nhóm TH cùng lượt')
     expect(result.results[1]?.code).toBe('DK-09')
     expect(result.form.rows).toHaveLength(0)
     expect(await seats(fullChildId)).toBe(0)
+  })
+
+  it('DK-09/DK-11/DK-18: a full TH rolls back its LT but an independent section commits', async () => {
+    const standalone = await sectionId('CE119.P21.1')
+    const standaloneBefore = await seats(standalone)
+    // Give the LT one spare seat while its chosen TH remains full from the filler form.
+    const { capacity } = await prisma.courseSection.findUniqueOrThrow({
+      where: { id: fullParentId },
+      select: { capacity: true },
+    })
+    await prisma.courseSection.update({ where: { id: fullParentId }, data: { capacity: 2 } })
+    try {
+      expect(await Promise.all([fullParentId, fullChildId2].map(seats))).toEqual([1, 1])
+      const result = await service.register(userIds[5]!, key(), {
+        sectionIds: [fullParentId, fullChildId2, standalone],
+      })
+      expect(result.results).toMatchObject([
+        { sectionId: fullParentId, ok: false, code: 'DK-11' },
+        { sectionId: fullChildId2, ok: false, code: 'DK-09' },
+        { sectionId: standalone, ok: true },
+      ])
+      expect(result.results[0]?.message).toContain(`${code}.P.2`)
+      expect(result.form.rows.map((row) => row.sectionCode)).toEqual(['CE119.P21.1'])
+      expect(
+        await prisma.enrollment.findMany({
+          where: { form: { studentId: studentIds[5]!, termId } },
+          select: { sectionId: true, status: true },
+        }),
+      ).toEqual([{ sectionId: standalone, status: 'REGISTERED' }])
+      expect(await Promise.all([fullParentId, fullChildId2, standalone].map(seats))).toEqual([
+        1,
+        1,
+        standaloneBefore + 1,
+      ])
+    } finally {
+      await prisma.courseSection.update({ where: { id: fullParentId }, data: { capacity } })
+    }
   })
 
   it('DK-11/DK-18: the same-batch group succeeds child-first and takes one seat per row', async () => {
@@ -342,19 +452,34 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
     ).toBe(0)
   })
 
-  it('DK-12: a passed equivalent theory course allows any theory section’s group', async () => {
+  it('DK-11/DK-16: a passed equivalent LT still requires pairing, but keeps its improvement type', async () => {
+    const theory = await sectionId('SE104.P21')
     const group = await sectionId('SE104.P21.2')
-    const result = await service.register(userIds[1]!, key(), { sectionIds: [group] })
-    expect(result.results[0]?.ok).toBe(true)
-    expect(result.form.rows.map((row) => row.sectionCode)).toEqual(['SE104.P21.2'])
+    const groupOnly = await service.register(userIds[1]!, key(), { sectionIds: [group] })
+    expect(groupOnly.results).toMatchObject([{ sectionId: group, ok: false, code: 'DK-11' }])
+    expect(groupOnly.form.id).toBeNull()
+
+    const pair = await service.register(userIds[1]!, key(), { sectionIds: [theory, group] })
+    expect(pair.results).toMatchObject([
+      { sectionId: theory, ok: true, attemptType: AttemptType.IMPROVEMENT },
+      { sectionId: group, ok: true, attemptType: AttemptType.FIRST },
+    ])
+    expect(pair.form.rows.map((row) => row.sectionCode)).toEqual(['SE104.P21', 'SE104.P21.2'])
   })
 
-  it('DK-12: a passed practice part leaves the theory registration independent', async () => {
+  it('DK-11/DK-16: a passed TH still requires pairing with the retaken LT', async () => {
     const theory = await sectionId('IT002.P21')
-    const result = await service.register(userIds[2]!, key(), { sectionIds: [theory] })
-    expect(result.results[0]?.ok).toBe(true)
-    expect(result.results[0]?.attemptType).toBe(AttemptType.RETAKE)
-    expect(result.form.rows.map((row) => row.sectionCode)).toEqual(['IT002.P21'])
+    const group = await sectionId('IT002.P21.1')
+    const theoryOnly = await service.register(userIds[2]!, key(), { sectionIds: [theory] })
+    expect(theoryOnly.results).toMatchObject([{ sectionId: theory, ok: false, code: 'DK-11' }])
+    expect(theoryOnly.form.id).toBeNull()
+
+    const pair = await service.register(userIds[2]!, key(), { sectionIds: [theory, group] })
+    expect(pair.results).toMatchObject([
+      { sectionId: theory, ok: true, attemptType: AttemptType.RETAKE },
+      { sectionId: group, ok: true, attemptType: AttemptType.IMPROVEMENT },
+    ])
+    expect(pair.form.rows.map((row) => row.sectionCode)).toEqual(['IT002.P21', 'IT002.P21.1'])
   })
 
   it('DK-11: a standalone practice course registers as an ordinary section', async () => {
@@ -363,4 +488,157 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
     expect(result.results[0]?.ok).toBe(true)
     expect(result.form.rows.map((row) => row.sectionCode)).toEqual(['CE119.P21.1'])
   })
+
+  it('DK-11: an LT with a companion course but no open group is refused and flagged for the page', async () => {
+    const result = await service.register(userIds[6]!, key(), { sectionIds: [loneTheoryId] })
+    expect(result.results[0]).toMatchObject({ ok: false, code: 'DK-11' })
+    expect(result.results[0]?.message).toContain('chưa mở nhóm TH')
+    expect(await seats(loneTheoryId)).toBe(0)
+
+    const view = await service.overview(userIds[6]!, {})
+    const flags = (id: number) => {
+      const section = view.sections.find((item) => item.id === id)!
+      return [section.requiresPractice, section.pairingIssue === null]
+    }
+    expect(flags(loneTheoryId)).toEqual([true, false])
+    expect(flags(freeParentId)).toEqual([true, true])
+    expect(flags(freeChildId)).toEqual([false, true])
+    expect(flags(await sectionId('CE119.P21.1'))).toEqual([false, true])
+    // A display filter must not turn a normal LT into one "without groups".
+    const filtered = await service.overview(userIds[6]!, { courseType: 'THEORY' })
+    expect(filtered.sections.find((item) => item.id === freeParentId)?.pairingIssue).toBeNull()
+  })
+
+  it('DK-07/DK-11: the two halves of a pair are checked against each other before any seat', async () => {
+    const result = await service.register(userIds[6]!, key(), { sectionIds: overlapPair })
+    expect(result.results).toMatchObject([
+      { sectionId: overlapPair[0], ok: false, code: 'DK-11' },
+      { sectionId: overlapPair[1], ok: false, code: 'DK-07' },
+    ])
+    expect(result.results[1]?.message).toContain(`${code}.C`)
+    expect(await Promise.all(overlapPair.map(seats))).toEqual([0, 0])
+  })
+
+  it('DK-11: a form that already holds the LT alone is told to cancel it first', async () => {
+    const form = await prisma.registrationForm.create({
+      data: { studentId: studentIds[7]!, termId },
+    })
+    await prisma.enrollment.create({
+      data: {
+        formId: form.id,
+        sectionId: freeParentId,
+        courseId: theoryCourseId,
+        status: 'REGISTERED',
+        attemptType: AttemptType.FIRST,
+        credits: 3,
+        creditRate: 27000n,
+      },
+    })
+    await prisma.$executeRaw`UPDATE course_section SET enrolled_count = enrolled_count + 1 WHERE id = ${freeParentId}`
+    const alone = await service.register(userIds[7]!, key(), { sectionIds: [freeChildId] })
+    expect(alone.results[0]).toMatchObject({ ok: false, code: 'DK-11' })
+    expect(alone.results[0]?.exit).toBe('Huỷ lớp LT trong phiếu rồi đăng ký lại cả cặp')
+
+    await service.cancel(userIds[7]!, key(), alone.form.rows[0]!.id)
+    const pair = await service.register(userIds[7]!, key(), {
+      sectionIds: [freeParentId, freeChildId],
+    })
+    expect(pair.results.map((item) => item.ok)).toEqual([true, true])
+  })
+
+  it('DK-18: a system error in one cluster keeps the results of the others', async () => {
+    const standalone = await sectionId('CE119.P21.1')
+    const pair = [freeParentId, freeChildId]
+    const before = await Promise.all(pair.map(seats))
+    const broken = new RegistrationService(prisma, new FakeClock(), idempotency, {
+      postSurcharge: (_db: unknown, args: { courseCode: string }) =>
+        args.courseCode === `${code}TH`
+          ? Promise.reject(new Error('simulated ledger outage'))
+          : Promise.resolve(),
+    } as unknown as TuitionService)
+
+    const result = await broken.register(userIds[8]!, key(), { sectionIds: [standalone, ...pair] })
+    expect(result.results).toMatchObject([
+      { sectionId: standalone, ok: true },
+      { sectionId: freeParentId, sectionCode: `${code}.Q`, ok: false, code: 'SYSTEM_ERROR' },
+      { sectionId: freeChildId, sectionCode: `${code}.Q.1`, ok: false, code: 'SYSTEM_ERROR' },
+    ])
+    expect(result.form.rows.map((row) => row.sectionCode)).toEqual(['CE119.P21.1'])
+    expect(await Promise.all(pair.map(seats))).toEqual(before)
+
+    // Nothing decided at all: the request fails and the same key works once the outage is over.
+    const retryKey = key()
+    const failure = await broken
+      .register(userIds[8]!, retryKey, { sectionIds: pair })
+      .catch((error: unknown) => error)
+    expect((failure as Error).message).toBe('simulated ledger outage')
+    const retried = await service.register(userIds[8]!, retryKey, { sectionIds: pair })
+    expect(retried.results.map((item) => item.ok)).toEqual([true, true])
+  })
+
+  it('NFR-03/DK-11: students racing for one LT and its groups never keep half a pair', async () => {
+    // Same pool setting as the 200-student race: measure allocation, not the pool wait limit.
+    const raceDb = new PrismaService(10_000)
+    const racing = new RegistrationService(
+      raceDb,
+      new FakeClock(),
+      idempotency,
+      new TuitionService(raceDb, new ReceivingAccountService(raceDb)),
+    )
+    const racers = userIds.slice(10)
+    const sectionIds = [race.theory, race.small, race.large]
+    const assertPaired = async () => {
+      const rows = await prisma.enrollment.findMany({
+        where: { sectionId: { in: sectionIds }, status: 'REGISTERED' },
+        select: { formId: true, sectionId: true },
+      })
+      const taken = sectionIds.map((id) => rows.filter((row) => row.sectionId === id).length)
+      expect(await Promise.all(sectionIds.map(seats))).toEqual(taken)
+      const theoryForms = rows.filter((row) => row.sectionId === race.theory)
+      const groupForms = rows.filter((row) => row.sectionId !== race.theory)
+      expect(groupForms.map((row) => row.formId).sort()).toEqual(
+        theoryForms.map((row) => row.formId).sort(),
+      )
+      return taken as [number, number, number]
+    }
+    try {
+      const outcomes = await Promise.all(
+        racers.map((userId, index) =>
+          racing.register(userId, key(), {
+            sectionIds: [race.theory, index % 2 === 0 ? race.small : race.large],
+          }),
+        ),
+      )
+      const winners = outcomes.flatMap((outcome, index) =>
+        outcome.results.every((item) => item.ok) ? [{ outcome, userId: racers[index]! }] : [],
+      )
+      const losers = racers.filter((_, index) => !outcomes[index]!.results.every((item) => item.ok))
+      for (const outcome of outcomes)
+        if (!outcome.results.every((item) => item.ok))
+          expect(outcome.results.map((item) => item.code).sort()).toEqual(['DK-09', 'DK-11'])
+      expect(winners).toHaveLength(20)
+      const [, small] = await assertPaired()
+      expect(small).toBeLessThanOrEqual(8)
+
+      // Two-way cancels from either half, while the losers take the released seats: no deadlock.
+      const [cancels] = await Promise.all([
+        Promise.all(
+          winners.map(({ outcome, userId }, index) => {
+            const half = outcome.results[index % 2]!.sectionId
+            const row = outcome.form.rows.find((item) => item.sectionId === half)!
+            return racing.cancel(userId, key(), row.id)
+          }),
+        ),
+        Promise.all(
+          losers.map((userId) =>
+            racing.register(userId, key(), { sectionIds: [race.theory, race.large] }),
+          ),
+        ),
+      ])
+      for (const cancelled of cancels) expect(cancelled.cancelledEnrollments).toHaveLength(2)
+      await assertPaired()
+    } finally {
+      await raceDb.onModuleDestroy()
+    }
+  }, 30_000)
 })

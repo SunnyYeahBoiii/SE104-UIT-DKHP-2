@@ -359,11 +359,11 @@ Biểu mẫu liên quan: BM5 – Phiếu đăng ký học phần.
 - **QĐ03.9** Với mỗi lớp, các điều kiện được kiểm tra theo đúng thứ tự QĐ03.2 → QĐ03.4, rồi QĐ03.10 nếu là nhóm
   thực hành, rồi QĐ03.5 → QĐ03.8. Hệ thống trả về lý do đầu tiên không thoả của lớp đó (DK-10).
 - **QĐ03.10** Đăng ký môn có thực hành (DK-11, DK-12):
-  - Lớp LT và nhóm thực hành là hai lớp riêng, thành hai dòng riêng trong phiếu. Học lớp LT không bắt buộc đăng ký
-    nhóm thực hành.
-  - Chỉ đăng ký được nhóm thực hành con của lớp LT mà sinh viên đang có dòng còn hiệu lực trong phiếu.
-  - Ngoại lệ học lại tách: đã Đạt môn LT thì được đăng ký riêng nhóm thực hành, chọn trong nhóm con của bất kỳ lớp
-    LT nào. Đã Đạt môn TH thì đăng ký lớp LT như môn không có thực hành.
+  - Lớp LT và nhóm thực hành là hai lớp riêng, thành hai dòng riêng trong phiếu, nhưng phải đăng ký cùng một lượt:
+    một lớp LT kèm đúng một nhóm thực hành con của chính lớp đó. Thiếu một bên, chọn nhiều nhóm hoặc chọn nhóm của lớp
+    LT khác thì cả cặp bị từ chối.
+  - Sinh viên tự chọn nhóm thực hành, kể cả khi lớp LT chỉ có một nhóm. Hệ thống không chọn thay.
+  - Không có ngoại lệ cho học lại hoặc cải thiện: đã Đạt một phần thì vẫn phải đăng ký cả cặp.
   - Lớp của môn TH đứng riêng là lớp thường, đăng ký độc lập (DT-12).
 - **QĐ03.11** Hình thức học được hệ thống tự suy ra, sinh viên không khai (DK-16):
   - Kết quả gần nhất Không đạt là Học lại.
@@ -378,8 +378,8 @@ Biểu mẫu liên quan: BM5 – Phiếu đăng ký học phần.
 - **QĐ03.14** Gửi lại cùng một yêu cầu, ví dụ khi mạng chập chờn, không tạo thêm dòng đăng ký (NFR-04).
 - **QĐ03.15** Sinh viên gửi được nhiều lớp trong một lượt đăng ký (DK-18):
   - Mỗi lớp được xét và giành chỗ độc lập: lớp này không đạt không làm lớp khác bị từ chối.
-  - Các lớp được xét lần lượt theo thứ tự trong lượt, lớp LT được xét trước nhóm thực hành con của nó. Nếu lớp LT
-    không đạt thì nhóm con cũng không đạt (QĐ03.10).
+  - Cặp lớp LT và nhóm thực hành là một đơn vị, lớp LT được xét trước. Một bên không đạt thì cả cặp không được ghi nhận
+    và không giữ chỗ (QĐ03.10).
   - Kết quả trả về theo từng lớp, kèm lý do nếu không đạt.
 
 ### 5.4. YC04 – Huỷ lớp học phần
