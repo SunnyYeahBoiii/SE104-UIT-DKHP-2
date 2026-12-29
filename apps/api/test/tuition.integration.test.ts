@@ -2,6 +2,7 @@ import 'reflect-metadata'
 
 process.env.REGISTRATION_REDIS_URL = 'redis://localhost:6379/14'
 
+import { readDraftCatalog } from '../src/academics/course-catalog'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import Redis from 'ioredis'
@@ -392,6 +393,10 @@ describe('tuition writes (integration: Postgres dkhp_w51, isolated fixtures)', (
     })
     slotIds.push(slot.id)
     await redis.del(`dkhp:rate:registration:${debt.user.id}`)
+    const snapshot = await readDraftCatalog(prisma)
+    await prisma.termCourseCatalog.createMany({
+      data: created.map((termId) => ({ termId, snapshot })),
+    })
   })
 
   afterAll(async () => {

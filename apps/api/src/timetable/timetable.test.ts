@@ -182,9 +182,10 @@ describe('validateRows: TKB-03…TKB-07 row errors', () => {
   it('TKB-04: resolves a group to the companion practice course and the parent mode', () => {
     const result = validateRows(
       [
-        row(2, { day: '*', slots: '*' }),
+        row(2, { day: '*', slots: '*', credits: '' }),
         row(3, {
           classCode: 'SE104.P21.1',
+          credits: '',
           practice: '1',
           mode: 'HT1',
           lecturerCode: 'GV002',
@@ -199,6 +200,10 @@ describe('validateRows: TKB-03…TKB-07 row errors', () => {
     expect(result.sections[1]!.parentClassCode).toBe('SE104.P21')
     expect(result.sections[0]!.practiceMode).toBe('SCHEDULED')
     expect(result.summary.practiceGroups).toBe(1)
+    expect(result.offeredCourses).toEqual([
+      { courseCode: 'SE104', credits: 3 },
+      { courseCode: 'SE104TH', credits: 1 },
+    ])
   })
 
   it('QĐ11.7: rejects mixed HT1/HT2 within one parent and drops meetings for HT2', () => {

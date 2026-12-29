@@ -16,6 +16,7 @@ import { PrismaService } from '../src/prisma/prisma.service'
 import { DEMO_NOW } from '../prisma/seed/scenarios'
 import { ReceivingAccountService } from '../src/finance/receiving-account.service'
 import { TuitionService } from '../src/tuition/tuition.service'
+import { addCoursesToFixtureSnapshot } from './fixtures/course-catalog'
 import { clearRegistrationRateLimits } from './fixtures/rate-limit'
 
 const PASSWORD = 'Dkhp@2026'
@@ -65,6 +66,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
   let idempotency: RegistrationIdempotency
   let redis: Redis
   let termId: number
+  let restoreSnapshot: (() => Promise<unknown>) | undefined
   let cquiId: number
   let k19Id: number
   let raceSectionId: number
@@ -215,6 +217,10 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
     clashRaceP = await addSection('CCP', 3, [weekly(4, 1, 3)])
     clashRaceQ = await addSection('CCQ', 3, [weekly(4, 1, 3)])
     overCreditSectionId = overCredit.id
+    restoreSnapshot = await addCoursesToFixtureSnapshot(prisma, termId, [
+      testCourseId,
+      ...extraCourseIds,
+    ])
 
     const mains = ['24520001', '24520014', '25520010', '23520003']
     for (const studentCode of mains) {
@@ -253,6 +259,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
   })
 
   afterAll(async () => {
+    await restoreSnapshot?.()
     const sectionIds = [raceSectionId, batchSectionId, reservedSectionId, ...extraSectionIds]
     await prisma.enrollment.deleteMany({ where: { sectionId: { in: sectionIds } } })
     await prisma.registrationForm.deleteMany({ where: { studentId: { in: createdStudentIds } } })

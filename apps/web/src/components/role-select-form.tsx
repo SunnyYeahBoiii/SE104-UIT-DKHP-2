@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 
 import { AuthFrame } from '@/components/auth-frame'
 import { LogoutButton } from '@/components/logout-button'
+import { LoadingRegion, ButtonSkeleton } from '@/components/skeletons/primitives'
 import { Banner, Button, Card } from '@/components/ui'
 import {
   api,
@@ -22,13 +23,14 @@ export function RoleSelectForm() {
   const params = useSearchParams()
   const returnTo = safeReturnTo(params.get('returnTo'))
   const [user, setUser] = useState<AuthUser | null>(null)
+  const [failed, setFailed] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState<Role | null>(null)
 
   useEffect(() => {
     void api<{ user: AuthUser }>('/auth/me')
       .then(({ user }) => setUser(user))
-      .catch(() => undefined)
+      .catch(() => setFailed(true))
   }, [])
 
   const choose = async (role: Role) => {
@@ -53,6 +55,15 @@ export function RoleSelectForm() {
     >
       <Card className="space-y-4">
         {error ? <Banner tone="danger">{error}</Banner> : null}
+        {failed && !error ? (
+          <Banner tone="danger">Không tải được danh sách vai trò. Hãy tải lại trang.</Banner>
+        ) : null}
+        {!user && !failed ? (
+          <LoadingRegion label="Đang tải danh sách vai trò" className="space-y-4">
+            <ButtonSkeleton className="w-full" />
+            <ButtonSkeleton className="w-full" />
+          </LoadingRegion>
+        ) : null}
         {user?.roles.map((role) => (
           <Button
             key={role}

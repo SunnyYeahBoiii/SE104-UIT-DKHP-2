@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 import { ReceiptPrint, type ReceiptFormat } from '@/components/receipt/receipt-print'
+import { ReceiptSkeleton } from '@/components/skeletons/student'
 import { Banner, Button, Card } from '@/components/ui'
 import { api, ApiError } from '@/lib/auth'
 import type { ReceiptDetail } from '@/lib/receipt'
@@ -36,7 +37,7 @@ export function ReceiptView({ number, copy = false }: { number: string; copy?: b
         </Link>
       </Banner>
     )
-  if (!receipt) return <p className="py-10 text-center text-sm text-muted">Đang tải phiếu thu…</p>
+  if (!receipt) return <ReceiptSkeleton />
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 print:max-w-none">

@@ -3,6 +3,7 @@
 import {
   Banknote,
   CalendarClock,
+  BookOpen,
   ChevronsLeft,
   ChevronsRight,
   FileBarChart2,
@@ -22,6 +23,8 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
+import { Line, times } from '@/components/skeletons/primitives'
+import { Skeleton } from '@/components/ui'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 
 import { api, ROLE_LABELS, type AuthUser, type Role } from '@/lib/auth'
@@ -47,6 +50,7 @@ const NAV: Record<'ACADEMIC_OFFICE' | 'FINANCE_OFFICE', NavItem[]> = {
       short: 'Đối tượng',
       icon: GraduationCap,
     },
+    { href: '/staff/curriculum', label: 'Chương trình học', short: 'Chương trình', icon: BookOpen },
     { href: '/staff/terms', label: 'Học kỳ và khung giờ', short: 'Học kỳ', icon: CalendarClock },
     { href: '/staff/sections', label: 'Thời khoá biểu và lớp', short: 'Lớp học', icon: Table2 },
     { href: '/staff/registration', label: 'Theo đăng ký', short: 'Đăng ký', icon: MonitorCheck },
@@ -70,6 +74,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
   const [user, setUser] = useState<AuthUser | null>(null)
+  const [failed, setFailed] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [query, setQuery] = useState('')
   const [term, setTerm] = useState('20262')
@@ -79,7 +84,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     void api<{ user: AuthUser }>('/auth/me')
       .then(({ user }) => setUser(user))
-      .catch(() => undefined)
+      .catch(() => setFailed(true))
   }, [])
 
   useEffect(() => {
@@ -100,6 +105,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
   }, [user?.activeRole, pathname])
 
   const role = user?.activeRole
+  const navLoading = !user && !failed
   const items = role && role !== 'STUDENT' ? NAV[role] : []
   const switchRole = async (next: Role) => {
     await api('/auth/switch-role', { method: 'POST', body: JSON.stringify({ role: next }) })
@@ -197,7 +203,19 @@ export function StaffShell({ children }: { children: ReactNode }) {
             <div className="flex">{searchForm}</div>
             {roleSwitch}
             <nav aria-label="Menu nhân viên">
-              <ul className="space-y-1">
+              <ul className="space-y-1" aria-busy={navLoading}>
+                {navLoading
+                  ? times(8).map((item) => (
+                      <li
+                        key={item}
+                        aria-hidden="true"
+                        className="flex min-h-12 items-center gap-3 px-3"
+                      >
+                        <Skeleton className="size-5 shrink-0 rounded-sm" />
+                        <Skeleton className={`h-3 rounded-sm ${item % 2 ? 'w-28' : 'w-40'}`} />
+                      </li>
+                    ))
+                  : null}
                 {items.map(({ href, label, icon: Icon }) => {
                   const active = isActive(pathname, href)
                   return (
@@ -252,7 +270,21 @@ export function StaffShell({ children }: { children: ReactNode }) {
           aria-label="Điều hướng nhân viên"
           className={`min-h-0 flex-1 overflow-y-auto p-2 ${collapsed ? '' : 'lg:p-3'}`}
         >
-          <ul className="space-y-1">
+          <ul className="space-y-1" aria-busy={navLoading}>
+            {navLoading
+              ? times(8).map((item) => (
+                  <li
+                    key={item}
+                    aria-hidden="true"
+                    className={`flex min-h-14 flex-col items-center justify-center gap-2 px-1 py-2 ${collapsed ? '' : 'lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3'}`}
+                  >
+                    <Skeleton className="size-5 shrink-0 rounded-sm" />
+                    <Skeleton
+                      className={`h-2.5 w-12 rounded-sm ${collapsed ? '' : `lg:h-3 ${item % 2 ? 'lg:w-24' : 'lg:w-32'}`}`}
+                    />
+                  </li>
+                ))
+              : null}
             {items.map(({ href, label, short, icon: Icon }) => {
               const active = isActive(pathname, href)
               return (
@@ -304,9 +336,17 @@ export function StaffShell({ children }: { children: ReactNode }) {
           <div className="ml-auto flex shrink-0 items-center gap-1">
             <div className="mr-2 hidden text-right lg:block">
               <p className="text-sm font-medium whitespace-nowrap">
-                {user?.fullName ?? 'Đang tải…'}
+                {user?.fullName ?? (failed ? '' : <Line className="ml-auto w-32" />)}
               </p>
-              <p className="text-xs text-muted">{role ? ROLE_LABELS[role] : ''}</p>
+              <p className="text-xs text-muted">
+                {role ? (
+                  ROLE_LABELS[role]
+                ) : failed ? (
+                  ''
+                ) : (
+                  <Line size="xs" className="ml-auto w-24" />
+                )}
+              </p>
             </div>
             <Link
               href="/change-password"

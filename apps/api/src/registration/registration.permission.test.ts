@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { permissionFor } from './registration.service'
+import { permissionFor, slotsFor } from './registration.service'
 
 const vn = (date: string, time: string) => new Date(`${date}T${time}:00+07:00`)
 
@@ -24,6 +24,11 @@ const term = {
 const student = { cohort: { id: 1, code: 'K19' } } as never
 
 describe('DK-02: registration permission and countdown', () => {
+  it('shows only slots assigned to the signed-in student’s cohort', () => {
+    expect(slotsFor(term, student)).toHaveLength(1)
+    expect(slotsFor(term, { cohort: { id: 2 } } as never)).toEqual([])
+  })
+
   it('exposes a countdown and refuses writes before the cohort slot', () => {
     const before = permissionFor(term, student, vn('2027-01-06', '07:00'))
     expect(before.state).toBe('BEFORE_SLOT')

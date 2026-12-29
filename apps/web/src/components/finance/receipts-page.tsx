@@ -3,6 +3,8 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
+import { Line, SkeletonRows } from '@/components/skeletons/primitives'
+import { RECEIPT_COLUMNS } from '@/components/skeletons/staff'
 import { Banner, Button, Card, cellLinkClass, fieldClass, Input, PageHeader } from '@/components/ui'
 import { api } from '@/lib/auth'
 import { EMPTY_FILTERS, type FinanceFilters, type ReceiptList } from '@/lib/finance'
@@ -124,9 +126,14 @@ export function ReceiptsPage() {
           </label>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <p data-testid="receipts-total" className="tabular text-sm font-semibold text-ink">
-            Tổng tiền theo bộ lọc: {money(list?.totalAmount ?? 0)} · {list?.count ?? 0} phiếu
-          </p>
+          {list || error ? (
+            <p data-testid="receipts-total" className="tabular text-sm font-semibold text-ink">
+              Tổng tiền theo bộ lọc:{' '}
+              {list ? `${money(list.totalAmount)} · ${list.count} phiếu` : '—'}
+            </p>
+          ) : (
+            <Line className="w-64" />
+          )}
           <Button
             variant="secondary"
             onClick={() => {
@@ -170,6 +177,7 @@ export function ReceiptsPage() {
               </tr>
             </thead>
             <tbody>
+              {!list && !error ? <SkeletonRows columns={RECEIPT_COLUMNS} rows={10} /> : null}
               {list?.items.map((row) => (
                 <tr
                   key={row.id}
