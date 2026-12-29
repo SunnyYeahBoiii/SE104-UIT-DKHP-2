@@ -34,21 +34,19 @@ const term: TuitionPreviewTerm = {
   termName: 'HK2 2026–2027',
   phase: 'REGISTRATION',
   reason: 'đổi hệ CQUI → CLC',
-  creditBalance: 0,
-  blocked: null,
+  waitingBefore: false,
+  waitingAfter: false,
   before: {
-    baseTuition: 15_000_000,
-    surcharge: 0,
+    theoryAmount: 15_000_000,
+    practiceAmount: 0,
     discount: 0,
     netAmount: 15_000_000,
-    outstandingAmount: 15_000_000,
   },
   after: {
-    baseTuition: 20_000_000,
-    surcharge: 0,
+    theoryAmount: 20_000_000,
+    practiceAmount: 0,
     discount: 0,
     netAmount: 20_000_000,
-    outstandingAmount: 20_000_000,
   },
 }
 
@@ -75,15 +73,14 @@ describe('HS-14/C.4.3: when to ask for a tuition preview', () => {
   })
 })
 
-describe('A.3.5 BeforeAfter: the five figures shown in the confirmation dialog', () => {
+describe('A.3.5 BeforeAfter: the four figures shown in the confirmation dialog', () => {
   it('lays out before, after and the signed difference', () => {
     const rows = beforeAfterRows(term)
     expect(rows.map((row) => row.label)).toEqual([
-      'Học phí cố định',
-      'Phụ thu',
+      'Tiền lý thuyết',
+      'Tiền thực hành',
       'Giảm trừ',
-      'Số tiền phải đóng',
-      'Số tiền còn lại',
+      'Dự kiến sau giảm',
     ])
     expect(rows[0]).toMatchObject({ before: 15_000_000, after: 20_000_000, delta: 5_000_000 })
     expect(rows[3]).toMatchObject({ before: 15_000_000, after: 20_000_000 })
@@ -93,17 +90,16 @@ describe('A.3.5 BeforeAfter: the five figures shown in the confirmation dialog',
     const cheaper: TuitionPreviewTerm = {
       ...term,
       after: {
-        baseTuition: 14_500_000,
-        surcharge: 0,
+        theoryAmount: 14_500_000,
+        practiceAmount: 0,
         discount: 0,
         netAmount: 14_500_000,
-        outstandingAmount: -100_000,
       },
     }
-    expect(beforeAfterRows(cheaper)[4]).toMatchObject({
+    expect(beforeAfterRows(cheaper)[3]).toMatchObject({
       before: 15_000_000,
-      after: -100_000,
-      delta: -15_100_000,
+      after: 14_500_000,
+      delta: -500_000,
     })
   })
 })

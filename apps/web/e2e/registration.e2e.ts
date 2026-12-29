@@ -19,6 +19,8 @@ test('sinh viên: đăng nhập → đăng ký 2 lớp → thấy phiếu → hu
   await expect(page.getByTestId('section-SE121.P21')).toBeVisible()
   await expect(page.getByTestId('section-CE119.P21.1')).toBeVisible()
 
+  const estimate = page.getByTestId('registration-tuition')
+  await expect(estimate).toContainText('118.000 đ')
   await page.getByRole('button', { name: 'Chọn lớp SE121.P21' }).click()
   await page.getByRole('button', { name: 'Chọn lớp CE119.P21.1' }).click()
   const confirm = page.getByRole('button', { name: 'Đăng ký 2 lớp' })
@@ -30,6 +32,7 @@ test('sinh viên: đăng nhập → đăng ký 2 lớp → thấy phiếu → hu
   await confirm.click()
 
   await expect(page.getByTestId('result-ok')).toHaveCount(2)
+  await expect(estimate).toContainText('209.000 đ')
   await expect(page.getByTestId('active-SE121.P21')).toBeVisible()
   await expect(page.getByTestId('active-CE119.P21.1')).toBeVisible()
 
@@ -39,6 +42,7 @@ test('sinh viên: đăng nhập → đăng ký 2 lớp → thấy phiếu → hu
   await dialog.getByRole('button', { name: 'Xác nhận huỷ' }).click()
 
   await expect(page.getByTestId('active-SE121.P21')).toHaveCount(0)
+  await expect(estimate).toContainText('155.000 đ')
   await page.getByTestId('cancelled-list').locator('summary').click()
   await expect(page.getByTestId('cancelled-SE121.P21')).toBeVisible()
   await expect(page.getByTestId('active-CE119.P21.1')).toBeVisible()

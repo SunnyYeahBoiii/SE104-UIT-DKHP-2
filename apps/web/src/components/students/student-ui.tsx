@@ -59,7 +59,10 @@ export function StudentForm({
     })
   }
 
-  const applied = catalogs.priorityGroups.find((group) => groupIds.includes(group.id))
+  const applied = catalogs.priorityGroups
+    .slice()
+    .sort((a, b) => b.priority - a.priority || b.discountRate - a.discountRate)
+    .find((group) => groupIds.includes(group.id))
   const toggle = (id: number) =>
     setGroupIds((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
@@ -243,7 +246,7 @@ export function OneTimeSecretDialog({
   )
 }
 
-/** A.3.5 BeforeAfter: the five tuition figures the officer compares before confirming HP-12. */
+/** A.3.5 BeforeAfter: the four tuition figures the officer compares before confirming HP-12. */
 export function BeforeAfter({ term }: { term: TuitionPreviewTerm }) {
   return (
     <div className="overflow-x-auto rounded-sm border border-line">

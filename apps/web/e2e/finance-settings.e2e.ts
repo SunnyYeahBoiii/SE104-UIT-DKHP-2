@@ -12,9 +12,7 @@ async function loginAsFinance(page: Page) {
   await expect(page.getByRole('heading', { name: 'Bảng phí và tham số' })).toBeVisible()
 }
 
-test('D.4.7: ba thẻ, điền sẵn đơn giá, cảnh báo thiếu bảng phí và hạn đóng chỉ đọc', async ({
-  page,
-}) => {
+test('D.4.7: điền sẵn đơn giá, cảnh báo thiếu bảng phí và hạn đóng chỉ đọc', async ({ page }) => {
   await loginAsFinance(page)
 
   for (const card of [
@@ -31,22 +29,13 @@ test('D.4.7: ba thẻ, điền sẵn đơn giá, cảnh báo thiếu bảng phí
     page.getByText('Chỉ là giá điền sẵn khi lập bảng phí mới. Bảng phí đã có không đổi theo.'),
   ).toBeVisible()
 
-  for (const column of [
-    'Khoá',
-    'Hệ đào tạo',
-    'Học phí cố định / học kỳ chính',
-    'Đơn giá LT',
-    'Đơn giá TH',
-    'Số sinh viên',
-  ])
+  for (const column of ['Khoá', 'Hệ đào tạo', 'Đơn giá LT', 'Đơn giá TH', 'Số sinh viên'])
     await expect(page.getByRole('columnheader', { name: column })).toBeVisible()
 
-  await expect(page.getByRole('row', { name: /K19 CQUI/ })).toContainText('15.000.000 đ')
-  await expect(page.getByText(/K20 · CLC có 1 sinh viên nhưng chưa có bảng phí/)).toBeVisible()
-  await expect(
-    page.getByText(/Học kỳ chính kế tiếp sẽ không chuyển sang Đăng ký được/).first(),
-  ).toBeVisible()
-  await expect(page.getByText(/Thay đổi không hồi tố/)).toBeVisible()
+  await expect(page.getByRole('row', { name: /K19 CQUI/ })).toContainText('27.000 đ')
+  await expect(page.getByText(/K20 · CLC có 1 sinh viên đang thiếu đơn giá/)).toBeVisible()
+  await expect(page.getByText(/Sinh viên vẫn được đăng ký/).first()).toBeVisible()
+  await expect(page.getByText(/Đơn giá mới chỉ áp dụng/)).toBeVisible()
   await expect(page.getByText('Do Phòng Đào tạo đặt.')).toBeVisible()
   await expect(page.getByRole('row', { name: /20262/ })).toBeVisible()
 
@@ -89,4 +78,18 @@ test('D.4.7: mỗi thao tác lưu có xác nhận; đổi tài khoản nhận gh
     .getByRole('button', { name: 'Xác nhận' })
     .click()
   await expect(page.getByLabel('Số tài khoản')).toHaveValue(original)
+})
+
+test('HP-01: khóa giá kỳ hè và xem lại cặp giá đã khóa', async ({ page }) => {
+  await loginAsFinance(page)
+  await page.getByRole('button', { name: 'Khóa bảng phí', exact: true }).click()
+  const dialog = page.getByRole('alertdialog', { name: 'Khóa bảng phí kỳ 20263' })
+  await dialog.getByRole('button', { name: 'Xác nhận' }).click()
+  const term = page.getByText(/Kỳ 20263 · Đã khóa/)
+  await expect(term).toBeVisible()
+  const group = term.locator('../..')
+  await group.getByText('Xem đơn giá đã khóa').click()
+  await expect(group.getByText(/K19 · CQUI/)).toContainText('27.000 đ')
+  await expect(group.getByText(/Chờ bảng phí/)).toContainText('K20 · CLC')
+  await expect(group.getByRole('button')).toHaveCount(0)
 })

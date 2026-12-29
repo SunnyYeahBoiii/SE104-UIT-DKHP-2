@@ -174,7 +174,7 @@ export function TuitionPage() {
     let active = true
     void Promise.resolve()
       .then(async () => {
-        if (!payment || payment.bm7.outstandingAmount <= 0) {
+        if (!payment || payment.pending || payment.preview || payment.bm7.outstandingAmount <= 0) {
           if (active) setQr('')
           return
         }
@@ -241,7 +241,7 @@ export function TuitionPage() {
   if (!data || !selected)
     return <Banner tone="info">Hiện chưa có khoản học phí nào để hiển thị.</Banner>
 
-  const { bm7 } = selected
+  const { bm7, preview } = selected
   const statusLabel = {
     OVERDUE: 'Quá hạn',
     OUTSTANDING: 'Còn nợ',
@@ -296,220 +296,258 @@ export function TuitionPage() {
         </label>
       </header>
 
-      {status === 'OVERDUE' ? (
-        <div data-testid="tuition-overdue">
-          <Banner tone="danger">
-            Học phí {selected.name} đã quá hạn từ {dateTime(selected.tuitionDeadline)}, còn{' '}
-            {money(bm7.outstandingAmount)}. Hãy đóng ngay và liên hệ Phòng Tài vụ nếu cần hỗ trợ.
-          </Banner>
-        </div>
-      ) : null}
-      {status === 'SETTLED' ? (
-        <div data-testid="tuition-settled">
-          <Banner tone="info">
-            Bạn đã đóng đủ học phí học kỳ này.
-            {data.student.email ? ` Email xác nhận sẽ gửi tới ${data.student.email}.` : ''}
-          </Banner>
-        </div>
-      ) : null}
-      {status === 'CREDIT' ? (
-        <div data-testid="tuition-credit">
-          <Banner tone="info">
-            Bạn có số dư có {money(-bm7.outstandingAmount)}. Khoản này sẽ được trừ vào học kỳ sau.
-          </Banner>
-        </div>
-      ) : null}
+      {selected.pending ? (
+        <Banner tone="info">
+          Chờ bảng phí. Bạn vẫn có thể đăng ký trong thời gian cho phép. Chưa phát sinh công nợ và
+          chưa thể thanh toán.
+        </Banner>
+      ) : preview ? (
+        <Card className="max-w-2xl space-y-3">
+          <h2 className="text-lg font-semibold">Học phí dự kiến · {selected.name}</h2>
+          <SummaryRow
+            label={`Lý thuyết · ${preview.theory} tín chỉ × ${money(preview.theoryRate)}`}
+            value={money(preview.theory * preview.theoryRate)}
+          />
+          <SummaryRow
+            label={`Thực hành · ${preview.practice} tín chỉ × ${money(preview.practiceRate)}`}
+            value={money(preview.practice * preview.practiceRate)}
+          />
+          <SummaryRow label="Tổng trước giảm" value={money(preview.grossAmount)} />
+          <SummaryRow
+            label="Giảm trừ"
+            note={selected.priority?.name ?? null}
+            value={minus(preview.discountAmount)}
+          />
+          <SummaryRow label="Dự kiến sau giảm" strong value={money(preview.netAmount)} />
+          {bm7.paidAmount > 0 && (
+            <SummaryRow label="Đã có trong tài khoản" value={money(bm7.paidAmount)} />
+          )}
+          <p className="text-sm text-muted">
+            Chỉ tính các lớp còn hiệu lực. Công nợ và thanh toán sẽ mở khi phiếu được chốt sau điều
+            chỉnh.
+          </p>
+        </Card>
+      ) : (
+        <>
+          {status === 'OVERDUE' ? (
+            <div data-testid="tuition-overdue">
+              <Banner tone="danger">
+                Học phí {selected.name} đã quá hạn từ {dateTime(selected.tuitionDeadline)}, còn{' '}
+                {money(bm7.outstandingAmount)}. Hãy đóng ngay và liên hệ Phòng Tài vụ nếu cần hỗ
+                trợ.
+              </Banner>
+            </div>
+          ) : null}
+          {status === 'SETTLED' ? (
+            <div data-testid="tuition-settled">
+              <Banner tone="info">
+                Bạn đã đóng đủ học phí học kỳ này.
+                {data.student.email ? ` Email xác nhận sẽ gửi tới ${data.student.email}.` : ''}
+              </Banner>
+            </div>
+          ) : null}
+          {status === 'CREDIT' ? (
+            <div data-testid="tuition-credit">
+              <Banner tone="info">
+                Bạn có số dư có {money(-bm7.outstandingAmount)}. Khoản này sẽ được trừ vào học kỳ
+                sau.
+              </Banner>
+            </div>
+          ) : null}
 
-      {/* Two columns that fill independently: what is owed on the left, how to pay on the right.
+          {/* Two columns that fill independently: what is owed on the left, how to pay on the right.
           On mobile the wrappers dissolve and `order` puts the QR right after the summary. */}
-      <div className="flex flex-col gap-5 md:grid md:grid-cols-2 md:items-start lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] xl:gap-6">
-        <div className="contents md:flex md:min-w-0 md:flex-col md:gap-5 xl:gap-6">
-          <div data-testid="tuition-bm7" className="order-1 min-w-0">
-            <Card className="space-y-1">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-                <h2 className="text-base font-semibold text-ink">
-                  Tóm tắt học phí · {selected.name}
-                </h2>
-                <span
-                  className={`rounded-full border px-3 py-1 text-xs font-medium ${statusStyle}`}
-                >
-                  {statusLabel}
-                </span>
-              </div>
-              <SummaryRow label="Số tiền đăng ký" value={money(bm7.grossAmount)} />
-              <SummaryRow
-                label="Giảm trừ"
-                note={selected.priority ? selected.priority.name : null}
-                value={minus(bm7.discountAmount)}
-              />
-              <SummaryRow label="Số tiền phải đóng" value={money(bm7.netAmount)} strong />
-              <SummaryRow label="Đã thanh toán" value={minus(bm7.paidAmount)} />
-              <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2 border-t border-line pt-3">
-                <span className="text-sm font-semibold text-ink">Số tiền còn lại</span>
-                <strong
-                  data-testid="tuition-outstanding"
-                  className={`text-2xl font-semibold tabular-nums lg:text-3xl ${amountStyle}`}
-                >
-                  {money(bm7.outstandingAmount)}
-                </strong>
-              </div>
-              <div
-                data-testid="tuition-deadline"
-                className="flex items-center gap-2 pt-2 text-xs text-muted"
-              >
-                <Info size={16} strokeWidth={1.5} />
-                <span>
-                  Hạn đóng: {dateTime(selected.tuitionDeadline)}
-                  {remaining > 0 ? ` · Còn ${formatCountdown(remaining)}` : ''}
-                </span>
-              </div>
-            </Card>
-          </div>
-
-          <section data-testid="tuition-ledger" className="order-4 min-w-0">
-            <h2 className="mb-2 text-base font-semibold text-ink">Sổ cái công nợ</h2>
-            <Card>
-              {groupLedger(selected.ledger).map((group, index) => (
-                <div key={`${group.title ?? 'row'}-${index}`}>
-                  {group.title ? (
-                    <p className="pt-3 text-xs font-semibold tracking-wide text-brand-700 uppercase">
-                      {group.title}
-                    </p>
-                  ) : null}
-                  <ul className={group.title ? '' : 'pt-1'}>
-                    {group.rows.map((row) => (
-                      <LedgerItem key={row.id} row={row} />
-                    ))}
-                  </ul>
-                </div>
-              ))}
-              {selected.ledger.length === 0 ? (
-                <p className="py-4 text-sm text-muted">Học kỳ này chưa có khoản nào.</p>
-              ) : null}
-            </Card>
-          </section>
-        </div>
-        <div className="contents md:flex md:min-w-0 md:flex-col md:gap-5 xl:gap-6">
-          {bm7.outstandingAmount > 0 ? (
-            <div data-testid="tuition-qr-card" className="order-2 min-w-0">
-              <Card className="space-y-3">
-                <h2 className="text-base font-semibold text-ink">Cách đóng học phí</h2>
-                <div className="flex flex-col items-center gap-3">
-                  {qr ? (
-                    <Image
-                      data-testid="tuition-qr-image"
-                      src={qr}
-                      alt="QR học phí"
-                      width={240}
-                      height={240}
-                      unoptimized
-                      className="aspect-square h-auto w-full max-w-60 bg-white p-2 md:max-w-48"
-                    />
-                  ) : null}
-                  <Button variant="secondary" onClick={saveQr} data-testid="tuition-qr-save">
-                    <Download size={18} strokeWidth={1.5} />
-                    Lưu ảnh QR
-                  </Button>
-                </div>
-                <div className="border-t border-line pt-1">
-                  <CopyField
-                    label="Ngân hàng"
-                    value={selected.payment.gateway}
-                    onCopied={startWaiting}
+          <div className="flex flex-col gap-5 md:grid md:grid-cols-2 md:items-start lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] xl:gap-6">
+            <div className="contents md:flex md:min-w-0 md:flex-col md:gap-5 xl:gap-6">
+              <div data-testid="tuition-bm7" className="order-1 min-w-0">
+                <Card className="space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+                    <h2 className="text-base font-semibold text-ink">
+                      Tóm tắt học phí · {selected.name}
+                    </h2>
+                    <span
+                      className={`rounded-full border px-3 py-1 text-xs font-medium ${statusStyle}`}
+                    >
+                      {statusLabel}
+                    </span>
+                  </div>
+                  <SummaryRow label="Số tiền đăng ký" value={money(bm7.grossAmount)} />
+                  <SummaryRow
+                    label="Giảm trừ"
+                    note={selected.priority ? selected.priority.name : null}
+                    value={minus(bm7.discountAmount)}
                   />
-                  <CopyField
-                    label="Số tài khoản"
-                    value={selected.payment.accountNumber}
-                    onCopied={startWaiting}
-                  />
-                  <CopyField
-                    label="Chủ tài khoản"
-                    value={selected.payment.accountName}
-                    onCopied={startWaiting}
-                  />
-                  <CopyField
-                    label="Số tiền"
-                    value={money(bm7.outstandingAmount)}
-                    onCopied={startWaiting}
-                  />
-                  <CopyField
-                    label="Nội dung chuyển khoản"
-                    value={selected.paymentCode}
-                    onCopied={startWaiting}
-                  />
-                </div>
-                <p className="text-xs text-muted">
-                  Giữ nguyên nội dung chuyển khoản để hệ thống tự ghi nhận. Có thể chuyển nhiều lần.
-                </p>
-              </Card>
-            </div>
-          ) : null}
-          {waiting ? (
-            <div data-testid="tuition-waiting" className="order-3">
-              <Banner
-                tone="info"
-                action={
-                  <details>
-                    <summary className="cursor-pointer py-3 underline">
-                      Tôi đã chuyển nhưng chưa thấy ghi nhận
-                    </summary>
-                    <p className="pt-1 text-xs">
-                      Liên hệ Phòng Tài vụ, cung cấp nội dung chuyển khoản để được hỗ trợ.
-                    </p>
-                  </details>
-                }
-              >
-                Đang chờ tiền về… Hệ thống sẽ tự kiểm tra định kỳ.
-              </Banner>
-            </div>
-          ) : null}
-          {arrived !== null ? (
-            <div data-testid="tuition-arrived" className="order-3">
-              <Banner
-                tone="info"
-                action={
-                  <Button variant="link" onClick={() => void refresh(termCode)}>
-                    Xem phiếu thu
-                  </Button>
-                }
-              >
-                Đã nhận {money(arrived)}. {receipts[0] ? `Phiếu thu ${receipts[0].number}. ` : ''}
-                {bm7.outstandingAmount <= 0 && data.student.email
-                  ? `Email xác nhận sẽ gửi tới ${data.student.email}.`
-                  : ''}
-              </Banner>
-            </div>
-          ) : null}
-
-          <section data-testid="tuition-receipts" className="order-5 min-w-0">
-            <h2 className="mb-2 text-base font-semibold text-ink">Phiếu thu của tôi</h2>
-            <Card flush className="divide-y divide-line">
-              {receipts.length === 0 ? (
-                <p className="px-4 py-4 text-sm text-muted">Chưa có phiếu thu nào.</p>
-              ) : (
-                receipts.map((receipt) => (
-                  <Link
-                    key={receipt.id}
-                    data-testid={`tuition-receipt-${receipt.number}`}
-                    href={`/student/receipts/${encodeURIComponent(receipt.number)}`}
-                    className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-brand-50"
+                  <SummaryRow label="Số tiền phải đóng" value={money(bm7.netAmount)} strong />
+                  <SummaryRow label="Đã thanh toán" value={minus(bm7.paidAmount)} />
+                  <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2 border-t border-line pt-3">
+                    <span className="text-sm font-semibold text-ink">Số tiền còn lại</span>
+                    <strong
+                      data-testid="tuition-outstanding"
+                      className={`text-2xl font-semibold tabular-nums lg:text-3xl ${amountStyle}`}
+                    >
+                      {money(bm7.outstandingAmount)}
+                    </strong>
+                  </div>
+                  <div
+                    data-testid="tuition-deadline"
+                    className="flex items-center gap-2 pt-2 text-xs text-muted"
                   >
+                    <Info size={16} strokeWidth={1.5} />
                     <span>
-                      <span className="block font-mono text-sm text-ink">{receipt.number}</span>
-                      <span className="block text-xs text-muted">
-                        {receipt.termName} · {dateTime(receipt.paidAt)}
-                      </span>
+                      Hạn đóng: {dateTime(selected.tuitionDeadline)}
+                      {remaining > 0 ? ` · Còn ${formatCountdown(remaining)}` : ''}
                     </span>
-                    <span className="font-semibold whitespace-nowrap tabular-nums">
-                      {money(receipt.amount)}
-                    </span>
-                  </Link>
-                ))
-              )}
-            </Card>
-          </section>
-        </div>
-      </div>
+                  </div>
+                </Card>
+              </div>
+
+              <section data-testid="tuition-ledger" className="order-4 min-w-0">
+                <h2 className="mb-2 text-base font-semibold text-ink">Sổ cái công nợ</h2>
+                <Card>
+                  {groupLedger(selected.ledger).map((group, index) => (
+                    <div key={`${group.title ?? 'row'}-${index}`}>
+                      {group.title ? (
+                        <p className="pt-3 text-xs font-semibold tracking-wide text-brand-700 uppercase">
+                          {group.title}
+                        </p>
+                      ) : null}
+                      <ul className={group.title ? '' : 'pt-1'}>
+                        {group.rows.map((row) => (
+                          <LedgerItem key={row.id} row={row} />
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                  {selected.ledger.length === 0 ? (
+                    <p className="py-4 text-sm text-muted">Học kỳ này chưa có khoản nào.</p>
+                  ) : null}
+                </Card>
+              </section>
+            </div>
+            <div className="contents md:flex md:min-w-0 md:flex-col md:gap-5 xl:gap-6">
+              {bm7.outstandingAmount > 0 ? (
+                <div data-testid="tuition-qr-card" className="order-2 min-w-0">
+                  <Card className="space-y-3">
+                    <h2 className="text-base font-semibold text-ink">Cách đóng học phí</h2>
+                    <div className="flex flex-col items-center gap-3">
+                      {qr ? (
+                        <Image
+                          data-testid="tuition-qr-image"
+                          src={qr}
+                          alt="QR học phí"
+                          width={240}
+                          height={240}
+                          unoptimized
+                          className="aspect-square h-auto w-full max-w-60 bg-white p-2 md:max-w-48"
+                        />
+                      ) : null}
+                      <Button variant="secondary" onClick={saveQr} data-testid="tuition-qr-save">
+                        <Download size={18} strokeWidth={1.5} />
+                        Lưu ảnh QR
+                      </Button>
+                    </div>
+                    <div className="border-t border-line pt-1">
+                      <CopyField
+                        label="Ngân hàng"
+                        value={selected.payment.gateway}
+                        onCopied={startWaiting}
+                      />
+                      <CopyField
+                        label="Số tài khoản"
+                        value={selected.payment.accountNumber}
+                        onCopied={startWaiting}
+                      />
+                      <CopyField
+                        label="Chủ tài khoản"
+                        value={selected.payment.accountName}
+                        onCopied={startWaiting}
+                      />
+                      <CopyField
+                        label="Số tiền"
+                        value={money(bm7.outstandingAmount)}
+                        onCopied={startWaiting}
+                      />
+                      <CopyField
+                        label="Nội dung chuyển khoản"
+                        value={selected.paymentCode}
+                        onCopied={startWaiting}
+                      />
+                    </div>
+                    <p className="text-xs text-muted">
+                      Giữ nguyên nội dung chuyển khoản để hệ thống tự ghi nhận. Có thể chuyển nhiều
+                      lần.
+                    </p>
+                  </Card>
+                </div>
+              ) : null}
+              {waiting ? (
+                <div data-testid="tuition-waiting" className="order-3">
+                  <Banner
+                    tone="info"
+                    action={
+                      <details>
+                        <summary className="cursor-pointer py-3 underline">
+                          Tôi đã chuyển nhưng chưa thấy ghi nhận
+                        </summary>
+                        <p className="pt-1 text-xs">
+                          Liên hệ Phòng Tài vụ, cung cấp nội dung chuyển khoản để được hỗ trợ.
+                        </p>
+                      </details>
+                    }
+                  >
+                    Đang chờ tiền về… Hệ thống sẽ tự kiểm tra định kỳ.
+                  </Banner>
+                </div>
+              ) : null}
+              {arrived !== null ? (
+                <div data-testid="tuition-arrived" className="order-3">
+                  <Banner
+                    tone="info"
+                    action={
+                      <Button variant="link" onClick={() => void refresh(termCode)}>
+                        Xem phiếu thu
+                      </Button>
+                    }
+                  >
+                    Đã nhận {money(arrived)}.{' '}
+                    {receipts[0] ? `Phiếu thu ${receipts[0].number}. ` : ''}
+                    {bm7.outstandingAmount <= 0 && data.student.email
+                      ? `Email xác nhận sẽ gửi tới ${data.student.email}.`
+                      : ''}
+                  </Banner>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </>
+      )}
+      <section data-testid="tuition-receipts" className="order-5 min-w-0">
+        <h2 className="mb-2 text-base font-semibold text-ink">Phiếu thu của tôi</h2>
+        <Card flush className="divide-y divide-line">
+          {receipts.length === 0 ? (
+            <p className="px-4 py-4 text-sm text-muted">Chưa có phiếu thu nào.</p>
+          ) : (
+            receipts.map((receipt) => (
+              <Link
+                key={receipt.id}
+                data-testid={`tuition-receipt-${receipt.number}`}
+                href={`/student/receipts/${encodeURIComponent(receipt.number)}`}
+                className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-brand-50"
+              >
+                <span>
+                  <span className="block font-mono text-sm text-ink">{receipt.number}</span>
+                  <span className="block text-xs text-muted">
+                    {receipt.termName} · {dateTime(receipt.paidAt)}
+                  </span>
+                </span>
+                <span className="font-semibold whitespace-nowrap tabular-nums">
+                  {money(receipt.amount)}
+                </span>
+              </Link>
+            ))
+          )}
+        </Card>
+      </section>
     </div>
   )
 }
