@@ -114,6 +114,33 @@ export function isPracticeGroup(section: Section): boolean {
   return section.parentSectionId !== null
 }
 
+export function requiresPracticeGroup(section: Section, sections: Section[]): boolean {
+  return (
+    section.courseType === 'THEORY' &&
+    !isPracticeGroup(section) &&
+    (Boolean(section.practiceMode) ||
+      sections.some(
+        (item) => item.courseType === 'PRACTICE' && item.parentSectionId === section.id,
+      ))
+  )
+}
+
+export function canSelectSection(section: Section, selected: Section[]): boolean {
+  if (isPracticeGroup(section)) {
+    return (
+      section.courseType === 'PRACTICE' &&
+      selected.some(
+        (item) =>
+          item.courseType === 'THEORY' &&
+          !isPracticeGroup(item) &&
+          item.id === section.parentSectionId,
+      ) &&
+      !selected.some((item) => item.parentSectionId === section.parentSectionId)
+    )
+  }
+  return !selected.some((item) => !isPracticeGroup(item) && item.courseCode === section.courseCode)
+}
+
 export function retakeSplitHint(sections: Section[]): string | null {
   if (sections.some((section) => isPracticeGroup(section) && section.attemptType === 'IMPROVEMENT'))
     return 'Bạn đã Đạt phần thực hành: đăng ký lớp LT như môn không có thực hành.'

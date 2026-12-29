@@ -6,19 +6,22 @@ import Link from 'next/link'
 
 import { Banner, Button, Card, chipClass, Input, Modal } from '@/components/ui'
 import { api } from '@/lib/auth'
+import { notifySuccess } from '@/lib/notifications'
 import { clashLabel, sectionClash } from '@/lib/schedule'
 import {
   ATTEMPT_LABELS,
   DAY_LABELS,
   PHASE_LABELS,
+  canSelectSection,
   formatCountdown,
   isPracticeGroup,
   PRACTICE_MODE_LABELS,
-  retakeSplitHint,
+  requiresPracticeGroup,
   sectionDays,
   type FormRow,
   type RegistrationOverview,
   type RegistrationResult,
+  type Section,
 } from '@/lib/registration'
 
 type Filters = {
@@ -39,16 +42,19 @@ const EMPTY_FILTERS: Filters = {
   noClash: false,
 }
 
-function queryOf(filters: Filters): string {
-  const params = new URLSearchParams()
-  if (filters.q) params.set('q', filters.q)
-  if (filters.available) params.set('available', 'true')
-  if (filters.day) params.set('day', String(filters.day))
-  if (filters.courseType) params.set('courseType', filters.courseType)
-  if (filters.reserved) params.set('reserved', 'true')
-  if (filters.noClash) params.set('noClash', 'true')
-  const query = params.toString()
-  return query ? `?${query}` : ''
+function matchesFilters(section: Section, filters: Filters, admissionYear: number): boolean {
+  const query = filters.q.toLocaleLowerCase('vi')
+  const label = `${section.courseCode} ${section.courseName} ${section.code}`.toLocaleLowerCase(
+    'vi',
+  )
+  return (
+    label.includes(query) &&
+    (!filters.available || section.remaining > 0) &&
+    (filters.day === null || section.days.includes(filters.day)) &&
+    (!filters.courseType || section.courseType === filters.courseType) &&
+    (!filters.reserved || section.reservedAdmissionYear === admissionYear) &&
+    (!filters.noClash || section.clash === null)
+  )
 }
 
 export function RegistrationPage() {
@@ -56,7 +62,7 @@ export function RegistrationPage() {
   const [data, setData] = useState<RegistrationOverview | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [selected, setSelected] = useState<number[]>([])
-  const [results, setResults] = useState<RegistrationResult[] | null>(null)
+  const [failures, setFailures] = useState<RegistrationResult[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [cancelTarget, setCancelTarget] = useState<FormRow | null>(null)
   const [cancelling, setCancelling] = useState(false)
@@ -64,12 +70,13 @@ export function RegistrationPage() {
   const [showBm5, setShowBm5] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
   const [nowMs, setNowMs] = useState(0)
-  const keyRef = useRef<string | null>(null)
+  const keyRef = useRef<{ sectionIds: number[]; key: string } | null>(null)
 
   useEffect(() => {
     let active = true
     const load = () => {
-      void api<RegistrationOverview>(`/registration${queryOf(filters)}`)
+      // Keep the complete LT/TH graph even when display filters hide one side of a pair.
+      void api<RegistrationOverview>('/registration')
         .then((response) => {
           if (active) {
             setData(response)
@@ -88,7 +95,7 @@ export function RegistrationPage() {
       active = false
       clearInterval(timer)
     }
-  }, [filters, reloadToken])
+  }, [reloadToken])
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs((value) => value + 1000), 1000)
@@ -97,33 +104,73 @@ export function RegistrationPage() {
 
   const refresh = () => setReloadToken((value) => value + 1)
   const canWrite = data?.permission.state === 'OPEN'
-  const selectedSections = (data?.sections ?? []).filter((section) => selected.includes(section.id))
+  const sections = data?.sections ?? []
+  const selectedSections = sections.filter((section) => selected.includes(section.id))
   const selectedCredits = selectedSections.reduce((sum, section) => sum + section.credits, 0)
+  const missingPractice = selectedSections.filter(
+    (section) =>
+      requiresPracticeGroup(section, sections) &&
+      !selectedSections.some((item) => item.parentSectionId === section.id),
+  )
   const countdown = data?.permission.countdownTo
     ? formatCountdown(Date.parse(data.permission.countdownTo) - nowMs)
     : null
 
-  const toggle = (id: number) => {
-    setSelected((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-    )
+  const toggle = (section: Section) => {
+    if (submitting) return
+    setSelected((current) => {
+      if (current.includes(section.id)) {
+        const parentId = section.parentSectionId ?? section.id
+        return current.filter(
+          (id) =>
+            id !== parentId &&
+            !sections.some((item) => item.id === id && item.parentSectionId === parentId),
+        )
+      }
+      return canSelectSection(
+        section,
+        sections.filter((item) => current.includes(item.id)),
+      )
+        ? [...current, section.id]
+        : current
+    })
   }
 
   const submit = async () => {
-    if (selected.length === 0 || !canWrite) return
-    keyRef.current ??= crypto.randomUUID()
+    if (submitting || selected.length === 0 || missingPractice.length > 0 || !canWrite) return
+    const previous = keyRef.current
+    const sameRequest =
+      previous?.sectionIds.length === selected.length &&
+      selected.every((id, index) => id === previous.sectionIds[index])
+    const key = sameRequest ? previous.key : crypto.randomUUID()
+    keyRef.current = { sectionIds: selected, key }
     setSubmitting(true)
     setNotice(null)
     try {
-      const response = await api<{ results: RegistrationResult[] }>('/registration/requests', {
+      const response = await api<
+        Pick<RegistrationOverview, 'form' | 'permission'> & { results: RegistrationResult[] }
+      >('/registration/requests', {
         method: 'POST',
-        headers: { 'Idempotency-Key': keyRef.current },
+        headers: { 'Idempotency-Key': key },
         body: JSON.stringify({ sectionIds: selected }),
       })
       keyRef.current = null
-      setResults(response.results)
+      const registeredCourses = new Set(response.form.rows.map((row) => row.courseCode))
+      setData(
+        (current) =>
+          current && {
+            ...current,
+            form: response.form,
+            permission: response.permission,
+            sections: current.sections.map((section) => ({
+              ...section,
+              registered: registeredCourses.has(section.courseCode),
+            })),
+          },
+      )
+      setFailures(response.results.filter((result) => !result.ok))
       const wins = response.results.filter((result) => result.ok).length
-      setNotice(`Đã đăng ký ${wins}/${response.results.length} lớp.`)
+      if (wins > 0) notifySuccess(`Đã đăng ký ${wins}/${response.results.length} lớp.`)
       setSelected([])
       refresh()
     } catch (error) {
@@ -169,9 +216,17 @@ export function RegistrationPage() {
       </Card>
     )
 
-  const full = (section: (typeof data.sections)[number]) => section.remaining === 0
-  const retakeHint = retakeSplitHint(data.sections)
-  const clashFor = (section: (typeof data.sections)[number]) =>
+  const visibleSections = sections.filter((section) => {
+    if (selected.includes(section.id)) return true
+    const parent = sections.find((item) => item.id === section.parentSectionId)
+    if (parent && selected.includes(parent.id)) return canSelectSection(section, selectedSections)
+    const courseCode = (parent ?? section).courseCode
+    if (selectedSections.some((item) => !isPracticeGroup(item) && item.courseCode === courseCode))
+      return false
+    return matchesFilters(section, filters, data.student.admissionYear)
+  })
+  const full = (section: Section) => section.remaining === 0
+  const clashFor = (section: Section) =>
     section.clash ??
     sectionClash(
       section,
@@ -220,35 +275,6 @@ export function RegistrationPage() {
       </Banner>
 
       {notice ? <Banner tone="info">{notice}</Banner> : null}
-      {retakeHint ? <Banner tone="info">{retakeHint}</Banner> : null}
-
-      {results && results.length > 0 ? (
-        <Card>
-          <h2 className="text-base font-semibold text-ink">Kết quả từng lớp</h2>
-          <ul className="mt-3 space-y-2">
-            {results.map((result) => (
-              <li
-                key={result.sectionId}
-                data-testid={`result-${result.code ?? 'ok'}`}
-                className={`rounded-sm border p-3 text-sm ${result.ok ? 'border-success-600/30 bg-success-50 text-success-700' : 'border-danger-600/30 bg-danger-50 text-danger-700'}`}
-              >
-                <span className="font-semibold">
-                  {result.ok ? (
-                    <Check size={16} className="mr-1 inline" />
-                  ) : (
-                    <X size={16} className="mr-1 inline" />
-                  )}
-                  {result.sectionCode}
-                </span>
-                {result.message ? <span className="mt-1 block">{result.message}</span> : null}
-                {result.exit ? (
-                  <span className="mt-1 block text-xs font-medium">Lối ra: {result.exit}</span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.55fr)] xl:gap-6">
         <Card className="min-w-0 self-start">
@@ -256,7 +282,8 @@ export function RegistrationPage() {
             <h2 className="text-lg font-semibold text-ink">Môn mở trong kỳ</h2>
           </div>
           <p className="mt-1 text-xs text-muted">
-            Lớp LT và nhóm thực hành là hai dòng riêng. Huỷ một trong hai thì huỷ luôn cái kia.
+            Với môn có thực hành, chọn lớp LT trước rồi chọn một nhóm TH của lớp đó. Bỏ chọn một lớp
+            sẽ bỏ chọn cả cặp LT–TH.
           </p>
           <div className="mt-3 grid gap-3">
             <div className="relative">
@@ -347,21 +374,27 @@ export function RegistrationPage() {
             </div>
           </div>
 
-          {data.sections.length === 0 ? (
+          {visibleSections.length === 0 ? (
             <p className="mt-4 rounded-sm bg-neutral-50 p-4 text-sm text-muted">
               Không có lớp phù hợp. Thử đổi bộ lọc hoặc tìm tên môn khác.
             </p>
           ) : (
             <ul className="mt-4 grid gap-3 md:max-lg:grid-cols-2 2xl:grid-cols-2">
-              {data.sections.map((section) => {
+              {visibleSections.map((section) => {
                 const group = isPracticeGroup(section)
                 const parent = group
-                  ? data.sections.find((item) => item.id === section.parentSectionId)
+                  ? sections.find((item) => item.id === section.parentSectionId)
                   : undefined
                 const mode = parent?.practiceMode ?? section.practiceMode
+                const paired = requiresPracticeGroup(section, sections)
                 const chosen = selected.includes(section.id)
                 const clash = clashFor(section)
-                const disabled = !canWrite || full(section) || section.registered
+                const blocked = !canSelectSection(section, selectedSections)
+                const showClash = !chosen && !blocked && clash
+                const disabled =
+                  submitting ||
+                  (!chosen &&
+                    (blocked || (!showClash && (!canWrite || full(section) || section.registered))))
                 const percent = section.capacity
                   ? Math.round((section.enrolledCount / section.capacity) * 100)
                   : 0
@@ -379,7 +412,7 @@ export function RegistrationPage() {
                             <span className="text-muted"> · {section.code}</span>
                           </p>
                           <p className="text-sm font-medium text-ink">{section.courseName}</p>
-                          {group || mode ? (
+                          {group || paired ? (
                             <p className="mt-1 text-xs font-medium text-brand-700">
                               {group ? 'Nhóm thực hành · ' : 'Có nhóm thực hành · '}
                               {PRACTICE_MODE_LABELS[mode ?? ''] ?? 'Theo lịch'}
@@ -435,15 +468,17 @@ export function RegistrationPage() {
                     <button
                       type="button"
                       aria-label={
-                        clash ? `Xem lớp trùng ${section.code}` : `Chọn lớp ${section.code}`
+                        showClash ? `Xem lớp trùng ${section.code}` : `Chọn lớp ${section.code}`
                       }
                       aria-pressed={chosen}
-                      disabled={disabled && !clash}
-                      onClick={() => (clash ? revealClash(clash.withCode) : toggle(section.id))}
-                      className={`mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-sm text-sm font-semibold whitespace-nowrap md:ml-auto md:w-auto md:px-4 lg:mt-0 ${clash ? 'border border-danger-600 bg-surface text-danger-700' : chosen ? 'bg-brand-700 text-white' : 'border border-brand-200 bg-surface text-brand-700 dark:text-brand-300'} disabled:cursor-not-allowed disabled:opacity-50`}
+                      disabled={disabled}
+                      onClick={() =>
+                        showClash ? revealClash(showClash.withCode) : toggle(section)
+                      }
+                      className={`mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-sm text-sm font-semibold whitespace-nowrap md:ml-auto md:w-auto md:px-4 lg:mt-0 ${showClash ? 'border border-danger-600 bg-surface text-danger-700' : chosen ? 'bg-brand-700 text-white' : 'border border-brand-200 bg-surface text-brand-700 dark:text-brand-300'} disabled:cursor-not-allowed disabled:opacity-50`}
                     >
                       {chosen ? <Check size={16} /> : null}
-                      {clash ? 'Xem lớp trùng' : chosen ? 'Đã chọn' : 'Chọn lớp'}
+                      {showClash ? 'Xem lớp trùng' : chosen ? 'Đã chọn' : 'Chọn lớp'}
                     </button>
                   </li>
                 )
@@ -468,10 +503,16 @@ export function RegistrationPage() {
                   <div className="text-sm">
                     <p className="font-semibold text-ink">Đã chọn {selected.length} lớp</p>
                     <p className="tabular text-muted">{selectedCredits} tín chỉ</p>
+                    {missingPractice.length > 0 ? (
+                      <p className="text-xs font-medium text-warning-700">
+                        {`Chọn nhóm TH cho ${missingPractice.map((section) => section.code).join(', ')}.`}
+                      </p>
+                    ) : null}
                   </div>
                   <Button
                     aria-label={`Đăng ký ${selected.length} lớp`}
                     className="shrink-0 whitespace-nowrap"
+                    disabled={!canWrite || missingPractice.length > 0}
                     loading={submitting}
                     onClick={() => void submit()}
                   >
@@ -592,6 +633,35 @@ export function RegistrationPage() {
           </Card>
         </aside>
       </div>
+
+      {failures.length > 0 ? (
+        <div className="max-md:[&_dialog]:m-auto! max-md:[&_dialog]:w-[calc(100%_-_2rem)]! max-md:[&_dialog]:rounded-lg!">
+          <Modal
+            label="Lỗi đăng ký học phần"
+            title="Các lớp không đăng ký được"
+            onClose={() => setFailures([])}
+          >
+            <ul className="space-y-2">
+              {failures.map((result) => (
+                <li
+                  key={result.sectionId}
+                  data-testid={`result-${result.code ?? 'error'}`}
+                  className="rounded-sm border border-danger-600/30 bg-danger-50 p-3 text-sm text-danger-700"
+                >
+                  <p className="font-semibold">
+                    <X size={16} aria-hidden="true" className="mr-1 inline" />
+                    {result.sectionCode || `Lớp #${result.sectionId}`}
+                  </p>
+                  <p className="mt-1">{result.message ?? 'Không đăng ký được lớp này.'}</p>
+                  {result.exit ? (
+                    <p className="mt-1 text-xs font-medium">Lối ra: {result.exit}</p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </Modal>
+        </div>
+      ) : null}
 
       {cancelTarget ? (
         <Modal
