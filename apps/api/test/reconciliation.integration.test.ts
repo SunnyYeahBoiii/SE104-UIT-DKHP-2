@@ -289,7 +289,7 @@ describe('daily reconciliation (integration: Postgres dkhp_w56 + fake SePay API)
       body: JSON.stringify(stored.rawPayload),
     })
     expect(response.status).toBe(200)
-    expect(((await response.json()) as { duplicate: boolean }).duplicate).toBe(true)
+    expect(await response.json()).toEqual({ success: true })
     expect(await sepay.process(stored.id)).toBe('skipped')
     expect(await prisma.receipt.count({ where: { bankTransactionId: stored.id } })).toBe(1)
     expect(await prisma.bankTransaction.count({ where: { sepayId: stored.sepayId } })).toBe(1)
