@@ -120,6 +120,17 @@ export async function seedTerms(db: Db, catalog: Catalog): Promise<Map<string, T
           type,
           termCode: code,
           phase: phaseOf(code),
+          deadlinesConfirmedAt:
+            phaseOf(code) === TermPhase.PREPARATION ? null : m.registrationStartAt,
+          extensionRounds:
+            code === OPEN_TERM
+              ? {
+                  create: [1, 2, 3].map((roundNo) => ({
+                    roundNo,
+                    deadline: addDays(m.tuitionDeadline, 7 * roundNo),
+                  })),
+                }
+              : undefined,
           ...m,
           startDate: new Date(`${m.startDate}T00:00:00Z`),
           // Requirements §10 defaults, copied so later parameter edits are not retroactive.

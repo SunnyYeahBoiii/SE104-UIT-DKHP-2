@@ -46,7 +46,7 @@ export function termPhase(m: MilestoneValues, now: Date): TermPhase {
 
 /**
  * HK-06: an interval that has not begun can move both ends; once it has begun only its end may
- * move; once it has ended nothing may move. The tuition deadline is editable until it is reached.
+ * move; once it has ended nothing may move. ADR-0022 freezes the tuition deadline when registration starts.
  * `/staff/terms` uses this for lock icons and tooltips; the command uses it again for enforcement.
  */
 export function editableMilestones(m: MilestoneValues, now: Date): Record<MilestoneField, boolean> {
@@ -67,7 +67,7 @@ export function editableMilestones(m: MilestoneValues, now: Date): Record<Milest
     registrationEndAt: registration.end,
     adjustmentStartAt: adjustment.start,
     adjustmentEndAt: adjustment.end,
-    tuitionDeadline: before(now, m.tuitionDeadline),
+    tuitionDeadline: registration.start,
   }
 }
 

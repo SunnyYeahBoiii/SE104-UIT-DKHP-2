@@ -27,6 +27,14 @@ export type TermView = {
   type: 'FIRST' | 'SECOND' | 'SUMMER'
   startYear: number
   phase: string
+  deadlinesConfirmed: boolean
+  extensions: {
+    roundNo: number
+    revision: number
+    deadline: string
+    opened: boolean
+    count: number
+  }[]
   derivedPhase: string
   startDate: string
   milestones: Record<MilestoneField, string>

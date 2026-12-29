@@ -63,6 +63,7 @@ export type ReceiptRow = {
 export type ReceiptList = { items: ReceiptRow[]; totalAmount: number; count: number }
 
 export type Bm7Row = {
+  tuitionDeadline: string
   stt: number
   studentCode: string
   fullName: string

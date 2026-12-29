@@ -12,6 +12,7 @@ import {
   type Bm7Report,
   type FinanceFilters,
 } from '@/lib/finance'
+import { formatVn } from '@/lib/terms'
 import { money } from '@/lib/tuition'
 
 const TH = 'px-3 py-2 text-left text-xs font-semibold text-muted'
@@ -183,6 +184,7 @@ export function Bm7Page() {
                           'STT',
                           'MSSV',
                           'Họ tên',
+                          'Hạn đóng',
                           'Số tiền đăng ký',
                           'Số tiền phải đóng',
                           'Số tiền còn lại',
@@ -215,6 +217,9 @@ export function Bm7Page() {
                           <td data-cell="title" className={TD}>
                             {row.fullName}
                           </td>
+                          <td data-label="Hạn đóng" className={TD}>
+                            {formatVn(row.tuitionDeadline)}
+                          </td>
                           <td data-label="Số tiền đăng ký" className={`${TD} tabular text-right`}>
                             {money(row.grossAmount)}
                           </td>
@@ -234,7 +239,7 @@ export function Bm7Page() {
                           data-testid="bm7-total"
                           className="border-t-2 border-line bg-neutral-50 font-bold"
                         >
-                          <td colSpan={3} className={TD}>
+                          <td colSpan={4} className={TD}>
                             TỔNG
                           </td>
                           <td data-label="Số tiền đăng ký" className={`${TD} tabular text-right`}>

@@ -43,7 +43,7 @@ export function csrfToken(): string {
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? 'GET').toUpperCase()
   const headers: Record<string, string> = {
-    'content-type': 'application/json',
+    ...(init?.body instanceof FormData ? {} : { 'content-type': 'application/json' }),
     ...(init?.headers as Record<string, string> | undefined),
   }
   if (!['GET', 'HEAD'].includes(method)) {

@@ -306,4 +306,33 @@ describe('SePay webhook (integration: Postgres dkhp_w54 + Redis DB 5)', () => {
     expect(payload.paidAmount).toBe(5_500_000)
     expect(payload.creditBalance).toBe(500_000)
   })
+
+  it('ADR-0022: a transfer after the common deadline matches only within the student extension', async () => {
+    await prisma.tuitionExtensionRound.create({
+      data: {
+        termId,
+        roundNo: 1,
+        deadline: new Date('2028-03-03T10:00:00Z'),
+        openedAt: new Date('2028-02-26T10:00:00Z'),
+        members: { create: { studentId: studentIds[0]! } },
+      },
+    })
+    try {
+      for (const [index, transactionDate, expected] of [
+        [0, '2028-03-03 17:00:00', 'matched'],
+        [0, '2028-03-03 17:00:01', 'unmatched'],
+        [1, '2028-03-03 17:00:00', 'unmatched'],
+      ] as const) {
+        const response = await send(
+          webhook(sepayId(), paymentCode(codes[index]!), 100000, { transactionDate }),
+        )
+        expect(response.status).toBe(200)
+        const { transactionId } = (await response.json()) as { transactionId: number }
+        transactionIds.push(transactionId)
+        expect(await sepay.process(transactionId)).toBe(expected)
+      }
+    } finally {
+      await prisma.tuitionExtensionRound.deleteMany({ where: { termId } })
+    }
+  })
 })

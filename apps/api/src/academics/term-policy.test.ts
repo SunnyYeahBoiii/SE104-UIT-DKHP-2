@@ -91,14 +91,14 @@ describe('HK-06: who may edit which milestone', () => {
       registrationEndAt: true,
       adjustmentStartAt: true,
       adjustmentEndAt: true,
-      tuitionDeadline: true,
+      tuitionDeadline: false,
     })
     expect(editableMilestones(m, vn('2027-01-25', '08:00'))).toMatchObject({
       registrationStartAt: false,
       registrationEndAt: false,
       adjustmentStartAt: false,
       adjustmentEndAt: false,
-      tuitionDeadline: true,
+      tuitionDeadline: false,
     })
     expect(editableMilestones(m, vn('2027-03-01', '08:00')).tuitionDeadline).toBe(false)
   })

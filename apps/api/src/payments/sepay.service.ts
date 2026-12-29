@@ -2,6 +2,7 @@ import { InjectQueue } from '@nestjs/bullmq'
 import { HttpException, Injectable } from '@nestjs/common'
 import type { Queue } from 'bullmq'
 
+import { studentDeadlines } from '../academics/effective-deadline'
 import { ReceivingAccountService } from '../finance/receiving-account.service'
 import { BankTransactionStatus, PaymentChannel, Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -122,7 +123,10 @@ export class SepayService {
       !student ||
       !term ||
       !(await paymentReady(this.prisma, term, student.id)) ||
-      !isWithinTuitionWindow(transaction.transactionDate, term.tuitionDeadline)
+      !isWithinTuitionWindow(
+        transaction.transactionDate,
+        (await studentDeadlines(this.prisma, student.id)).get(term.id) ?? term.tuitionDeadline,
+      )
     ) {
       await this.prisma.bankTransaction.update({
         where: { id: transaction.id },

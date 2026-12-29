@@ -82,6 +82,7 @@ describe('term phase job (integration: Postgres dkhp_w43, moving fake clock)', (
         termCode,
         phase: 'PREPARATION',
         feeLockedAt: new Date(),
+
         startDate: new Date('2027-03-08T00:00:00.000Z'),
         ...MILESTONES,
         minCredits: 4,
@@ -196,6 +197,13 @@ describe('term phase job (integration: Postgres dkhp_w43, moving fake clock)', (
     expect(result.transitions).toEqual([])
     expect(await phase()).toBe('PREPARATION')
     expect(hookCalls).toHaveLength(0)
+  })
+
+  it('ADR-0022: even zero rounds require explicit confirmation before registration', async () => {
+    clock.set(MILESTONES.registrationStartAt)
+    expect((await service.advance({ termId })).transitions).toEqual([])
+    expect(await phase()).toBe('PREPARATION')
+    await prisma.term.update({ where: { id: termId }, data: { deadlinesConfirmedAt: clock.now() } })
   })
 
   it('HK-03: enters Đăng ký at the milestone and fires the tuition hook inside that transaction', async () => {

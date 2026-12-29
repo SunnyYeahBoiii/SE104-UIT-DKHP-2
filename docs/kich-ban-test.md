@@ -130,6 +130,19 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | E21 | Mở `/staff/sections/SE104.P21?term=20262` (BB01) | Có cột "Hình thức học"; dòng 24520001 ghi "Lần đầu". Bấm **Xuất Excel BB01** tải file `.xlsx` | |
 | E22 | Theo dõi đăng ký, Học kỳ = 20261 → tab **Dưới tín chỉ tối thiểu** | Dòng 24520003 có số tín chỉ 3; xuất Excel được | |
 
+### E23–E28. Gia hạn học phí (#65)
+
+Dùng tài khoản Phòng Đào tạo trên bộ dữ liệu mẫu mới. Mở **Học kỳ và khung giờ**. Chuẩn bị tệp Excel một trang tính với cột `MSSV` ở hàng đầu. Mỗi mã nằm trên một hàng riêng.
+
+| ID | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| E23 | Chọn 20263, chốt 0 đợt, sau đó thử 2 đợt cùng hạn | Chốt 0 đợt thành công. Hai hạn bằng nhau bị từ chối. |
+| E24 | Chọn 20262, mở đợt 1 | Hạn chung đã khóa. Chưa thể mở tiếp khi đợt 1 trống. |
+| E25 | Nhập 24520001 và 24520002, xem trước rồi xác nhận | Đợt 1 có hai sinh viên. Không tự mở đợt 2. |
+| E26 | Nhập 24520001, 99999999, 24520001 | Báo lỗi dòng 3 và 4, tải được CSV. Danh sách cũ vẫn còn hai người. |
+| E27 | Thay bằng 24520001 và 24520003 | Xem trước thêm 24520003, loại 24520002. Đóng dialog giữ nguyên dữ liệu. Xác nhận thì 24520002 trở về hạn chung. |
+| E28 | Mở đợt 2, thử nhập 24520002 rồi nhập riêng 24520003 | Đợt 1 bị khóa. Từ chối 24520002. Sau xác nhận, 24520003 hưởng hạn đợt 2, 24520001 vẫn hưởng hạn đợt 1. |
+
 ## F. Phòng Tài vụ (`tv.lan`)
 
 | ID | Bước | Kết quả mong đợi | KQ |

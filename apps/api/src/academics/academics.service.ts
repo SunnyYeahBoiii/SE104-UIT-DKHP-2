@@ -3,6 +3,7 @@ import { HttpException, Injectable, NotFoundException } from '@nestjs/common'
 import type { Prisma } from '../generated/prisma/client'
 import { TermType } from '../generated/prisma/enums'
 import { PrismaService } from '../prisma/prisma.service'
+import { lockTerm } from './tuition-extensions.service'
 import { Clock } from './clock'
 import {
   cohortsWithoutSlots,
@@ -22,9 +23,14 @@ import {
 
 export type Actor = { userId: number; requestId?: string; ip?: string }
 
+const extensionInclude = {
+  orderBy: { roundNo: 'asc' },
+  include: { _count: { select: { members: true } } },
+} as const
 type TermRow = Prisma.TermGetPayload<{
   include: {
     academicYear: true
+    extensionRounds: typeof extensionInclude
     registrationSlots: { include: { cohorts: true } }
   }
 }>
@@ -60,6 +66,7 @@ const toMilestones = (term: TermRow): MilestoneValues => ({
 
 function toTermView(term: TermRow, now: Date, cohortIds: number[] = []) {
   const editable = editableMilestones(toMilestones(term), now)
+  if (term.phase !== 'PREPARATION') editable.tuitionDeadline = false
   const slotRows = term.registrationSlots.map((slot) => {
     const state = slotState({ startAt: slot.startAt, endAt: slot.endAt }, now)
     return {
@@ -80,6 +87,14 @@ function toTermView(term: TermRow, now: Date, cohortIds: number[] = []) {
     type: term.type,
     startYear: term.academicYear.startYear,
     phase: term.phase,
+    deadlinesConfirmed: !!term.deadlinesConfirmedAt,
+    extensions: term.extensionRounds.map((r) => ({
+      roundNo: r.roundNo,
+      revision: r.revision,
+      deadline: r.deadline.toISOString(),
+      opened: !!r.openedAt,
+      count: r._count.members,
+    })),
     derivedPhase: termPhase(toMilestones(term), now),
     startDate: term.startDate.toISOString().slice(0, 10),
     milestones: {
@@ -211,6 +226,7 @@ export class AcademicsService {
 
   private termInclude = {
     academicYear: true,
+    extensionRounds: extensionInclude,
     registrationSlots: { include: { cohorts: true } },
   } satisfies Prisma.TermInclude
 
@@ -252,7 +268,23 @@ export class AcademicsService {
     now: Date,
   ): Promise<PolicyIssue[]> {
     const others = await tx.term.findMany({ where: { id: { not: term.id } } })
+    const deadlineChanged = term.tuitionDeadline.getTime() !== next.tuitionDeadline.getTime()
+    const deadlineIssues: PolicyIssue[] = []
+    if (deadlineChanged && term.phase !== 'PREPARATION' && now < term.registrationStartAt)
+      deadlineIssues.push({
+        code: 'MILESTONE_LOCKED',
+        message: 'Đã mở đăng ký. Không thể sửa hạn chung.',
+        fields: ['tuitionDeadline'],
+      })
+    const first = term.extensionRounds[0]
+    if (deadlineChanged && first && next.tuitionDeadline >= first.deadline)
+      deadlineIssues.push({
+        code: 'MILESTONE_ORDER',
+        message: 'Hạn chung phải trước hạn gia hạn đợt 1.',
+        fields: ['tuitionDeadline'],
+      })
     return [
+      ...deadlineIssues,
       ...validateMilestoneChange(toMilestones(term), next, now, term.finalExamStartAt),
       ...validateSlotsInsideRegistration(
         term.registrationSlots.map((slot) => ({ startAt: slot.startAt, endAt: slot.endAt })),
@@ -294,11 +326,20 @@ export class AcademicsService {
   async updateMilestones(code: string, body: unknown, actor: Actor) {
     const next = milestoneBody(body)
     return this.prisma.$transaction(async (tx) => {
+      await lockTerm(tx, code)
       const term = await this.getTerm(tx, code)
       const now = this.clock.now()
       assertValid(await this.milestoneIssues(tx, term, next, now))
       const allCohorts = await tx.cohort.findMany({ select: { id: true } })
-      const updated = await tx.term.update({ where: { id: term.id }, data: next })
+      const updated = await tx.term.update({
+        where: { id: term.id },
+        data: {
+          ...next,
+          ...(term.tuitionDeadline.getTime() !== next.tuitionDeadline.getTime()
+            ? { deadlinesConfirmedAt: null }
+            : {}),
+        },
+      })
       await this.log(tx, actor, 'term.update_milestones', 'Term', code, {
         before: Object.fromEntries(
           Object.entries(toMilestones(term)).map(([field, value]) => [field, value.toISOString()]),

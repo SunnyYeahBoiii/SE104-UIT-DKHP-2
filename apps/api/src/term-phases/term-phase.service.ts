@@ -62,7 +62,13 @@ export class TermPhaseService {
               where: {
                 id: term.id,
                 phase,
-                ...(next === 'REGISTRATION' ? { feeLockedAt: { not: null } } : {}),
+                ...(next === 'REGISTRATION'
+                  ? {
+                      feeLockedAt: { not: null },
+                      deadlinesConfirmedAt: { not: null },
+                      registrationStartAt: term.registrationStartAt,
+                    }
+                  : {}),
               },
               data: { phase: next },
             })

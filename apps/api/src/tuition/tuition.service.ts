@@ -1,5 +1,6 @@
 import { HttpException, Injectable, NotFoundException } from '@nestjs/common'
 
+import { studentDeadlines } from '../academics/effective-deadline'
 import { ReceivingAccountService } from '../finance/receiving-account.service'
 import {
   AttemptType,
@@ -457,6 +458,7 @@ export class TuitionService {
       },
       orderBy: { registrationStartAt: 'desc' },
     })
+    const deadlines = await studentDeadlines(this.prisma, student.id)
     const withTotals: { term: (typeof terms)[number]; bm7: Bm7 }[] = []
     for (const term of terms)
       withTotals.push({ term, bm7: await this.bm7(this.prisma, student.id, term.id) })
@@ -470,7 +472,7 @@ export class TuitionService {
       code: term.termCode,
       name: termName(term),
       type: term.type,
-      tuitionDeadline: term.tuitionDeadline.toISOString(),
+      tuitionDeadline: (deadlines.get(term.id) ?? term.tuitionDeadline).toISOString(),
       outstandingAmount: bm7.outstandingAmount,
     }))
     const chosen = termCode
@@ -538,7 +540,7 @@ export class TuitionService {
         name: termName(term),
         type: term.type,
         phase: term.phase,
-        tuitionDeadline: term.tuitionDeadline.toISOString(),
+        tuitionDeadline: (deadlines.get(term.id) ?? term.tuitionDeadline).toISOString(),
         paymentCode: open || pending ? '' : `HP${student.studentCode}${term.termCode}`,
         bm7: chosen.bm7,
         priority,
