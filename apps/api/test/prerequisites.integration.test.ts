@@ -126,7 +126,7 @@ describe('prerequisites & conditional registration (integration: dkhp_w48 + Redi
       prisma,
       new FakeClock(),
       idempotency,
-      new TuitionService(prisma, new ReceivingAccountService(prisma)),
+      new TuitionService(prisma, new ReceivingAccountService()),
     )
     review = new PrerequisiteReviewService(prisma, new FakeBaseClock(), service)
     openTermId = (await prisma.term.findUniqueOrThrow({ where: { termCode: '20262' } })).id

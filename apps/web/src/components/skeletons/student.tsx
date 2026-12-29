@@ -11,7 +11,7 @@ export function StudentHomeBody() {
   return (
     <LoadingRegion label="Đang tải lịch đăng ký" className="space-y-6">
       <section className="hero-panel rounded-lg p-5 text-white md:p-7">
-        <div className="relative z-[1] grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
+        <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
           <div className="min-w-0">
             <Line className="w-52" />
             <div className="mt-2">
@@ -20,15 +20,15 @@ export function StudentHomeBody() {
             <div className="mt-2">
               <Line className="w-96" />
             </div>
-            <div className="mt-5 flex flex-wrap gap-3">
-              <Skeleton className="h-9.5 w-44" />
-              <Skeleton className="h-9.5 w-32" />
+            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
+              <Line className="w-40" />
+              <Line className="w-28" />
             </div>
           </div>
           <Skeleton className="h-12 w-full lg:w-48" />
         </div>
       </section>
-      <section className="panel rounded-lg p-5 md:p-6">
+      <section className="panel rounded-lg border bg-surface p-5 md:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="eyebrow">Khung giờ của bạn</p>
@@ -38,7 +38,10 @@ export function StudentHomeBody() {
         </div>
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {times(2).map((item) => (
-            <div key={item} className="rounded-md bg-page p-4">
+            <div
+              key={item}
+              className="rounded-md border border-brand-200 bg-brand-50 p-4 shadow-sm dark:border-line dark:bg-brand-950"
+            >
               <Line size="xs" className="w-20" />
               <div className="mt-2">
                 <Line className="w-36" />
@@ -78,7 +81,7 @@ export function StudentHomeSkeleton() {
           {times(3).map((item) => (
             <div
               key={item}
-              className="panel flex items-center gap-4 rounded-lg p-4 md:flex-col md:items-start md:p-5"
+              className="panel flex items-center gap-4 rounded-lg border bg-surface p-4 md:flex-col md:items-start md:p-5"
             >
               <Skeleton className="size-6 rounded-sm" />
               <div className="w-full min-w-0 flex-1">
@@ -95,29 +98,16 @@ export function StudentHomeSkeleton() {
   )
 }
 
-function CourseCardSkeleton() {
+function CourseRowSkeleton() {
   return (
-    <li className="rounded-md border border-line bg-surface p-4 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-4">
+    <li className="border-l-4 border-l-transparent px-3 py-3 md:grid md:grid-cols-[minmax(0,1fr)_6rem_8.5rem] md:items-center md:gap-4">
       <div className="min-w-0">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <Line className="w-36" />
-            <Line className="w-44" />
-          </div>
-          <Skeleton className="h-6 w-20 shrink-0 rounded-sm" />
-        </div>
-        <div className="mt-2">
-          <Line size="xs" className="w-52" />
-        </div>
-        <div className="mt-3">
-          <Skeleton className="h-6 w-36 rounded-sm" />
-        </div>
-        <div className="mt-3 flex items-center gap-3">
-          <Skeleton className="h-1.5 flex-1 rounded-full" />
-          <Line size="xs" className="w-14" />
-        </div>
+        <Line className="w-64" />
+        <Line size="xs" className="w-52" />
+        <Line size="xs" className="w-36" />
       </div>
-      <ButtonSkeleton className="mt-3 w-full md:ml-auto md:w-24 lg:mt-0" />
+      <Skeleton className="h-1.5 w-full rounded-full max-md:mt-3" />
+      <ButtonSkeleton className="w-full max-md:mt-2" />
     </li>
   )
 }
@@ -168,9 +158,12 @@ export function RegistrationSkeleton() {
               ))}
             </div>
           </div>
-          <ul aria-hidden="true" className="mt-4 grid gap-3 md:max-lg:grid-cols-2 2xl:grid-cols-2">
+          <ul
+            aria-hidden="true"
+            className="mt-4 divide-y divide-line overflow-hidden rounded-md border border-line"
+          >
             {times(6).map((item) => (
-              <CourseCardSkeleton key={item} />
+              <CourseRowSkeleton key={item} />
             ))}
           </ul>
         </Card>

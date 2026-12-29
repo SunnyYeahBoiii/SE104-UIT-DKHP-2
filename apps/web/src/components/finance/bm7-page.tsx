@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 
 import { Bm7Body } from '@/components/skeletons/staff'
-import { Button, buttonClass, Card, fieldClass, LoadError, PageHeader } from '@/components/ui'
+import { CustomDropdown } from '@/components/dropdown'
+import { Button, buttonClass, Card, LoadError, PageHeader } from '@/components/ui'
 import { api } from '@/lib/auth'
 import {
   EMPTY_FILTERS,
@@ -64,7 +65,7 @@ export function Bm7Page() {
     <div className="space-y-4">
       <div className="print-hide">
         <PageHeader
-          title="Báo cáo công nợ (BM7)"
+          title="Báo cáo công nợ"
           actions={
             <>
               <Button variant="secondary" onClick={() => setPreview((value) => !value)}>
@@ -72,7 +73,7 @@ export function Bm7Page() {
               </Button>
               <a
                 href={`/api/finance/bm7/export${query}`}
-                download={`BM7_${termCode}.xlsx`}
+                download={`bao-cao-cong-no_${termCode}.xlsx`}
                 className={buttonClass('secondary')}
               >
                 Xuất Excel
@@ -88,11 +89,10 @@ export function Bm7Page() {
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <label className="space-y-1">
             <span className="block text-sm font-medium text-ink">Học kỳ</span>
-            <select
+            <CustomDropdown
               aria-label="Chọn học kỳ báo cáo"
-              className={fieldClass}
               value={termCode}
-              onChange={(event) => setTermCode(event.target.value)}
+              onValueChange={(value) => setTermCode(value)}
             >
               {filters.terms.length === 0 ? (
                 <option value={termCode}>Học kỳ hiện tại</option>
@@ -102,15 +102,14 @@ export function Bm7Page() {
                   {term.name} · {term.code}
                 </option>
               ))}
-            </select>
+            </CustomDropdown>
           </label>
           <label className="space-y-1">
             <span className="block text-sm font-medium text-ink">Khoá</span>
-            <select
+            <CustomDropdown
               aria-label="Lọc theo khoá"
-              className={fieldClass}
               value={cohortId}
-              onChange={(event) => setCohortId(event.target.value)}
+              onValueChange={(value) => setCohortId(value)}
             >
               <option value="">Tất cả</option>
               {filters.cohorts.map((cohort) => (
@@ -118,15 +117,14 @@ export function Bm7Page() {
                   {cohort.code}
                 </option>
               ))}
-            </select>
+            </CustomDropdown>
           </label>
           <label className="space-y-1">
             <span className="block text-sm font-medium text-ink">Hệ đào tạo</span>
-            <select
+            <CustomDropdown
               aria-label="Lọc theo hệ đào tạo"
-              className={fieldClass}
               value={systemId}
-              onChange={(event) => setSystemId(event.target.value)}
+              onValueChange={(value) => setSystemId(value)}
             >
               <option value="">Tất cả</option>
               {filters.trainingSystems.map((system) => (
@@ -134,15 +132,14 @@ export function Bm7Page() {
                   {system.code}
                 </option>
               ))}
-            </select>
+            </CustomDropdown>
           </label>
           <label className="space-y-1">
             <span className="block text-sm font-medium text-ink">Đối tượng ưu tiên</span>
-            <select
+            <CustomDropdown
               aria-label="Lọc theo đối tượng ưu tiên"
-              className={fieldClass}
               value={priorityId}
-              onChange={(event) => setPriorityId(event.target.value)}
+              onValueChange={(value) => setPriorityId(value)}
             >
               <option value="">Tất cả</option>
               {filters.priorityGroups.map((group) => (
@@ -150,7 +147,7 @@ export function Bm7Page() {
                   {group.name}
                 </option>
               ))}
-            </select>
+            </CustomDropdown>
           </label>
         </div>
         <p className="mt-3 text-xs text-muted">
@@ -165,7 +162,7 @@ export function Bm7Page() {
             <section
               key={pageIndex}
               className={preview ? 'bm7-sheet print-area' : ''}
-              aria-label="Bản in BM7 A4 ngang"
+              aria-label="Bản in báo cáo công nợ A4 ngang"
             >
               <Card className={preview ? 'border-0 shadow-none' : ''}>
                 <div className="mb-3 text-center">

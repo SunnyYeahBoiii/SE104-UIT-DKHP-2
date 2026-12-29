@@ -121,11 +121,11 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | E09 | Tab Khoá tuyển sinh | Có nút Sửa; không có nút Xóa khóa | |
 | E10 | **Thêm đối tượng**: Mã mới, Tên "Nhóm cảnh báo", Tỉ lệ giảm 30, Độ ưu tiên trùng với nhóm có sẵn (vd 40), **Lưu** | Chỉ **cảnh báo** "Cùng độ ưu tiên…", vẫn lưu được; dòng hiện 30%. Xoá đi được | |
 | E11 | **Thêm khoá**: Mã mới, Năm nhập học 2027 → Lưu; Sửa thành 2028; Xoá | Thêm/sửa/xoá đều được với khoá chưa có sinh viên | |
-| E12 | **Thời khoá biểu và lớp** (`/staff/sections`), kỳ 20263 (Chuẩn bị) | Ba tab "Môn mở", "Lớp học phần", "Lịch tổng". Sửa được "Tín chỉ IT003" ngay trong ô | |
-| E13 | Tab Lớp học phần → **Thêm lớp**: Mã lớp, Sĩ số tối đa 25, **Thêm buổi học**, **Lưu lớp học phần** | Lớp mới hiện trong bảng. Sửa được, **Xoá lớp** được (bấm 2 lần: mở + xác nhận) | |
+| E12 | **Thời khoá biểu và lớp** (`/staff/sections`), kỳ 20263 (Chuẩn bị) | Hai tab "Lớp học phần", "Lịch tổng" | |
+| E13 | Tab Lớp học phần → **Thêm lớp**: Mã lớp, Sĩ số tối đa 25, **Thêm buổi học**, **Lưu lớp học phần** | Lớp mới hiện trong bảng. Sửa được. **Sửa** → **Đóng lớp** → xác nhận: lớp vẫn còn trong bảng, có nhãn "Đã đóng" và không còn nút Sửa | |
 | E14 | Tab **Lịch tổng** | Có ô "Xem lịch tổng theo" (phòng…), cột "Tiết" | |
 | E15 | Đổi ô **Học kỳ** sang 20262 (đang Đăng ký) → tab Lớp học phần | Thông báo "Từ giai đoạn Đăng ký chỉ sửa được sĩ số và điền giảng viên, phòng còn trống"; **Thêm lớp** bị khoá | |
-| E16 | Kỳ 20262, Sửa lớp CE119.P21.1 | "Mã lớp" bị khoá; "Sĩ số tối đa" và "Giảng viên" sửa được | |
+| E16 | Kỳ 20262, Sửa lớp CE119.P21.1 | "Mã lớp" bị khoá; "Sĩ số tối đa" và "Giảng viên" sửa được; có nút **Đóng lớp**. Đóng một lớp đang có sinh viên thì lớp chuyển sang mục "Đã huỷ" trên phiếu của sinh viên, kèm lý do | |
 | E17 | **Học kỳ và khung giờ** (`/staff/terms`) | Xem được danh sách học kỳ, giai đoạn, khung giờ đăng ký theo nhóm | |
 | E18 | **Theo dõi đăng ký** (`/staff/registration`) | Có chữ "Cập nhật N giây trước", tự cập nhật | |
 | E19 | Bấm lọc **Đã đầy** | Có CS106.P21, không có SE104.P21. Lọc theo hệ = CLC thì CS106.P21 biến mất | |

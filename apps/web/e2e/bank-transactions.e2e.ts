@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { choose } from './dropdown'
+
 const PASSWORD = 'Dkhp@2026'
 
 const row = {
@@ -21,6 +23,8 @@ const row = {
   receiptNumber: null,
   assignedBy: null,
   processedAt: null,
+  receivedAt: '2027-01-06T02:15:04.000Z',
+  source: 'WEBHOOK',
   suggestedStudentCodes: ['24520007'],
 }
 
@@ -149,24 +153,23 @@ test('D.4.4: tabs, sidebar badge, MSSV suggestions, preview, assign and ignore',
   await loginAndOpen(page)
   await expect(page.getByTestId('sidebar-unmatched-badge')).toHaveText('2')
   await expect(page.getByTestId('tx-unmatched-count')).toHaveText('2')
-  await expect(page.getByTestId('tx-row')).toHaveCount(1)
-  await expect(page.getByTestId('tx-status')).toHaveText('Chưa khớp')
-
-  await page.getByTestId('tx-tab-all').click()
+  // The page opens on the full history, so transfers matched automatically are visible too.
   await expect(page.getByTestId('tx-row')).toHaveCount(2)
   await page.getByTestId('tx-tab-ignored').click()
   await expect(page.getByTestId('tx-row')).toHaveCount(1)
   await expect(page.getByTestId('tx-status')).toHaveText('Bỏ qua')
   await page.getByTestId('tx-tab-unmatched').click()
+  await expect(page.getByTestId('tx-row')).toHaveCount(1)
+  await expect(page.getByTestId('tx-status')).toHaveText('Chưa khớp')
 
   await page.getByTestId('tx-row').click()
   await expect(page.getByTestId('tx-drawer')).toBeVisible()
   await expect(page.getByTestId('tx-raw')).toContainText('"transferType": "in"')
-  await expect(page.getByTestId('tx-history')).toContainText('Chưa có thao tác nào.')
+  await expect(page.getByTestId('tx-history')).toContainText('Nhận từ webhook SePay')
   await expect(page.getByTestId('tx-suggested-codes')).toContainText('24520007')
   await expect(page.getByTestId('tx-suggestion')).toContainText('24520007')
   await page.getByTestId('tx-suggestion').click()
-  await page.getByTestId('tx-term').selectOption('20262')
+  await choose(page.getByTestId('tx-term'), '20262')
   await expect(page.getByTestId('tx-preview')).toContainText('5.000.000 đ')
   await expect(page.getByTestId('tx-preview-after')).toHaveText('-500.000 đ')
   await expect(page.getByTestId('tx-credit-balance')).toContainText('500.000 đ')
@@ -233,5 +236,5 @@ test('D.4.4: ignoring a transfer requires a reason and records it', async ({ pag
   await expect(page.getByTestId('tx-ignore-submit')).toBeEnabled()
   await page.getByTestId('tx-ignore-submit').click()
   await expect(page.getByTestId('tx-ignore-reason-view')).toHaveText('Khong phai hoc phi')
-  await expect(page.getByTestId('tx-history')).toContainText('BANK_TRANSACTION_IGNORED')
+  await expect(page.getByTestId('tx-history')).toContainText('Bỏ qua')
 })

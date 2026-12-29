@@ -3,6 +3,7 @@
 import { LockKeyhole, Pencil, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+import { CustomDropdown, SearchableDropdown } from '@/components/dropdown'
 import { api, ApiError } from '@/lib/auth'
 import { isTemporaryError, notifyApiError, notifySuccess } from '@/lib/notifications'
 import {
@@ -168,12 +169,11 @@ function CourseCatalogPanel() {
         <Card className="flex flex-wrap items-end gap-3">
           <div className="w-full sm:w-60">
             <Field label="Danh mục">
-              <select
-                className={fieldClass}
+              <CustomDropdown
                 aria-label="Danh mục"
                 value={termCode}
-                onChange={(event) => {
-                  setTermCode(event.target.value)
+                onValueChange={(value) => {
+                  setTermCode(value)
                   setError('')
                 }}
               >
@@ -183,7 +183,7 @@ function CourseCatalogPanel() {
                     {item.code} – {item.lockedAt ? 'Đã chốt' : 'Chờ chốt'}
                   </option>
                 ))}
-              </select>
+              </CustomDropdown>
             </Field>
           </div>
           <div className="w-full sm:w-64">
@@ -454,20 +454,19 @@ function CourseForm({
         </Field>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Loại môn">
-            <select
-              className={fieldClass}
+            <CustomDropdown
               value={form.type}
-              onChange={(event) =>
+              onValueChange={(value) =>
                 setForm({
                   ...form,
-                  type: event.target.value as CourseType,
+                  type: value as CourseType,
                   companionTheoryCourseId: null,
                 })
               }
             >
               <option value="THEORY">Lý thuyết (LT)</option>
               <option value="PRACTICE">Thực hành (TH)</option>
-            </select>
+            </CustomDropdown>
             {fieldError('type')}
           </Field>
           <Field label="Số tiết" hint={`Mỗi ${divisor} tiết bằng 1 tín chỉ`}>
@@ -487,11 +486,10 @@ function CourseForm({
         )}
         {form.type === 'PRACTICE' ? (
           <Field label="Môn LT đi kèm">
-            <select
-              className={fieldClass}
+            <SearchableDropdown
               value={form.companionTheoryCourseId ?? ''}
-              onChange={(event) => {
-                const theory = others.find((row) => row.id === Number(event.target.value))
+              onValueChange={(value) => {
+                const theory = others.find((row) => row.id === Number(value))
                 setForm({
                   ...form,
                   companionTheoryCourseId: theory?.id ?? null,
@@ -507,18 +505,14 @@ function CourseForm({
                     {row.code} · {row.name}
                   </option>
                 ))}
-            </select>
+            </SearchableDropdown>
             {fieldError('companionTheoryCourseId')}
           </Field>
         ) : (
           practice && <p className="text-sm text-muted">Môn TH đi kèm · {practice.code}</p>
         )}
         <Field label="Nhóm tương đương">
-          <select
-            className={fieldClass}
-            value={group}
-            onChange={(event) => setGroup(event.target.value)}
-          >
+          <CustomDropdown value={group} onValueChange={(value) => setGroup(value)}>
             <option value="">Không có</option>
             {catalog.equivalences.map((row) => (
               <option key={row.id} value={row.id}>
@@ -526,7 +520,7 @@ function CourseForm({
               </option>
             ))}
             <option value="new">Tạo nhóm tương đương</option>
-          </select>
+          </CustomDropdown>
           {fieldError('equivalenceId')}
         </Field>
         {group === 'new' && (
@@ -553,12 +547,11 @@ function CourseForm({
             }
             return (
               <div key={index} className="grid gap-2 sm:grid-cols-[1fr_8rem_auto]">
-                <select
+                <SearchableDropdown
                   aria-label={`Môn điều kiện ${index + 1}`}
-                  className={fieldClass}
                   required
                   value={row.prerequisiteCourseId || ''}
-                  onChange={(event) => update({ prerequisiteCourseId: Number(event.target.value) })}
+                  onValueChange={(value) => update({ prerequisiteCourseId: Number(value) })}
                 >
                   <option value="">Chọn môn</option>
                   {others.map((item) => (
@@ -566,16 +559,15 @@ function CourseForm({
                       {item.code} · {item.name}
                     </option>
                   ))}
-                </select>
-                <select
+                </SearchableDropdown>
+                <CustomDropdown
                   aria-label={`Loại điều kiện ${index + 1}`}
-                  className={fieldClass}
                   value={row.type}
-                  onChange={(event) => update({ type: event.target.value as Prerequisite['type'] })}
+                  onValueChange={(value) => update({ type: value as Prerequisite['type'] })}
                 >
                   <option value="REQUIRED_PASS">Tiên quyết</option>
                   <option value="REQUIRED_ATTEMPT">Học trước</option>
-                </select>
+                </CustomDropdown>
                 <Button
                   type="button"
                   variant="ghost"

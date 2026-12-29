@@ -16,7 +16,7 @@ const db = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
 })
 const prisma = db as unknown as PrismaService
-const tuition = new TuitionService(prisma, new ReceivingAccountService(prisma))
+const tuition = new TuitionService(prisma, new ReceivingAccountService())
 const students = new StudentsService(
   prisma,
   {} as PasswordHasher,

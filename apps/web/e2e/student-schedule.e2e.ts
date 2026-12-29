@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+import { choose } from './dropdown'
+
 const PASSWORD = 'Dkhp@2026'
 
 async function login(page: import('@playwright/test').Page, studentCode: string) {
@@ -52,7 +54,7 @@ test.describe('desktop', () => {
     await expect(page.getByRole('columnheader', { name: /T2/ })).toBeVisible()
     await expect(page.getByTestId('print-timetable')).toBeVisible()
 
-    await page.locator('#week-select').selectOption('2')
+    await choose(page.locator('#week-select'), '2')
     await expect(page.getByTestId('grid-SE104.P21')).toHaveCount(1)
     await expect(page.getByTestId('grid-SE104.P21.1')).toHaveCount(0)
   })

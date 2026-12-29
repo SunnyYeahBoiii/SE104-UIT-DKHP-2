@@ -5,6 +5,7 @@ import type { Actor } from '../academics/academics.service'
 import { Clock } from '../academics/clock'
 import { AttemptType, EnrollmentStatus, TermPhase } from '../generated/prisma/enums'
 import { PrismaService } from '../prisma/prisma.service'
+import { assertOpen } from '../timetable/section-policy'
 import { findClashes, type ClashItem } from '../timetable/timetable-validate'
 import { rosterExcel, underCreditExcel } from './excel'
 import { buildTodos, fillPercent } from './monitoring.policy'
@@ -57,7 +58,7 @@ export class MonitoringService {
         select: { value: true },
       }),
       this.prisma.courseSection.findMany({
-        where: { offeredCourse: { termId: term.id } },
+        where: { offeredCourse: { termId: term.id }, closedAt: null },
         include: {
           offeredCourse: { select: { courseId: true } },
           trainingSystem: { select: { code: true } },
@@ -103,13 +104,14 @@ export class MonitoringService {
         throw new NotFoundException({ code: 'TERM_NOT_FOUND', message: 'Không tìm thấy học kỳ.' })
       const section = await tx.courseSection.findFirst({
         where: { id: sectionId, offeredCourse: { termId: term.id } },
-        select: { id: true, code: true, capacity: true, enrolledCount: true },
+        select: { id: true, code: true, capacity: true, enrolledCount: true, closedAt: true },
       })
       if (!section)
         throw new NotFoundException({
           code: 'SECTION_NOT_FOUND',
           message: 'Không tìm thấy lớp học phần.',
         })
+      assertOpen(section)
       if (capacity < section.enrolledCount)
         fail(
           'CAPACITY_BELOW_ENROLLED',
@@ -293,7 +295,7 @@ export class MonitoringService {
     if (focus) {
       const [meetings, rows, offerings, forms] = await Promise.all([
         this.prisma.meeting.findMany({
-          where: { section: { offeredCourse: { termId: focus.id } } },
+          where: { section: { offeredCourse: { termId: focus.id }, closedAt: null } },
           select: {
             id: true,
             dayOfWeek: true,
@@ -306,7 +308,7 @@ export class MonitoringService {
           orderBy: { id: 'asc' },
         }),
         this.prisma.courseSection.findMany({
-          where: { offeredCourse: { termId: focus.id } },
+          where: { offeredCourse: { termId: focus.id }, closedAt: null },
           select: { capacity: true, enrolledCount: true },
         }),
         this.prisma.offeredCourse.count({ where: { termId: focus.id } }),

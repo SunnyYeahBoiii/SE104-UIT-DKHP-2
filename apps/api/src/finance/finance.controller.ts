@@ -51,10 +51,4 @@ export class FinanceController {
   updateFeeSchedule(@Param('id') id: string, @Body() body: unknown, @Req() req: AuthRequest) {
     return this.finance.saveFeeSchedule(body, Number(id), this.finance.actor(req))
   }
-
-  @Patch('receiving-account')
-  @HttpCode(200)
-  updateReceivingAccount(@Body() body: unknown, @Req() req: AuthRequest) {
-    return this.finance.updateReceivingAccount(body, this.finance.actor(req))
-  }
 }

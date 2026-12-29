@@ -224,8 +224,8 @@ tính và không hiển thị bảng điểm (ADR-0018).
     để sinh viên dễ tìm lớp của khoá mình.
 80. Là Phòng Đào tạo, tôi muốn được cảnh báo khi lớp trùng phòng hoặc trùng giảng viên với lớp khác nhưng vẫn nhập
     được, để tự quyết trong các trường hợp đặc biệt.
-81. Là Phòng Đào tạo, tôi muốn ở giai đoạn Chuẩn bị được thêm, sửa, xoá lớp, nhóm thực hành và buổi học tự do, để chỉnh
-    nhanh sau khi nhập tệp.
+81. Là Phòng Đào tạo, tôi muốn ở giai đoạn Chuẩn bị được thêm, sửa lớp, nhóm thực hành và buổi học tự do, để chỉnh nhanh
+    sau khi nhập tệp; và được đóng lớp trước giai đoạn Điều chỉnh, khi đó lớp tự rời khỏi phiếu của sinh viên.
 82. Là Phòng Đào tạo, tôi muốn từ giai đoạn Đăng ký trở đi chỉ sửa được sĩ số (không thấp hơn số đã đăng ký) và điền
     giảng viên hay phòng còn trống, để không làm hỏng phiếu của sinh viên đã đăng ký.
 83. Là Phòng Đào tạo, tôi muốn xem danh sách sinh viên của từng lớp (BB01) và xuất ra Excel, để gửi giảng viên và các

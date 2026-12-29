@@ -24,6 +24,7 @@ import {
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Line, times } from '@/components/skeletons/primitives'
+import { CustomDropdown } from '@/components/dropdown'
 import { Skeleton } from '@/components/ui'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 
@@ -64,7 +65,7 @@ const NAV: Record<'ACADEMIC_OFFICE' | 'FINANCE_OFFICE', NavItem[]> = {
     { href: '/staff/reconciliation', label: 'Đối soát', short: 'Đối soát', icon: Scale },
     { href: '/staff/receipts', label: 'Phiếu thu', short: 'Phiếu thu', icon: ReceiptText },
     { href: '/staff/fees', label: 'Bảng phí và tham số', short: 'Bảng phí', icon: Settings2 },
-    { href: '/staff/bm7', label: 'Báo cáo công nợ (BM7)', short: 'BM7', icon: FileBarChart2 },
+    { href: '/staff/bm7', label: 'Báo cáo công nợ', short: 'Báo cáo', icon: FileBarChart2 },
   ],
 }
 
@@ -151,18 +152,18 @@ export function StaffShell({ children }: { children: ReactNode }) {
     user?.roles && user.roles.length > 1 ? (
       <label className="flex items-center gap-2 text-sm text-muted">
         <span className="md:max-xl:sr-only">Vai trò</span>
-        <select
+        <CustomDropdown
           aria-label="Chuyển vai trò"
           value={role ?? ''}
-          onChange={(event) => void switchRole(event.target.value as Role)}
-          className="h-11 min-w-0 rounded-sm border border-brand-200 bg-surface px-2 text-base text-brand-700 max-md:flex-1 md:text-sm"
+          onValueChange={(value) => void switchRole(value as Role)}
+          className="text-brand-700 max-md:flex-1 md:w-auto"
         >
           {user.roles.map((item) => (
             <option key={item} value={item}>
               {ROLE_LABELS[item]}
             </option>
           ))}
-        </select>
+        </CustomDropdown>
       </label>
     ) : null
 
@@ -327,15 +328,12 @@ export function StaffShell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <SessionWatcher />
         <header className="hidden h-16 shrink-0 items-center gap-3 border-b border-line bg-surface px-6 md:flex xl:gap-4 xl:px-8">
-          <select
-            aria-label="Chọn học kỳ"
-            value={term}
-            onChange={(event) => setTerm(event.target.value)}
-            className="hidden h-11 rounded-sm border border-neutral-200 bg-surface px-2 text-sm text-ink xl:block"
-          >
-            <option value="20262">HK2 2026-2027 · 20262</option>
-            <option value="20261">HK1 2026-2027 · 20261</option>
-          </select>
+          <div className="hidden w-56 shrink-0 xl:block">
+            <CustomDropdown aria-label="Chọn học kỳ" value={term} onValueChange={setTerm}>
+              <option value="20262">HK2 2026-2027 · 20262</option>
+              <option value="20261">HK1 2026-2027 · 20261</option>
+            </CustomDropdown>
+          </div>
           {searchForm}
           {roleSwitch}
           <div className="ml-auto flex shrink-0 items-center gap-1">

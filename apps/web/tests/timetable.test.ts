@@ -100,6 +100,7 @@ describe('section editor helpers', () => {
       practiceGroupCount: 0,
       hasWarning: false,
       canEdit: true,
+      closedAt: null,
     } as EditorSection
     expect(draftFromSection(section)).toEqual({
       code: 'SE104.P21.1',

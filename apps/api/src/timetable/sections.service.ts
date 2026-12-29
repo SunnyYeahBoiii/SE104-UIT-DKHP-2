@@ -5,11 +5,15 @@ import { HttpException, Injectable, NotFoundException } from '@nestjs/common'
 import type { Actor } from '../academics/academics.service'
 import { TermPhase } from '../generated/prisma/enums'
 import { PrismaService } from '../prisma/prisma.service'
+import { RegistrationService } from '../registration/registration.service'
 import type { ImportIssue } from './timetable-parse'
 import { findClashes, type ClashItem } from './timetable-validate'
 import {
+  assertClosable,
   assertCreditsPreparation,
+  assertOpen,
   assertPreparation,
+  canClose,
   datesFromWeeks,
   parseSectionInput,
   phaseFieldErrors,
@@ -82,6 +86,7 @@ export type EditorSection = {
   practiceGroupCount: number
   hasWarning: boolean
   canEdit: boolean
+  closedAt: string | null
 }
 
 function fail(code: string, message: string, status = 400, fieldErrors: FieldErrors = {}): never {
@@ -91,7 +96,10 @@ function fail(code: string, message: string, status = 400, fieldErrors: FieldErr
 /** QĐ11.6–11.10 / LHP-01–02: edits to sections, groups, meetings and offering credits. */
 @Injectable()
 export class SectionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly registration: RegistrationService,
+  ) {}
 
   private async term(code: string, db: Prisma.TransactionClient = this.prisma): Promise<TermRow> {
     const term = await db.term.findUnique({
@@ -127,8 +135,9 @@ export class SectionsService {
         select: { admissionYear: true },
         orderBy: { admissionYear: 'asc' },
       }),
+      // Only used to find the LT class a group belongs to; a closed one takes no new groups.
       db.courseSection.findMany({
-        where: { offeredCourse: { termId } },
+        where: { offeredCourse: { termId }, closedAt: null },
         select: {
           id: true,
           code: true,
@@ -170,7 +179,7 @@ export class SectionsService {
   /** Clashes are derived from all meetings in the term and stay non-blocking (QĐ11.10/QĐ12.4). */
   private async clashWarnings(termId: number): Promise<ClashWarning[]> {
     const meetings = await this.prisma.meeting.findMany({
-      where: { section: { offeredCourse: { termId } } },
+      where: { section: { offeredCourse: { termId }, closedAt: null } },
       select: {
         id: true,
         dayOfWeek: true,
@@ -222,15 +231,16 @@ export class SectionsService {
           lecturer: true,
           parentSection: { select: { code: true, practiceMode: true } },
           meetings: { orderBy: { id: 'asc' } },
-          _count: { select: { practiceSections: true } },
+          _count: { select: { practiceSections: { where: { closedAt: null } } } },
         },
         orderBy: { code: 'asc' },
       }),
       this.prisma.offeredCourse.findMany({
         where: { termId: term.id },
-        include: { sections: { select: { id: true, capacity: true } } },
+        include: { sections: { where: { closedAt: null }, select: { id: true } } },
       }),
     ])
+    const openSections = sections.filter((section) => !section.closedAt)
     const systemCodes = new Map([...refs.systems].map(([code, id]) => [id, code]))
     const views: EditorSection[] = sections.map((section) => {
       const meetings: EditorMeeting[] = section.meetings.map((meeting) => {
@@ -265,7 +275,8 @@ export class SectionsService {
         meetings,
         practiceGroupCount: section._count.practiceSections,
         hasWarning: meetings.some((meeting) => meeting.warnings.length > 0),
-        canEdit: term.phase === TermPhase.PREPARATION,
+        canEdit: term.phase === TermPhase.PREPARATION && !section.closedAt,
+        closedAt: section.closedAt?.toISOString() ?? null,
       }
     })
     return {
@@ -274,6 +285,7 @@ export class SectionsService {
         phase: term.phase,
         startDate: term.startDate.toISOString().slice(0, 10),
         canEdit: term.phase === TermPhase.PREPARATION,
+        canClose: canClose(term.phase),
         reason:
           term.phase === TermPhase.PREPARATION
             ? null
@@ -306,9 +318,9 @@ export class SectionsService {
       warnings: allWarnings,
       counts: {
         offeredCourses: offerings.length,
-        sections: sections.length,
-        practiceGroups: sections.filter((section) => section.parentSectionId !== null).length,
-        meetings: sections.reduce((sum, section) => sum + section.meetings.length, 0),
+        sections: openSections.length,
+        practiceGroups: openSections.filter((section) => section.parentSectionId !== null).length,
+        meetings: openSections.reduce((sum, section) => sum + section.meetings.length, 0),
       },
     }
   }
@@ -404,7 +416,7 @@ export class SectionsService {
         trainingSystem: true,
         lecturer: true,
         parentSection: true,
-        practiceSections: { select: { id: true } },
+        practiceSections: { select: { id: true, code: true, closedAt: true } },
         meetings: { orderBy: { id: 'asc' } },
       },
     })
@@ -513,6 +525,7 @@ export class SectionsService {
       async (tx) => {
         const term = await this.lockedTerm(tx, code)
         const current = await this.section(sectionId, term.id, tx)
+        assertOpen(current)
         const rooms = new Set(
           (await tx.room.findMany({ select: { code: true } })).map((r) => r.code),
         )
@@ -616,50 +629,38 @@ export class SectionsService {
     )
   }
 
-  /** ADR-0002: deleting a parent removes its groups; deleting a group removes its parent and siblings. */
-  async remove(code: string, sectionId: number, actor: Actor) {
+  /**
+   * ADR-0035: closes a class and drops it from every registration form. Closing an LT class closes its
+   * groups; closing one group leaves the LT class open, but its students lose both halves (DK-11).
+   */
+  async close(code: string, sectionId: number, actor: Actor) {
     return this.prisma.$transaction(
       async (tx) => {
         const term = await this.lockedTerm(tx, code)
-        assertPreparation(term.phase, 'xoá lớp học phần')
+        assertClosable(term.phase)
         const current = await this.section(sectionId, term.id, tx)
-        const ids = new Set<number>([current.id, ...current.practiceSections.map((row) => row.id)])
-        if (current.parentSectionId) {
-          const siblings = await tx.courseSection.findMany({
-            where: { parentSectionId: current.parentSectionId },
-            select: { id: true },
-          })
-          ids.add(current.parentSectionId)
-          for (const sibling of siblings) ids.add(sibling.id)
-        }
-        const withEnrollments = await tx.courseSection.findMany({
-          where: { id: { in: [...ids] }, enrolledCount: { gt: 0 } },
-          select: { code: true },
-        })
-        if (withEnrollments.length > 0)
-          fail(
-            'SECTION_HAS_ENROLLMENTS',
-            `Không xoá lớp đã có sinh viên đăng ký: ${withEnrollments.map((row) => row.code).join(', ')}.`,
-            409,
-          )
-        await tx.courseSection.updateMany({
-          where: { id: { in: [...ids] } },
-          data: { parentSectionId: null },
-        })
-        await tx.meeting.deleteMany({ where: { sectionId: { in: [...ids] } } })
-        await tx.courseSection.deleteMany({ where: { id: { in: [...ids] } } })
+        assertOpen(current)
+        const closing = [current, ...current.practiceSections.filter((group) => !group.closedAt)]
+        const ids = closing.map((section) => section.id)
+        const codes = closing.map((section) => section.code)
+        const { at, cancelledIds, studentIds } = await this.registration.cancelForClosedSections(
+          tx,
+          ids,
+          `Phòng Đào tạo đã đóng lớp ${current.code}`,
+        )
+        await tx.courseSection.updateMany({ where: { id: { in: ids } }, data: { closedAt: at } })
         await tx.auditLog.create({
           data: {
             actorId: actor.userId,
-            action: 'section.delete',
+            action: 'section.close',
             entityType: 'CourseSection',
             entityId: String(current.id),
-            payload: { codes: [...ids], deleted: [...ids].length },
+            payload: { codes, phase: term.phase, cancelledEnrollmentIds: cancelledIds, studentIds },
             requestId: actor.requestId,
             ip: actor.ip,
           },
         })
-        return { deleted: [...ids].length }
+        return { closed: codes, students: studentIds.length }
       },
       { timeout: 30_000, maxWait: 15_000 },
     )

@@ -130,9 +130,9 @@ Có ba vai trò. Tài khoản Phòng Đào tạo và Phòng Tài vụ là dữ l
 
 | Mã | Quy tắc | Nguồn |
 |---|---|---|
-| LHP-01 | Ở `PREPARATION`, Phòng Đào tạo thêm và sửa lớp học phần, nhóm thực hành và buổi học tự do. Không có thao tác Xóa lớp; lớp không đủ sĩ số dùng nghiệp vụ hủy lớp theo LHP-02. | Mở rộng, ADR-0027, ADR-0033 |
-| LHP-02 | Trong `REGISTRATION`, không thêm hoặc xoá lớp, không đổi lịch và hình thức thực hành; chỉ sửa sĩ số tối đa (không thấp hơn số đã đăng ký), giảng viên hoặc phòng còn trống. Sau khi `REGISTRATION` kết thúc và trước `ADJUSTMENT`, Phòng Đào tạo được hủy lớp không đủ sĩ số. Hệ thống hủy mọi dòng đăng ký của lớp, trả chỗ và ghi lý do. Từ khi `ADJUSTMENT` bắt đầu, lớp không thể bị hủy. | Mở rộng, ADR-0027 |
-| LHP-03 | Hủy lớp LT hủy nhóm TH con đang đăng ký; hủy nhóm TH hủy lớp LT cha đang đăng ký. Dòng bị hủy không tạo lần học. | ADR-0002, ADR-0027 |
+| LHP-01 | Ở `PREPARATION`, Phòng Đào tạo thêm và sửa lớp học phần, nhóm thực hành và buổi học tự do. Không có thao tác Xóa lớp; lớp không dùng nữa thì đóng theo LHP-02. | Mở rộng, ADR-0033, ADR-0035 |
+| LHP-02 | Trong `REGISTRATION`, không thêm lớp, không đổi lịch và hình thức thực hành; chỉ sửa sĩ số tối đa (không thấp hơn số đã đăng ký), giảng viên hoặc phòng còn trống. Ở `PREPARATION` và `REGISTRATION`, Phòng Đào tạo được đóng lớp, kể cả lớp không đủ sĩ số. Hệ thống hủy mọi dòng đăng ký của lớp, trả chỗ và ghi lý do; lớp đã đóng không nhận đăng ký và không sửa được. Từ khi `ADJUSTMENT` bắt đầu, không đóng được lớp. | Mở rộng, ADR-0027, ADR-0035 |
+| LHP-03 | Hủy dòng LT hủy nhóm TH con đang đăng ký; hủy dòng TH hủy lớp LT cha đang đăng ký. Dòng bị hủy không tạo lần học. Đóng lớp LT đóng luôn các nhóm TH con; đóng một nhóm TH không đóng lớp LT và các nhóm khác. | ADR-0002, ADR-0027, ADR-0035 |
 | LHP-04 | Mỗi cụm LT–TH có sĩ số tối thiểu do Phòng Đào tạo cấu hình trước khi mở đăng ký. Cụm gồm lớp LT và các nhóm TH con, đếm mỗi sinh viên tối đa một lần. Sau Đăng ký, hệ thống đánh dấu cụm dưới ngưỡng để Phòng Đào tạo xác nhận hủy; không tự động hủy. | ADR-0027 |
 
 ### Học kỳ

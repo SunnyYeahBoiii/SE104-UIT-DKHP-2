@@ -106,7 +106,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
     idempotency = new RegistrationIdempotency()
     await clearRegistrationRateLimits()
     redis = new Redis('redis://localhost:6379/14', { maxRetriesPerRequest: 1 })
-    const tuition = new TuitionService(prisma, new ReceivingAccountService(prisma))
+    const tuition = new TuitionService(prisma, new ReceivingAccountService())
     service = new RegistrationService(prisma, new FakeClock(), idempotency, tuition)
     early = new RegistrationService(prisma, new EarlyClock(), idempotency, tuition)
     termId = (await prisma.term.findUniqueOrThrow({ where: { termCode: '20262' } })).id
@@ -419,7 +419,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
   it('NFR-03: 200 students fight for 50 seats and exactly 50 win', async () => {
     // Measure seat allocation independently of the production pool wait limit on slow CI runners.
     const raceDb = new PrismaService(10_000)
-    const tuition = new TuitionService(raceDb, new ReceivingAccountService(raceDb))
+    const tuition = new TuitionService(raceDb, new ReceivingAccountService())
     const race = new RegistrationService(raceDb, new FakeClock(), idempotency, tuition)
     expect(raceUsers).toHaveLength(200)
     const attempts = await Promise.allSettled(

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 
-import { fieldClass } from '@/components/ui'
+import { CustomDropdown } from '@/components/dropdown'
 import { occursInWeek, type EditorSection } from '@/lib/timetable'
 
 const DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
@@ -57,26 +57,26 @@ export function ScheduleGrid({
       <div className="grid grid-cols-2 gap-3 md:grid-cols-[10rem_minmax(0,20rem)_10rem]">
         <label className="text-sm font-medium text-ink">
           Xem theo
-          <select
+          <CustomDropdown
             aria-label="Xem lịch tổng theo"
-            className={`${fieldClass} mt-1`}
+            className="mt-1"
             value={by}
-            onChange={(event) => {
-              setBy(event.target.value as 'room' | 'lecturer')
+            onValueChange={(value) => {
+              setBy(value as 'room' | 'lecturer')
               setFilter('')
             }}
           >
             <option value="room">Phòng</option>
             <option value="lecturer">Giảng viên</option>
-          </select>
+          </CustomDropdown>
         </label>
         <label className="text-sm font-medium text-ink max-md:order-last max-md:col-span-2">
           {by === 'room' ? 'Phòng' : 'Giảng viên'}
-          <select
+          <CustomDropdown
             aria-label={by === 'room' ? 'Chọn phòng' : 'Chọn giảng viên'}
-            className={`${fieldClass} mt-1`}
+            className="mt-1"
             value={current}
-            onChange={(event) => setFilter(event.target.value)}
+            onValueChange={(value) => setFilter(value)}
           >
             {keys.map((key) => (
               <option key={key} value={key}>
@@ -85,22 +85,22 @@ export function ScheduleGrid({
                   : key}
               </option>
             ))}
-          </select>
+          </CustomDropdown>
         </label>
         <label className="text-sm font-medium text-ink">
           Tuần
-          <select
+          <CustomDropdown
             aria-label="Chọn tuần"
-            className={`${fieldClass} mt-1`}
+            className="mt-1"
             value={week}
-            onChange={(event) => setWeek(Number(event.target.value))}
+            onValueChange={(value) => setWeek(Number(value))}
           >
             {Array.from({ length: maxWeek }, (_, index) => index + 1).map((value) => (
               <option key={value} value={value}>
                 Tuần {value}
               </option>
             ))}
-          </select>
+          </CustomDropdown>
         </label>
       </div>
 

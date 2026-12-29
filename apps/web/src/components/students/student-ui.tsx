@@ -3,7 +3,8 @@
 import { Check, Copy } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 
-import { Banner, Button, Field, fieldClass, Input, Modal } from '@/components/ui'
+import { CustomDropdown } from '@/components/dropdown'
+import { Banner, Button, Field, Input, Modal } from '@/components/ui'
 import {
   beforeAfterRows,
   formatMoney,
@@ -129,25 +130,23 @@ export function StudentForm({
         />
       </Field>
       <Field label="Giới tính">
-        <select
+        <CustomDropdown
           aria-label="Giới tính"
-          className={fieldClass}
           value={gender}
-          onChange={(event) => setGender(event.target.value as typeof gender)}
+          onValueChange={(value) => setGender(value as typeof gender)}
           required={!editing || Boolean(initial?.gender)}
         >
           <option value="">Chưa bổ sung</option>
           <option value="MALE">Nam</option>
           <option value="FEMALE">Nữ</option>
-        </select>
+        </CustomDropdown>
       </Field>
       <Field label="Tỉnh">
-        <select
+        <CustomDropdown
           aria-label="Tỉnh"
-          className={fieldClass}
           value={provinceCode}
-          onChange={(event) => {
-            setProvinceCode(event.target.value)
+          onValueChange={(value) => {
+            setProvinceCode(value)
             setDistrictCode('')
           }}
           required={!editing || Boolean(initial?.hometownDistrictCode)}
@@ -158,14 +157,13 @@ export function StudentForm({
               {row.name}
             </option>
           ))}
-        </select>
+        </CustomDropdown>
       </Field>
       <Field label="Huyện">
-        <select
+        <CustomDropdown
           aria-label="Huyện"
-          className={fieldClass}
           value={districtCode}
-          onChange={(event) => setDistrictCode(event.target.value)}
+          onValueChange={(value) => setDistrictCode(value)}
           required={!editing || Boolean(provinceCode) || Boolean(initial?.hometownDistrictCode)}
         >
           <option value="">Chọn huyện</option>
@@ -177,15 +175,14 @@ export function StudentForm({
                 {row.isRemote ? ' · Vùng sâu, vùng xa' : ''}
               </option>
             ))}
-        </select>
+        </CustomDropdown>
       </Field>
       <Field label="Khoa">
-        <select
+        <CustomDropdown
           aria-label="Khoa"
-          className={fieldClass}
           value={facultyCode}
-          onChange={(event) => {
-            setFacultyCode(event.target.value)
+          onValueChange={(value) => {
+            setFacultyCode(value)
             setMajorCode('')
           }}
           required={!editing || Boolean(initial?.majorCode)}
@@ -196,14 +193,13 @@ export function StudentForm({
               {row.name}
             </option>
           ))}
-        </select>
+        </CustomDropdown>
       </Field>
       <Field label="Ngành">
-        <select
+        <CustomDropdown
           aria-label="Ngành"
-          className={fieldClass}
           value={majorCode}
-          onChange={(event) => setMajorCode(event.target.value)}
+          onValueChange={(value) => setMajorCode(value)}
           required={!editing || Boolean(facultyCode) || Boolean(initial?.majorCode)}
         >
           <option value="">Chọn ngành</option>
@@ -214,7 +210,7 @@ export function StudentForm({
                 {row.name}
               </option>
             ))}
-        </select>
+        </CustomDropdown>
       </Field>
       <Field label="Email">
         <Input
@@ -226,12 +222,11 @@ export function StudentForm({
         />
       </Field>
       <Field label="Khoá tuyển sinh">
-        <select
+        <CustomDropdown
           name="cohortId"
           aria-label="Khoá tuyển sinh"
-          className={fieldClass}
           value={cohortId}
-          onChange={(event) => setCohortId(event.target.value)}
+          onValueChange={(value) => setCohortId(value)}
           required
         >
           <option value="">Chọn khoá</option>
@@ -240,15 +235,14 @@ export function StudentForm({
               {cohort.code} · {cohort.admissionYear}
             </option>
           ))}
-        </select>
+        </CustomDropdown>
       </Field>
       <Field label="Hệ đào tạo">
-        <select
+        <CustomDropdown
           name="trainingSystemId"
           aria-label="Hệ đào tạo"
-          className={fieldClass}
           value={systemId}
-          onChange={(event) => setSystemId(event.target.value)}
+          onValueChange={(value) => setSystemId(value)}
           required
         >
           <option value="">Chọn hệ đào tạo</option>
@@ -257,7 +251,7 @@ export function StudentForm({
               {system.code} · {system.name}
             </option>
           ))}
-        </select>
+        </CustomDropdown>
       </Field>
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-medium text-ink">Đối tượng ưu tiên</legend>
@@ -326,10 +320,11 @@ export function OneTimeSecretDialog({
     }
   }
   return (
-    // No onClose: the password is shown once, so Escape must not throw it away.
+    // The password is shown once, so nothing dismisses the dialog until it has been saved.
     <Modal
       label="Mật khẩu ban đầu"
       title="Mật khẩu ban đầu"
+      onClose={saved ? onClose : undefined}
       footer={
         <Button type="button" disabled={!saved} onClick={onClose}>
           Đóng

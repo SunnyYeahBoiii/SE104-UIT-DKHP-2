@@ -4,16 +4,8 @@ import Link from 'next/link'
 import { useState } from 'react'
 
 import { DebtBody } from '@/components/skeletons/staff'
-import {
-  Banner,
-  Button,
-  Card,
-  cellLinkClass,
-  fieldClass,
-  Input,
-  LoadError,
-  PageHeader,
-} from '@/components/ui'
+import { CustomDropdown } from '@/components/dropdown'
+import { Banner, Button, Card, cellLinkClass, Input, LoadError, PageHeader } from '@/components/ui'
 import { PHASE_LABELS } from '@/lib/registration'
 import { api, ApiError } from '@/lib/auth'
 import { isTemporaryError } from '@/lib/notifications'
@@ -118,21 +110,21 @@ export function DebtPage() {
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <label className="flex items-center gap-2 text-sm whitespace-nowrap text-muted max-md:w-full">
                 Học kỳ
-                <select
+                <CustomDropdown
                   aria-label="Học kỳ công nợ"
                   value={termCode}
-                  onChange={(event) => {
-                    setTermCode(event.target.value)
-                    load(debt.student.studentCode, event.target.value)
+                  onValueChange={(value) => {
+                    setTermCode(value)
+                    load(debt.student.studentCode, value)
                   }}
-                  className={`${fieldClass} md:w-96`}
+                  className="md:w-96"
                 >
                   {debt.terms.map((term) => (
                     <option key={term.code} value={term.code}>
                       {term.name} · {term.code} ({money(term.outstandingAmount)})
                     </option>
                   ))}
-                </select>
+                </CustomDropdown>
               </label>
               <span className="text-xs text-muted">
                 Trạng thái học kỳ: {debt.selected ? PHASE_LABELS[debt.selected.phase] : '—'}
@@ -144,7 +136,7 @@ export function DebtPage() {
             <>
               <Card>
                 <h2 className="mb-3 text-base font-semibold text-ink md:text-lg">
-                  Tóm tắt BM7 theo học kỳ
+                  Tóm tắt công nợ theo học kỳ
                 </h2>
                 <dl data-testid="debt-bm7" className="grid grid-cols-2 gap-3 md:grid-cols-4">
                   {[

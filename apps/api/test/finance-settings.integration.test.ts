@@ -10,7 +10,6 @@ import type { AddressInfo } from 'node:net'
 import { randomUUID } from 'node:crypto'
 
 import { AppModule } from '../src/app.module'
-import { ReceivingAccountService } from '../src/finance/receiving-account.service'
 import { PrismaService } from '../src/prisma/prisma.service'
 
 const PASSWORD = 'Dkhp@2026'
@@ -35,7 +34,6 @@ type Settings = {
     trainingSystemCode: string
     studentCount: number
   }[]
-  receivingAccount: { gateway: string; accountNumber: string; accountName: string }
   tuitionDeadlines: { id: number; termCode: string; tuitionDeadline: string }[]
   history: { id: number; action: string; actorName: string | null }[]
 }
@@ -43,7 +41,6 @@ type Settings = {
 describe('finance settings (integration: Postgres + Redis)', () => {
   let app: INestApplication
   let prisma: PrismaService
-  let accounts: ReceivingAccountService
   let baseUrl: string
   let cookie: string
   let csrf: string
@@ -53,7 +50,6 @@ describe('finance settings (integration: Postgres + Redis)', () => {
   const cohortIds: number[] = []
   const feeIds: number[] = []
   const originalDefaults: Record<string, unknown> = {}
-  let originalAccount: { gateway: string; accountNumber: string; accountName: string }
 
   const key = () => `${suffix}${++sequence}`
 
@@ -66,7 +62,6 @@ describe('finance settings (integration: Postgres + Redis)', () => {
     const address = (app.getHttpServer() as { address(): AddressInfo | null }).address()
     baseUrl = `http://127.0.0.1:${address?.port ?? 3001}/api`
     prisma = app.get(PrismaService)
-    accounts = app.get(ReceivingAccountService)
 
     const login = await fetch(`${baseUrl}/auth/login`, {
       method: 'POST',
@@ -85,7 +80,6 @@ describe('finance settings (integration: Postgres + Redis)', () => {
       where: { key: { in: [THEORY_KEY, PRACTICE_KEY] } },
     }))
       originalDefaults[parameter.key] = parameter.value
-    originalAccount = await accounts.current()
   })
 
   afterAll(async () => {
@@ -95,10 +89,6 @@ describe('finance settings (integration: Postgres + Redis)', () => {
         data: { value: value as never },
       })
     }
-    await prisma.systemParameter.update({
-      where: { key: 'payment.bankAccount' },
-      data: { value: originalAccount as never },
-    })
     if (feeIds.length) await prisma.feeSchedule.deleteMany({ where: { id: { in: feeIds } } })
     if (cohortIds.length) await prisma.cohort.deleteMany({ where: { id: { in: cohortIds } } })
     await app.close()
@@ -287,36 +277,15 @@ describe('finance settings (integration: Postgres + Redis)', () => {
     ).toBe(false)
   })
 
-  it('TT-03/TT-04: the receiving account change is immediately visible to QR and webhook checks', async () => {
-    const before = (await settings()).receivingAccount
-    const changed = {
-      gateway: ' Vietcombank ',
-      accountNumber: '1234567890',
-      accountName: 'truong dai hoc cong nghe',
-    }
-    const response = await send('PATCH', '/finance/receiving-account', changed, { withCsrf: true })
-    expect(response.status).toBe(200)
-
-    try {
-      expect((await settings()).receivingAccount.accountNumber).toBe('1234567890')
-      const live = await accounts.current()
-      expect(live.accountNumber).toBe('1234567890')
-      expect(live.gateway).toBe('Vietcombank')
-      expect(await accounts.accepts('1234567890')).toBe(true)
-      expect(await accounts.accepts(before.accountNumber)).toBe(false)
-
-      const badAccount = await send(
-        'PATCH',
-        '/finance/receiving-account',
-        { ...changed, accountNumber: '12a456' },
-        { withCsrf: true },
-      )
-      expect(badAccount.status).toBe(400)
-      expect(((await badAccount.json()) as ApiError).code).toBe('INVALID_BANK_ACCOUNT')
-    } finally {
-      const restored = await send('PATCH', '/finance/receiving-account', before, { withCsrf: true })
-      expect(restored.status).toBe(200)
-    }
+  it('ADR-0023: the receiving account is neither returned nor editable here', async () => {
+    expect(await settings()).not.toHaveProperty('receivingAccount')
+    const response = await send(
+      'PATCH',
+      '/finance/receiving-account',
+      { gateway: 'MBBank', accountNumber: '1234567890', accountName: 'UIT' },
+      { withCsrf: true },
+    )
+    expect(response.status).toBe(404)
   })
 
   it('NFR-08/HP-08: change history comes from the audit log and deadlines stay read-only', async () => {
@@ -325,7 +294,6 @@ describe('finance settings (integration: Postgres + Redis)', () => {
       'DEFAULT_CREDIT_RATE_UPDATE',
       'FEE_SCHEDULE_CREATE',
       'FEE_SCHEDULE_UPDATE',
-      'RECEIVING_ACCOUNT_UPDATE',
     ])
       expect(result.history.some((item) => item.action === action)).toBe(true)
     expect(result.history.some((item) => item.actorName === 'Ngô Thị Lan')).toBe(true)

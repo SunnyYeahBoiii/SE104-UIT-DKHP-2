@@ -71,7 +71,7 @@ export default function StudentHome() {
         <LoadError>{error}</LoadError>
       ) : calendar ? (
         <section className="hero-panel animate-enter rounded-lg p-5 text-white md:p-7">
-          <div className="relative z-[1] grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
+          <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
             <div>
               <p className="text-sm text-brand-100">
                 {calendar.term.name} · {calendar.term.code}
@@ -82,13 +82,13 @@ export default function StudentHome() {
               <p className="mt-2 max-w-prose text-sm text-brand-100">
                 {calendar.permission.message}
               </p>
-              <div className="mt-5 flex flex-wrap gap-3 text-sm">
+              <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium">
                 {calendar.permission.countdownTo ? (
-                  <span className="status-glass inline-flex items-center gap-2 rounded-md px-3 py-2 font-mono">
+                  <span className="inline-flex items-center gap-2 font-mono">
                     <Clock3 size={16} /> {formatDate(calendar.permission.countdownTo)}
                   </span>
                 ) : null}
-                <span className="status-glass inline-flex items-center gap-2 rounded-md px-3 py-2">
+                <span className="inline-flex items-center gap-2">
                   <CheckCircle2 size={16} /> {calendar.credits}/{calendar.maxCredits} tín chỉ
                 </span>
               </div>
@@ -106,7 +106,7 @@ export default function StudentHome() {
       )}
       {calendar ? (
         <section
-          className="panel animate-enter rounded-lg p-5 md:p-6"
+          className="panel animate-enter rounded-lg border bg-surface p-5 md:p-6"
           style={{ animationDelay: '80ms' }}
         >
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -125,7 +125,10 @@ export default function StudentHome() {
                 ])
               : [['Mở đăng ký', calendar.term.registrationStartAt, calendar.term.registrationEndAt]]
             ).map(([label, start, end]) => (
-              <div key={label} className="timeline-item rounded-md bg-page p-4">
+              <div
+                key={label}
+                className="rounded-md border border-brand-200 bg-brand-50 p-4 shadow-sm dark:border-line dark:bg-brand-950"
+              >
                 <p className="text-xs font-medium text-muted">{label}</p>
                 <p className="mt-2 font-mono text-sm font-semibold text-ink">
                   {formatDate(start ?? '')}
@@ -133,7 +136,7 @@ export default function StudentHome() {
                 <p className="mt-1 text-xs text-muted">đến {formatDate(end ?? '')}</p>
               </div>
             ))}
-            <div className="timeline-item rounded-md bg-page p-4">
+            <div className="rounded-md border border-brand-200 bg-brand-50 p-4 shadow-sm dark:border-line dark:bg-brand-950">
               <p className="text-xs font-medium text-muted">Điều chỉnh đến</p>
               <p className="mt-2 font-mono text-sm font-semibold text-ink">
                 {formatDate(calendar.term.adjustmentEndAt)}
@@ -165,7 +168,7 @@ export default function StudentHome() {
             >
               <Link
                 href={href}
-                className="panel group flex h-full items-center gap-4 rounded-lg p-4 hover:-translate-y-1 hover:border-brand-300 md:flex-col md:items-start md:p-5"
+                className="panel group flex h-full items-center gap-4 rounded-lg border bg-surface p-4 hover:-translate-y-1 hover:border-brand-300 md:flex-col md:items-start md:p-5"
               >
                 <Icon
                   size={24}

@@ -197,9 +197,9 @@ Một lớp cụ thể của một môn mở, có mã lớp (ví dụ `SE104.P21
 hiển thị và lọc, không chặn đăng ký), ngôn ngữ giảng dạy và ghi chú (chỉ để hiển thị),
 sĩ số tối đa và không hoặc nhiều buổi
 học. Đây là đơn vị sinh viên đăng ký. Lớp không có buổi học (đồ án, khoá luận, thực tập, nhóm HT2) do giảng viên và
-sinh viên tự hẹn lịch, không bao giờ trùng lịch với lớp khác. Ở giai đoạn Chuẩn bị, Phòng Đào tạo thêm, sửa, xoá
+sinh viên tự hẹn lịch, không bao giờ trùng lịch với lớp khác. Ở giai đoạn Chuẩn bị, Phòng Đào tạo thêm, sửa
 lớp tự do; từ giai đoạn Đăng ký trở đi chỉ được sửa sĩ số tối đa (không thấp hơn số đã đăng ký) và điền giảng viên
-hoặc phòng còn trống, không thêm hay xoá lớp.
+hoặc phòng còn trống, không thêm lớp. Không có thao tác xoá lớp; lớp không dùng nữa thì đóng lớp.
 _Tránh_: lớp (không kèm "học phần"), class, section (trong văn bản)
 
 **Nhóm thực hành** (`PracticeSection`):
@@ -266,8 +266,11 @@ hành con đang học; huỷ nhóm thực hành thì huỷ luôn lớp LT cha. K
 huỷ rồi đăng ký lại.
 _Tránh_: rút môn, drop (khái niệm rút môn sau khi chốt không tồn tại), đổi lớp, chuyển lớp
 
-**Huỷ lớp do không đủ sĩ số**:
-Thao tác của Phòng Đào tạo sau khi kết thúc Đăng ký đầu và trước khi bắt đầu Điều chỉnh. Lớp bị huỷ cùng các dòng đăng ký của sinh viên, theo dõi được lý do và trả chỗ.
+**Đóng lớp** (`close`):
+Thao tác của Phòng Đào tạo ngừng một lớp học phần, trước khi giai đoạn Điều chỉnh bắt đầu; dùng cả cho lớp không đủ
+sĩ số. Mọi dòng đăng ký còn hiệu lực của lớp bị huỷ kèm lý do và trả chỗ. Đóng lớp LT đóng luôn các nhóm thực hành con;
+đóng một nhóm thực hành chỉ đóng nhóm đó. Lớp đã đóng vẫn được lưu, không mở lại được.
+_Tránh_: xoá lớp, huỷ lớp (là thao tác của sinh viên trên dòng đăng ký)
 
 **Đăng ký có điều kiện** (`pendingPrerequisite`):
 Dòng đăng ký được chấp nhận trong khi lần học của môn tiên quyết chưa có điểm. Khi điểm về là Không đạt: nếu còn

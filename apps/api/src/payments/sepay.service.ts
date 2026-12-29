@@ -60,7 +60,7 @@ export class SepayService {
         { code: 'INVALID_TRANSFER_TYPE', message: 'Giao dịch không phải tiền vào.' },
         400,
       )
-    if (!(await this.accounts.accepts(input.accountNumber)))
+    if (!this.accounts.accepts(input.accountNumber))
       throw new HttpException(
         { code: 'INVALID_ACCOUNT', message: 'Giao dịch không đúng tài khoản nhận học phí.' },
         400,

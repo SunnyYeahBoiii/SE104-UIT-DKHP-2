@@ -96,7 +96,7 @@ export class ReconciliationService {
     const bank = new Map<bigint, (typeof providerRows)[number]>()
     for (const row of providerRows) {
       if (row.transferType !== 'in') continue
-      if (!(await this.accounts.accepts(row.accountNumber))) continue
+      if (!this.accounts.accepts(row.accountNumber)) continue
       bank.set(row.sepayId, row)
     }
 

@@ -533,7 +533,7 @@ export class FinanceReportService {
           key: 'overdue',
           title: 'Sinh viên còn nợ sau hạn đóng',
           count: overdueCount,
-          detail: 'Danh sách BM7 gửi bộ phận khảo thí.',
+          detail: 'Danh sách gửi bộ phận khảo thí.',
           href: `/staff/bm7?termCode=${term.termCode}`,
         },
         {

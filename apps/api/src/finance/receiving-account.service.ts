@@ -1,35 +1,32 @@
-import { Injectable } from '@nestjs/common'
+import { HttpException, Injectable } from '@nestjs/common'
 
-import type { Prisma } from '../generated/prisma/client'
-import { PrismaService } from '../prisma/prisma.service'
-import { environmentReceivingAccount, sepayProvider } from '../payments/sepay.config'
+import {
+  environmentReceivingAccount,
+  MOCK_RECEIVING_ACCOUNT,
+  sepayProvider,
+  type SepayReceivingAccount,
+} from '../payments/sepay.config'
 
-export const BANK_ACCOUNT_KEY = 'payment.bankAccount'
-
-export type ReceivingAccount = {
-  gateway: string
-  accountNumber: string
-  accountName: string
-}
-
-type Reader = Pick<PrismaService, 'systemParameter'> | Prisma.TransactionClient
-
+/**
+ * ADR-0023: the account that receives tuition is deployment configuration (`SEPAY_BANK_*`), shared by
+ * the QR code, the webhook check and reconciliation. Only the mock provider has a built-in account.
+ */
 @Injectable()
 export class ReceivingAccountService {
-  constructor(private readonly prisma: PrismaService) {}
-
-  async current(db: Reader = this.prisma): Promise<ReceivingAccount> {
-    const managed = environmentReceivingAccount()
-    if (managed) return managed
-    if (sepayProvider() === 'sepay' && process.env.NODE_ENV === 'production')
-      throw new Error('SEPAY_BANK_* environment variables are required in production')
-    const parameter = await db.systemParameter.findUniqueOrThrow({
-      where: { key: BANK_ACCOUNT_KEY },
-    })
-    return parameter.value as unknown as ReceivingAccount
+  current(): SepayReceivingAccount {
+    const account = environmentReceivingAccount()
+    if (account) return account
+    if (sepayProvider() === 'mock') return MOCK_RECEIVING_ACCOUNT
+    throw new HttpException(
+      {
+        code: 'SEPAY_CONFIG_INVALID',
+        message: 'Thiếu cấu hình tài khoản nhận SePay từ môi trường.',
+      },
+      500,
+    )
   }
 
-  async accepts(accountNumber: string, db: Reader = this.prisma): Promise<boolean> {
-    return (await this.current(db)).accountNumber === accountNumber
+  accepts(accountNumber: string): boolean {
+    return this.current().accountNumber === accountNumber
   }
 }

@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import type { AddressInfo } from 'node:net'
 
 import { AppModule } from '../src/app.module'
-import { BANK_ACCOUNT_KEY } from '../src/finance/receiving-account.service'
+import { ReceivingAccountService } from '../src/finance/receiving-account.service'
 import {
   LedgerDirection,
   LedgerEntryType,
@@ -115,10 +115,7 @@ describe('SePay webhook (integration: Postgres dkhp_w54 + Redis DB 5)', () => {
     prisma = app.get(PrismaService)
     sepay = app.get(SepayService)
 
-    const account = await prisma.systemParameter.findUniqueOrThrow({
-      where: { key: BANK_ACCOUNT_KEY },
-    })
-    accountNumber = (account.value as { accountNumber: string }).accountNumber
+    accountNumber = app.get(ReceivingAccountService).current().accountNumber
 
     const academicYear = await prisma.academicYear.create({ data: { startYear: year } })
     academicYearId = academicYear.id

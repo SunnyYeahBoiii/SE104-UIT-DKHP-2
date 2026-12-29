@@ -194,7 +194,9 @@ body,
 
 .panel {
   border-color: var(--line);
-  box-shadow: 0 8px 24px rgb(26 86 232 / 0.06);
+  box-shadow:
+    0 2px 6px rgb(17 24 39 / 0.08),
+    0 12px 28px rgb(17 24 39 / 0.12);
   transition:
     transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 220ms ease,
@@ -202,62 +204,15 @@ body,
 }
 
 .panel:hover {
-  box-shadow: 0 14px 34px rgb(26 86 232 / 0.1);
+  box-shadow:
+    0 4px 10px rgb(17 24 39 / 0.1),
+    0 18px 38px rgb(17 24 39 / 0.16);
 }
 
 .hero-panel {
   --skeleton-base: rgb(255 255 255 / 0.16);
   --skeleton-glow: rgb(255 255 255 / 0.2);
-  position: relative;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 90% 10%, rgb(107 147 255 / 0.35), transparent 34%),
-    linear-gradient(135deg, var(--color-brand-950), var(--color-brand-800));
-  box-shadow: 0 18px 44px rgb(21 55 143 / 0.22);
-}
-
-.hero-panel::after {
-  position: absolute;
-  right: -7rem;
-  bottom: -8rem;
-  width: 22rem;
-  height: 22rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 999px;
-  content: '';
-  box-shadow:
-    0 0 0 2rem rgb(255 255 255 / 0.04),
-    0 0 0 4rem rgb(255 255 255 / 0.03);
-}
-
-.status-glass {
-  border: 1px solid rgb(255 255 255 / 0.2);
-  background: rgb(255 255 255 / 0.11);
-  backdrop-filter: blur(10px);
-}
-
-.course-card {
-  transition:
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    background-color 180ms ease;
-}
-
-.course-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgb(26 86 232 / 0.08);
-}
-
-.schedule-chip {
-  border: 1px solid var(--edge-brand-100);
-  border-radius: 999px;
-  background: var(--tint-brand-50);
-  color: var(--on-brand-700);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  line-height: 1.25rem;
-  padding: 0 0.5rem;
+  background: var(--color-brand-800);
 }
 
 .eyebrow {
@@ -405,25 +360,12 @@ html:has(dialog[open]) {
 }
 
 /*
- * One table, two shapes. From tablet up it is a real table that scrolls inside its own frame with
- * the identifying column pinned; on mobile every row becomes a card whose labels come from
- * `data-label`. These rules are unlayered so they win over the cell utilities, and limited to
+ * One table, two shapes. From tablet up it is a real table that scrolls inside its own frame;
+ * on mobile every row becomes a card whose labels come from `data-label`. No cell sets its own
+ * background: an opaque cell would cover the hover and status tint of its row. These rules are unlayered so they win over the cell utilities, and limited to
  * `screen` because an A4 page is narrower than 768px and must keep printing as a table.
  */
 @media screen and (width >= 48rem) {
-  .data-table > :is(thead, tbody) > tr > [data-cell='title'] {
-    position: sticky;
-    left: 0;
-    z-index: 1;
-    background: var(--surface);
-  }
-
-  .data-table > tbody > tr > [data-cell='actions'] {
-    position: sticky;
-    right: 0;
-    background: var(--surface);
-  }
-
   .data-table > :is(tbody, tfoot) > tr > :is(td, th).text-right {
     white-space: nowrap;
   }

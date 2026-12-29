@@ -17,6 +17,7 @@ import {
 import type { TermView } from '@/lib/terms'
 import { SkeletonRows } from '@/components/skeletons/primitives'
 import { MONITOR_COLUMNS, UNDER_CREDIT_COLUMNS } from '@/components/skeletons/staff'
+import { CustomDropdown } from '@/components/dropdown'
 import {
   Banner,
   LoadError,
@@ -24,7 +25,6 @@ import {
   Card,
   cellLinkClass,
   chipClass,
-  fieldClass,
   PageHeader,
   tabClass,
   tabListClass,
@@ -196,17 +196,17 @@ export function RegistrationMonitor() {
           </span>
         }
         actions={
-          <select
+          <CustomDropdown
             aria-label="Học kỳ"
             value={termCode}
-            onChange={(event) => {
-              setTermCode(event.target.value)
+            onValueChange={(value) => {
+              setTermCode(value)
               setData(null)
               setUnder(null)
               setFetchedAt(null)
               setError('')
             }}
-            className={`${fieldClass} md:w-56`}
+            className="md:w-56"
           >
             {terms.length === 0 ? (
               <option value="">
@@ -218,7 +218,7 @@ export function RegistrationMonitor() {
                 {term.code} · {PHASE_LABELS[term.phase]}
               </option>
             ))}
-          </select>
+          </CustomDropdown>
         }
       />
       {error && data ? (
@@ -267,11 +267,10 @@ export function RegistrationMonitor() {
                 ))}
               </div>
               <div className="grid grid-cols-2 gap-2 xl:ml-auto xl:w-96">
-                <select
+                <CustomDropdown
                   aria-label="Lọc theo môn"
                   value={course}
-                  onChange={(event) => setCourse(event.target.value)}
-                  className={fieldClass}
+                  onValueChange={(value) => setCourse(value)}
                 >
                   <option value="">Tất cả môn</option>
                   {courses.map((value) => (
@@ -279,12 +278,11 @@ export function RegistrationMonitor() {
                       {value}
                     </option>
                   ))}
-                </select>
-                <select
+                </CustomDropdown>
+                <CustomDropdown
                   aria-label="Lọc theo hệ"
                   value={system}
-                  onChange={(event) => setSystem(event.target.value)}
-                  className={fieldClass}
+                  onValueChange={(value) => setSystem(value)}
                 >
                   <option value="">Tất cả hệ</option>
                   {systems.map((value) => (
@@ -292,7 +290,7 @@ export function RegistrationMonitor() {
                       {value}
                     </option>
                   ))}
-                </select>
+                </CustomDropdown>
               </div>
             </div>
             <div role="region" aria-label="Bảng theo dõi đăng ký" className="overflow-x-auto">
@@ -305,7 +303,7 @@ export function RegistrationMonitor() {
                     <th className={TH}>Giảng viên</th>
                     <th className={TH}>Đã đăng ký / Sĩ số</th>
                     <th className={TH}>Sửa sĩ số</th>
-                    <th className={TH}>BB01</th>
+                    <th className={TH}>Danh sách sinh viên</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -364,13 +362,13 @@ export function RegistrationMonitor() {
                           </span>
                         ) : null}
                       </td>
-                      <td data-label="BB01" className={TD}>
+                      <td data-label="Danh sách sinh viên" className={TD}>
                         <Link
-                          aria-label={`BB01 ${section.code}`}
+                          aria-label={`Danh sách sinh viên ${section.code}`}
                           href={`/staff/sections/${section.code}?term=${termCode}`}
                           className={cellLinkClass}
                         >
-                          BB01
+                          Xem danh sách
                         </Link>
                       </td>
                     </tr>

@@ -5,13 +5,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { SkeletonRows } from '@/components/skeletons/primitives'
 import { BANK_COLUMNS } from '@/components/skeletons/staff'
+import { CustomDropdown } from '@/components/dropdown'
 import {
   Banner,
   Button,
   Card,
   chipClass,
   Field,
-  fieldClass,
   Input,
   LoadError,
   Modal,
@@ -27,8 +27,10 @@ import {
 } from '@/lib/notifications'
 import {
   mergeSuggestions,
+  SOURCE_LABEL,
   STATUS_CLASS,
   STATUS_LABEL,
+  transactionTimeline,
   type DebtPreview,
   type StudentOption,
   type TermOption,
@@ -40,13 +42,19 @@ import { dateTime, money, type PaymentResult } from '@/lib/receipt'
 type Tab = 'UNMATCHED' | 'ALL' | 'IGNORED'
 
 const TABS: { key: Tab; label: string; testId: string }[] = [
+  { key: 'ALL', label: 'Lịch sử nhận tiền', testId: 'tx-tab-all' },
   { key: 'UNMATCHED', label: 'Chưa khớp', testId: 'tx-tab-unmatched' },
-  { key: 'ALL', label: 'Tất cả', testId: 'tx-tab-all' },
   { key: 'IGNORED', label: 'Bỏ qua', testId: 'tx-tab-ignored' },
 ]
 
+const EMPTY_TEXT: Record<Tab, string> = {
+  ALL: 'Chưa nhận được giao dịch nào từ SePay.',
+  UNMATCHED: 'Không còn giao dịch chưa khớp.',
+  IGNORED: 'Chưa bỏ qua giao dịch nào.',
+}
+
 export function BankTransactionsPage() {
-  const [tab, setTab] = useState<Tab>('UNMATCHED')
+  const [tab, setTab] = useState<Tab>('ALL')
   const [list, setList] = useState<TransactionList | null>(null)
   /** The rows on screen belong to the previous tab. */
   const [switching, setSwitching] = useState(false)
@@ -214,7 +222,7 @@ export function BankTransactionsPage() {
     <div className="space-y-4 lg:space-y-6">
       <PageHeader
         title="Giao dịch ngân hàng"
-        description="Gán giao dịch chuyển khoản chưa khớp cho sinh viên, hoặc bỏ qua kèm lý do."
+        description="Mọi khoản tiền vào mà SePay báo về, và việc xử lý các khoản chưa khớp sinh viên."
       />
 
       <div role="tablist" aria-label="Trạng thái giao dịch" className="flex gap-2 overflow-x-auto">
@@ -287,6 +295,9 @@ export function BankTransactionsPage() {
                 >
                   <td data-label="Thời điểm ngân hàng" className="px-3 py-3 whitespace-nowrap">
                     {dateTime(row.transactionDate)}
+                    <span className="block text-xs text-muted">
+                      Hệ thống nhận {dateTime(row.receivedAt)}
+                    </span>
                   </td>
                   <td
                     data-cell="title"
@@ -315,7 +326,7 @@ export function BankTransactionsPage() {
                     {row.receiptNumber ?? '—'}
                   </td>
                   <td data-label="Nguồn" className="px-3 py-3">
-                    Webhook · {row.gateway}
+                    {SOURCE_LABEL[row.source]} · {row.gateway}
                   </td>
                   <td data-cell="actions" className="px-3 py-3">
                     {/* No handler here: the click bubbles to the row, which gives keyboard users the same path. */}
@@ -337,7 +348,7 @@ export function BankTransactionsPage() {
                     data-testid="tx-empty"
                     className="px-3 py-8 text-center text-muted"
                   >
-                    Không còn giao dịch chưa khớp
+                    {EMPTY_TEXT[tab]}
                   </td>
                 </tr>
               ) : null}
@@ -380,6 +391,14 @@ export function BankTransactionsPage() {
                 <dt className="text-muted">Thời điểm ngân hàng ghi nhận</dt>
                 <dd>{dateTime(detail.transactionDate)}</dd>
               </div>
+              <div>
+                <dt className="text-muted">Hệ thống nhận lúc</dt>
+                <dd>{dateTime(detail.receivedAt)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">Nguồn</dt>
+                <dd>{SOURCE_LABEL[detail.source]}</dd>
+              </div>
               {detail.ignoreReason ? (
                 <div className="col-span-2">
                   <dt className="text-muted">Lý do bỏ qua</dt>
@@ -399,15 +418,16 @@ export function BankTransactionsPage() {
 
             <section data-testid="tx-history" className="space-y-2">
               <h3 className="text-sm font-semibold">Lịch sử xử lý</h3>
-              {detail.history.length ? (
-                detail.history.map((entry, index) => (
-                  <p key={`${entry.action}-${index}`} className="text-xs text-muted">
-                    {entry.action} · {entry.actorName ?? 'Hệ thống'} · {dateTime(entry.createdAt)}
-                  </p>
-                ))
-              ) : (
-                <p className="text-xs text-muted">Chưa có thao tác nào.</p>
-              )}
+              <ol className="space-y-2 border-l-2 border-line pl-3">
+                {transactionTimeline(detail).map((event) => (
+                  <li key={`${event.label}-${event.at}`} className="text-sm">
+                    {event.label}
+                    <span className="block text-xs text-muted">
+                      {event.actorName ?? 'Hệ thống'} · {dateTime(event.at)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
             </section>
 
             {detail.status === 'UNMATCHED' ? (
@@ -455,14 +475,13 @@ export function BankTransactionsPage() {
                   </ul>
                 ) : null}
                 <Field label="Học kỳ">
-                  <select
+                  <CustomDropdown
                     data-testid="tx-term"
                     value={termCode}
-                    onChange={(event) => {
-                      setTermCode(event.target.value)
+                    onValueChange={(value) => {
+                      setTermCode(value)
                       setPreview(null)
                     }}
-                    className={fieldClass}
                   >
                     <option value="">Chọn học kỳ</option>
                     {terms.map((term) => (
@@ -470,7 +489,7 @@ export function BankTransactionsPage() {
                         {term.name} · {term.code}
                       </option>
                     ))}
-                  </select>
+                  </CustomDropdown>
                 </Field>
                 {preview ? (
                   <div
@@ -555,6 +574,7 @@ export function BankTransactionsPage() {
           testId="tx-assign-confirm"
           label="Xác nhận gán giao dịch"
           title="Xác nhận gán giao dịch"
+          onClose={busy ? undefined : () => setConfirming(false)}
           footer={
             <>
               <Button variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>
