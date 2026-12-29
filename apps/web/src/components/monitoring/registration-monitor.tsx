@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 import { ApiError, api } from '@/lib/auth'
+import { notifyApiError, notifySuccess } from '@/lib/notifications'
 import {
   filterSections,
   secondsSince,
@@ -18,6 +19,7 @@ import { SkeletonRows } from '@/components/skeletons/primitives'
 import { MONITOR_COLUMNS, UNDER_CREDIT_COLUMNS } from '@/components/skeletons/staff'
 import {
   Banner,
+  LoadError,
   buttonClass,
   Card,
   cellLinkClass,
@@ -129,7 +131,10 @@ export function RegistrationMonitor() {
     const draft = editing
     setEditing(null)
     if (!draft || draft.id !== section.id) return
-    const capacity = Number(draft.value)
+    await saveCapacity(section, Number(draft.value))
+  }
+
+  const saveCapacity = async (section: MonitorSection, capacity: number) => {
     if (!Number.isInteger(capacity)) {
       setCellError({ id: section.id, message: 'Sĩ số phải là số nguyên.' })
       return
@@ -159,13 +164,19 @@ export function RegistrationMonitor() {
           : previous,
       )
       setCellError(null)
+      notifySuccess(`Đã đổi sĩ số lớp ${section.code} thành ${updated.capacity}.`)
     } catch (cause) {
-      const failure = cause as ApiError
-      const fields = failure.body?.fieldErrors as Record<string, string> | undefined
-      setCellError({
-        id: section.id,
-        message: fields?.capacity ?? failure.message,
-      })
+      const message = notifyApiError(
+        cause,
+        () => void saveCapacity(section, capacity),
+        `Chưa đổi được sĩ số lớp ${section.code}`,
+        true,
+      )
+      const fields =
+        cause instanceof ApiError
+          ? (cause.body.fieldErrors as Record<string, string> | undefined)
+          : undefined
+      setCellError(message ? { id: section.id, message: fields?.capacity ?? message } : null)
     }
   }
 
@@ -179,7 +190,9 @@ export function RegistrationMonitor() {
               ? updatedLabel(secondsSince(fetchedAt, tick))
               : loading
                 ? 'Đang tải dữ liệu…'
-                : 'Chưa có dữ liệu'}
+                : error
+                  ? 'Chưa tải được'
+                  : 'Chưa có dữ liệu'}
           </span>
         }
         actions={
@@ -196,7 +209,9 @@ export function RegistrationMonitor() {
             className={`${fieldClass} md:w-56`}
           >
             {terms.length === 0 ? (
-              <option value="">{loading ? 'Đang tải…' : 'Không có học kỳ'}</option>
+              <option value="">
+                {loading ? 'Đang tải…' : error ? 'Chưa tải được' : 'Không có học kỳ'}
+              </option>
             ) : null}
             {terms.map((term) => (
               <option key={term.code} value={term.code}>
@@ -206,7 +221,13 @@ export function RegistrationMonitor() {
           </select>
         }
       />
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error && data ? (
+        <Banner tone="warning">
+          Chưa cập nhật được số liệu mới, đang hiển thị số liệu cũ. Hệ thống sẽ tự thử lại.
+        </Banner>
+      ) : error ? (
+        <LoadError>{error}</LoadError>
+      ) : null}
       <Card flush>
         <div role="tablist" aria-label="Chế độ xem" className={`${tabListClass} md:px-2`}>
           <button

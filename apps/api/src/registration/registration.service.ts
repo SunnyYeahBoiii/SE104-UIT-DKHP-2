@@ -537,7 +537,7 @@ export class RegistrationService {
               ok: false,
               code: 'SYSTEM_ERROR',
               message:
-                'Hệ thống đang bận nên chưa đăng ký được lớp này. Các lớp khác không bị ảnh hưởng.',
+                'Hệ thống đang bận nên chưa đăng ký được lớp này. Các lớp khác không bị ảnh hưởng. Đăng ký lại lớp này sau ít phút.',
               exit: 'Đăng ký lại lớp này sau ít phút',
             })
         }

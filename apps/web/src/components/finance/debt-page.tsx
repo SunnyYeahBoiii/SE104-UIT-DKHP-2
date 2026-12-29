@@ -4,9 +4,19 @@ import Link from 'next/link'
 import { useState } from 'react'
 
 import { DebtBody } from '@/components/skeletons/staff'
-import { Banner, Button, Card, cellLinkClass, fieldClass, Input, PageHeader } from '@/components/ui'
+import {
+  Banner,
+  Button,
+  Card,
+  cellLinkClass,
+  fieldClass,
+  Input,
+  LoadError,
+  PageHeader,
+} from '@/components/ui'
 import { PHASE_LABELS } from '@/lib/registration'
 import { api, ApiError } from '@/lib/auth'
+import { isTemporaryError } from '@/lib/notifications'
 import { groupDebtLedger, longDate, type DebtOverview } from '@/lib/finance'
 import { money, signedMoney } from '@/lib/tuition'
 
@@ -18,9 +28,12 @@ export function DebtPage() {
   const [termCode, setTermCode] = useState('')
   const [debt, setDebt] = useState<DebtOverview | null>(null)
   const [error, setError] = useState('')
+  // Set only when the request itself failed, so the retry repeats that same lookup.
+  const [failed, setFailed] = useState<{ code: string; term?: string } | null>(null)
   const [loading, setLoading] = useState(false)
 
   const load = (code: string, term?: string) => {
+    setFailed(null)
     if (!/^\d{8}$/.test(code)) {
       setError('Nhập mã số sinh viên gồm 8 chữ số.')
       return
@@ -34,6 +47,7 @@ export function DebtPage() {
       })
       .catch((cause: Error) => {
         setDebt(null)
+        if (isTemporaryError(cause)) setFailed({ code, term })
         setError(cause instanceof ApiError ? cause.message : 'Không tải được công nợ.')
       })
       .finally(() => setLoading(false))
@@ -65,7 +79,11 @@ export function DebtPage() {
           </Button>
         </form>
       </Card>
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error && failed ? (
+        <LoadError onRetry={() => load(failed.code, failed.term)}>{error}</LoadError>
+      ) : error ? (
+        <Banner tone="danger">{error}</Banner>
+      ) : null}
       {loading && !debt ? <DebtBody /> : null}
       {debt ? (
         <>

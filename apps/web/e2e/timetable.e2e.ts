@@ -56,7 +56,7 @@ test('C.4.6/LHP-01: form lớp đầy đủ, sửa tín chỉ trong ô và lịc
   await row.getByRole('button', { name: 'Sửa' }).click()
   await expect(page.getByRole('dialog', { name: `Sửa lớp ${code}` })).toBeVisible()
   await page.getByRole('button', { name: 'Xoá lớp' }).click()
-  await page.getByRole('button', { name: 'Xoá lớp' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Xoá lớp' }).click()
   await expect(page.getByRole('row', { name: new RegExp(code) })).toHaveCount(0)
 
   await page.getByRole('tab', { name: 'Lịch tổng' }).click()

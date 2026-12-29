@@ -6,9 +6,10 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { SkeletonRows } from '@/components/skeletons/primitives'
 import { STUDENT_COLUMNS } from '@/components/skeletons/staff'
-import { Banner, Button, Card, cellLinkClass, fieldClass, PageHeader } from '@/components/ui'
+import { Button, Card, cellLinkClass, fieldClass, LoadError, PageHeader } from '@/components/ui'
 import { Drawer, OneTimeSecretDialog, StudentForm } from './student-ui'
 import { api, ApiError } from '@/lib/auth'
+import { notifyApiError, notifySuccess } from '@/lib/notifications'
 import type { Catalogs, Student, StudentListResponse, StudentPayload } from '@/lib/students'
 
 export function StudentList({ initialQuery }: { initialQuery: string }) {
@@ -27,6 +28,7 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
   const [systemId, setSystemId] = useState('')
   const [groupId, setGroupId] = useState('')
   const [error, setError] = useState('')
+  const [formError, setFormError] = useState('')
   const [creating, setCreating] = useState(false)
   const [busy, setBusy] = useState(false)
   const [secret, setSecret] = useState<string | null>(null)
@@ -72,7 +74,7 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
 
   const create = async (value: StudentPayload) => {
     setBusy(true)
-    setError('')
+    setFormError('')
     try {
       const result = await api<{ temporaryPassword: string }>('/students', {
         method: 'POST',
@@ -80,9 +82,12 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
       })
       setCreating(false)
       setSecret(result.temporaryPassword)
+      notifySuccess(`Đã tạo hồ sơ ${value.studentCode}.`)
       await reload()
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Không tạo được hồ sơ.')
+      setFormError(
+        notifyApiError(caught, () => void create(value), 'Chưa tạo được hồ sơ sinh viên', true),
+      )
     } finally {
       setBusy(false)
     }
@@ -93,9 +98,18 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
       <PageHeader
         title="Danh sách sinh viên"
         description="Quản lý hồ sơ và tài khoản của Phòng Đào tạo."
-        actions={<Button onClick={() => setCreating(true)}>Thêm sinh viên</Button>}
+        actions={
+          <Button
+            onClick={() => {
+              setFormError('')
+              setCreating(true)
+            }}
+          >
+            Thêm sinh viên
+          </Button>
+        }
       />
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? <LoadError onRetry={() => void reload()}>{error}</LoadError> : null}
 
       {/* One field per row on mobile, search over three filters on tablet, one line on desktop. */}
       <form
@@ -245,7 +259,7 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
           <StudentForm
             catalogs={catalogs}
             busy={busy}
-            error={error}
+            error={formError}
             onSubmit={create}
             onCancel={() => setCreating(false)}
           />

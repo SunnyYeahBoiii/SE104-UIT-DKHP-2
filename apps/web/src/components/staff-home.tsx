@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { FinanceOverview } from '@/components/finance/finance-overview'
 import { StaffOverview } from '@/components/monitoring/staff-overview'
 import { StaffHomeSkeleton } from '@/components/skeletons/staff'
-import { Banner } from '@/components/ui'
+import { LoadError } from '@/components/ui'
 import { api, type AuthUser } from '@/lib/auth'
 
 export function StaffHome() {
@@ -21,7 +21,6 @@ export function StaffHome() {
 
   if (user?.activeRole === 'FINANCE_OFFICE') return <FinanceOverview />
   if (user?.activeRole) return <StaffOverview />
-  if (failed)
-    return <Banner tone="danger">Không tải được thông tin tài khoản. Hãy tải lại trang.</Banner>
+  if (failed) return <LoadError>Không tải được thông tin tài khoản.</LoadError>
   return <StaffHomeSkeleton />
 }

@@ -28,6 +28,7 @@ import { Skeleton } from '@/components/ui'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 
 import { api, ROLE_LABELS, type AuthUser, type Role } from '@/lib/auth'
+import { notifyApiError } from '@/lib/notifications'
 import { LogoutButton } from './logout-button'
 import { SessionWatcher } from './session-watcher'
 import { buttonClass, Modal } from './ui'
@@ -108,9 +109,13 @@ export function StaffShell({ children }: { children: ReactNode }) {
   const navLoading = !user && !failed
   const items = role && role !== 'STUDENT' ? NAV[role] : []
   const switchRole = async (next: Role) => {
-    await api('/auth/switch-role', { method: 'POST', body: JSON.stringify({ role: next }) })
-    router.refresh()
-    window.location.reload()
+    try {
+      await api('/auth/switch-role', { method: 'POST', body: JSON.stringify({ role: next }) })
+      router.refresh()
+      window.location.reload()
+    } catch (error) {
+      notifyApiError(error, () => void switchRole(next), 'Chưa chuyển được vai trò')
+    }
   }
 
   const current = items.find(({ href }) => isActive(pathname, href))

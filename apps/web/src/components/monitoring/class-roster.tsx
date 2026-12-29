@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 
 import { Line, SkeletonRows } from '@/components/skeletons/primitives'
 import { ROSTER_COLUMNS } from '@/components/skeletons/staff'
-import { Banner, buttonClass, Card, PageHeader } from '@/components/ui'
+import { Banner, buttonClass, Card, LoadError, PageHeader } from '@/components/ui'
 import { api } from '@/lib/auth'
 import type { RosterResponse } from '@/lib/monitor'
 
@@ -82,7 +82,11 @@ export function ClassRoster({ termCode, sectionCode }: { termCode: string; secti
           </>
         }
       />
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error && termCode ? (
+        <LoadError>{error}</LoadError>
+      ) : error ? (
+        <Banner tone="danger">{error}</Banner>
+      ) : null}
       <Card flush>
         <div className="overflow-x-auto">
           <table className="data-table w-full border-collapse md:min-w-[820px]">

@@ -28,8 +28,9 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
     <html lang="vi" className={`${sans.variable} ${mono.variable} h-full antialiased`}>
       <body className="min-h-full">
         <AppErrorHandler />
-        <Notifications />
         {children}
+        {/* Last in the body, so its alert is also the last open <dialog> and can host the toasts. */}
+        <Notifications />
       </body>
     </html>
   )

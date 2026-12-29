@@ -1,11 +1,11 @@
 'use client'
 
 import { Plus } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { useEffect, useState } from 'react'
 
 import { api, ApiError } from '@/lib/auth'
-import { Banner, Button, Card, Field, fieldClass, Modal } from './ui'
+import { notifyApiError, notifySuccess } from '@/lib/notifications'
+import { Banner, Button, Card, Field, fieldClass, LoadError, Modal } from './ui'
 
 type Named = { code: string; name: string }
 type Choice = Named & { id: number }
@@ -145,16 +145,7 @@ export function CurriculumPanel() {
         )}
       </Card>
       {error ? (
-        <Banner
-          tone="danger"
-          action={
-            <Button variant="secondary" onClick={() => setRevision((value) => value + 1)}>
-              Thử lại
-            </Button>
-          }
-        >
-          {error}
-        </Banner>
+        <LoadError onRetry={() => setRevision((value) => value + 1)}>{error}</LoadError>
       ) : !data ? (
         <Banner>Đang tải chương trình học…</Banner>
       ) : data.curricula === null ? (
@@ -267,8 +258,7 @@ function CurriculumForm({
   const [saving, setSaving] = useState(false)
   const title = row ? 'Sửa chương trình học' : 'Thêm chương trình học'
 
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function save() {
     setSaving(true)
     setError('')
     try {
@@ -284,10 +274,10 @@ function CurriculumForm({
           courses: lines.map(({ courseId, semester, note }) => ({ courseId, semester, note })),
         }),
       })
-      toast.success('Đã lưu chương trình học.')
+      notifySuccess('Đã lưu chương trình học.')
       onSaved()
     } catch (cause) {
-      setError(errorMessage(cause, 'Không lưu được chương trình học.'))
+      setError(notifyApiError(cause, () => void save(), 'Chưa lưu được chương trình học', true))
     } finally {
       setSaving(false)
     }
@@ -311,7 +301,14 @@ function CurriculumForm({
         </>
       }
     >
-      <form id="curriculum-form" onSubmit={(event) => void save(event)} className="space-y-4">
+      <form
+        id="curriculum-form"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void save()
+        }}
+        className="space-y-4"
+      >
         {error && <Banner tone="danger">{error}</Banner>}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Khoa">

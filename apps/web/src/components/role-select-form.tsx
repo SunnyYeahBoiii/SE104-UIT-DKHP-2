@@ -6,16 +6,8 @@ import { useEffect, useState } from 'react'
 import { AuthFrame } from '@/components/auth-frame'
 import { LogoutButton } from '@/components/logout-button'
 import { LoadingRegion, ButtonSkeleton } from '@/components/skeletons/primitives'
-import { Banner, Button, Card } from '@/components/ui'
-import {
-  api,
-  ApiError,
-  homeFor,
-  safeReturnTo,
-  ROLE_LABELS,
-  type AuthUser,
-  type Role,
-} from '@/lib/auth'
+import { Button, Card, LoadError } from '@/components/ui'
+import { api, homeFor, safeReturnTo, ROLE_LABELS, type AuthUser, type Role } from '@/lib/auth'
 import { notifyApiError } from '@/lib/notifications'
 
 export function RoleSelectForm() {
@@ -24,7 +16,6 @@ export function RoleSelectForm() {
   const returnTo = safeReturnTo(params.get('returnTo'))
   const [user, setUser] = useState<AuthUser | null>(null)
   const [failed, setFailed] = useState(false)
-  const [error, setError] = useState('')
   const [loading, setLoading] = useState<Role | null>(null)
 
   useEffect(() => {
@@ -42,8 +33,7 @@ export function RoleSelectForm() {
       })
       router.replace(returnTo || homeFor(user.activeRole))
     } catch (caught) {
-      notifyApiError(caught, () => void choose(role), 'Không thể chuyển vai trò.')
-      setError(caught instanceof ApiError && caught.status < 500 ? caught.message : '')
+      notifyApiError(caught, () => void choose(role), 'Chưa chọn được vai trò')
       setLoading(null)
     }
   }
@@ -54,10 +44,7 @@ export function RoleSelectForm() {
       subtitle="Tài khoản của bạn giữ nhiều vai trò. Chọn vai trò để tiếp tục."
     >
       <Card className="space-y-4">
-        {error ? <Banner tone="danger">{error}</Banner> : null}
-        {failed && !error ? (
-          <Banner tone="danger">Không tải được danh sách vai trò. Hãy tải lại trang.</Banner>
-        ) : null}
+        {failed ? <LoadError>Không tải được danh sách vai trò.</LoadError> : null}
         {!user && !failed ? (
           <LoadingRegion label="Đang tải danh sách vai trò" className="space-y-4">
             <ButtonSkeleton className="w-full" />

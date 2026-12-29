@@ -5,8 +5,19 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { FinanceSettingsBody } from '@/components/skeletons/staff'
 import { api, ApiError } from '@/lib/auth'
-import { notifySuccess } from '@/lib/notifications'
-import { Banner, Button, Card, Field, fieldClass, Input, Modal, PageHeader } from './ui'
+import { isTemporaryError, notifyApiError, notifySuccess } from '@/lib/notifications'
+import {
+  Banner,
+  Button,
+  Card,
+  ConfirmDialog,
+  Field,
+  fieldClass,
+  Input,
+  LoadError,
+  Modal,
+  PageHeader,
+} from './ui'
 
 type CreditRates = { theoryCreditRate: number; practiceCreditRate: number }
 type ReceivingAccount = { gateway: string; accountNumber: string; accountName: string }
@@ -75,7 +86,16 @@ type FeeForm = {
   theoryCreditRate: string
   practiceCreditRate: string
 }
-type Confirmation = { title: string; message: string; run: () => Promise<void> }
+type FormScope = 'rates' | 'account' | 'fee'
+type Confirmation = {
+  title: string
+  message: string
+  /** The form the action was sent from; locking fees has none. */
+  scope?: FormScope
+  success: string
+  failure: string
+  run: () => Promise<void>
+}
 
 const EMPTY_FEE: FeeForm = {
   cohortId: '',
@@ -102,6 +122,7 @@ const datetime = (value: string) =>
 export function FinanceSettings() {
   const [settings, setSettings] = useState<Settings | null>(null)
   const [error, setError] = useState('')
+  const [formError, setFormError] = useState<{ scope: FormScope; message: string } | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [rates, setRates] = useState({ theoryCreditRate: '', practiceCreditRate: '' })
@@ -135,16 +156,20 @@ export function FinanceSettings() {
     void Promise.resolve().then(load)
   }, [load])
 
-  const run = async (work: () => Promise<void>, message: string) => {
+  const run = async (action: Confirmation) => {
     setSaving(true)
+    setFormError(null)
     try {
-      await work()
+      await action.run()
       setConfirmation(null)
+      notifySuccess(action.success)
       await load()
-      notifySuccess('Đã lưu thay đổi.')
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : message)
-      setConfirmation(null)
+      const { scope } = action
+      const message = notifyApiError(cause, () => void run(action), action.failure, Boolean(scope))
+      if (scope && message) setFormError({ scope, message })
+      // Keep the question open while the same request can still be sent again.
+      if (!isTemporaryError(cause)) setConfirmation(null)
     } finally {
       setSaving(false)
     }
@@ -165,7 +190,7 @@ export function FinanceSettings() {
         practiceCreditRate: String(settings?.defaults.practiceCreditRate ?? ''),
       })
     }
-    setError('')
+    setFormError(null)
     setDrawer({ id: row?.id })
   }
 
@@ -190,13 +215,17 @@ export function FinanceSettings() {
   const askSaveFee = () => {
     const invalid = validFee()
     if (invalid) {
-      setError(invalid)
+      setFormError({ scope: 'fee', message: invalid })
       return
     }
+    setFormError(null)
     const id = drawer?.id
     setConfirmation({
       title: id ? 'Xác nhận sửa bảng phí' : 'Xác nhận thêm bảng phí',
       message: 'Đơn giá mới chỉ áp dụng cho các cặp khóa và hệ chưa chốt giá.',
+      scope: 'fee',
+      success: id ? 'Đã lưu bảng phí.' : 'Đã thêm bảng phí.',
+      failure: id ? 'Chưa lưu được bảng phí' : 'Chưa thêm được bảng phí',
       run: async () => {
         await api(`/finance/fee-schedules${id ? `/${id}` : ''}`, {
           method: id ? 'PATCH' : 'POST',
@@ -216,12 +245,19 @@ export function FinanceSettings() {
       theory <= 0 ||
       practice <= 0
     ) {
-      setError('Đơn giá tín chỉ phải là số nguyên đồng lớn hơn 0.')
+      setFormError({
+        scope: 'rates',
+        message: 'Đơn giá tín chỉ phải là số nguyên đồng lớn hơn 0.',
+      })
       return
     }
+    setFormError(null)
     setConfirmation({
       title: 'Xác nhận đổi đơn giá mặc định',
       message: 'Chỉ là giá điền sẵn khi lập bảng phí mới. Bảng phí đã có không đổi theo.',
+      scope: 'rates',
+      success: 'Đã lưu đơn giá mặc định.',
+      failure: 'Chưa lưu được đơn giá mặc định',
       run: async () => {
         await api('/finance/settings/credit-rates', {
           method: 'PATCH',
@@ -237,13 +273,20 @@ export function FinanceSettings() {
       !/^\d+$/.test(account.accountNumber) ||
       !account.accountName.trim()
     ) {
-      setError('Ngân hàng và chủ tài khoản là bắt buộc; số tài khoản chỉ gồm chữ số.')
+      setFormError({
+        scope: 'account',
+        message: 'Ngân hàng và chủ tài khoản là bắt buộc; số tài khoản chỉ gồm chữ số.',
+      })
       return
     }
+    setFormError(null)
     setConfirmation({
       title: 'Xác nhận đổi tài khoản nhận học phí',
       message:
         'QR học phí và kiểm tra webhook dùng tài khoản mới ngay sau khi lưu. Giao dịch vào tài khoản cũ sẽ bị từ chối.',
+      scope: 'account',
+      success: 'Đã đổi tài khoản nhận học phí.',
+      failure: 'Chưa đổi được tài khoản nhận học phí',
       run: async () => {
         await api('/finance/receiving-account', {
           method: 'PATCH',
@@ -261,7 +304,7 @@ export function FinanceSettings() {
         title="Bảng phí và tham số"
         description="Phòng Tài vụ quản lý đơn giá, bảng phí và tài khoản nhận học phí. Mọi thay đổi đều có xác nhận và được ghi vào nhật ký kiểm toán."
       />
-      {error && !drawer ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? <LoadError onRetry={() => void load()}>{error}</LoadError> : null}
       {loading ? <FinanceSettingsBody /> : null}
       {!loading && settings ? (
         <>
@@ -298,6 +341,9 @@ export function FinanceSettings() {
                 />
               </Field>
             </div>
+            {formError?.scope === 'rates' ? (
+              <Banner tone="danger">{formError.message}</Banner>
+            ) : null}
             <Button onClick={askSaveRates}>Lưu đơn giá mặc định</Button>
           </Card>
 
@@ -427,6 +473,8 @@ export function FinanceSettings() {
                               title: label + ' kỳ ' + t.termCode,
                               message:
                                 'Xác nhận chốt các cặp đủ giá trong bảng trên? Giá đã khóa sẽ giữ nguyên suốt kỳ. Phiếu đã chốt đang chờ giá sẽ được ghi sổ khi đủ giá.',
+                              success: 'Đã khóa bảng phí kỳ ' + t.termCode + '.',
+                              failure: 'Chưa khóa được bảng phí kỳ ' + t.termCode,
                               run: async () => {
                                 await api('/finance/terms/' + t.id + '/lock-fees', {
                                   method: 'POST',
@@ -500,7 +548,12 @@ export function FinanceSettings() {
               </Field>
             </div>
             {!settings.receivingAccountManaged ? (
-              <Button onClick={askSaveAccount}>Lưu tài khoản nhận</Button>
+              <>
+                {formError?.scope === 'account' ? (
+                  <Banner tone="danger">{formError.message}</Banner>
+                ) : null}
+                <Button onClick={askSaveAccount}>Lưu tài khoản nhận</Button>
+              </>
             ) : null}
           </Card>
 
@@ -591,7 +644,7 @@ export function FinanceSettings() {
           }
         >
           <div className="space-y-5">
-            {error ? <Banner tone="danger">{error}</Banner> : null}
+            {formError?.scope === 'fee' ? <Banner tone="danger">{formError.message}</Banner> : null}
             <Field label="Khoá tuyển sinh">
               <select
                 aria-label="Khoá tuyển sinh"
@@ -659,29 +712,15 @@ export function FinanceSettings() {
       ) : null}
 
       {confirmation ? (
-        <Modal
-          role="alertdialog"
-          label={confirmation.title}
+        <ConfirmDialog
           title={confirmation.title}
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setConfirmation(null)}>
-                Huỷ
-              </Button>
-              <Button
-                loading={saving}
-                onClick={() => {
-                  const next = confirmation
-                  void run(next.run, 'Không lưu được. Vui lòng thử lại.')
-                }}
-              >
-                Xác nhận
-              </Button>
-            </>
-          }
-        >
-          <p className="text-sm text-muted">{confirmation.message}</p>
-        </Modal>
+          message={confirmation.message}
+          confirmLabel="Xác nhận"
+          tone="primary"
+          busy={saving}
+          onConfirm={() => void run(confirmation)}
+          onCancel={() => setConfirmation(null)}
+        />
       ) : null}
     </div>
   )

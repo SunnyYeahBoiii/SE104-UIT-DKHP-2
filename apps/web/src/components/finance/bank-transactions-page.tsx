@@ -13,11 +13,18 @@ import {
   Field,
   fieldClass,
   Input,
+  LoadError,
   Modal,
   PageHeader,
   Skeleton,
 } from '@/components/ui'
 import { api, ApiError } from '@/lib/auth'
+import {
+  isTemporaryError,
+  notifyApiError,
+  notifySuccess,
+  refreshAfterWrite,
+} from '@/lib/notifications'
 import {
   mergeSuggestions,
   STATUS_CLASS,
@@ -54,6 +61,7 @@ export function BankTransactionsPage() {
   const [reason, setReason] = useState('')
   const [result, setResult] = useState<PaymentResult | null>(null)
   const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
 
@@ -68,6 +76,7 @@ export function BankTransactionsPage() {
       .then((data) => {
         if (!active) return
         setList(data)
+        setError('')
         setSwitching(false)
       })
       .catch((cause: unknown) => {
@@ -80,7 +89,7 @@ export function BankTransactionsPage() {
     return () => {
       active = false
     }
-  }, [fetchList])
+  }, [fetchList, attempt])
 
   useEffect(() => {
     if (!detail) return
@@ -138,7 +147,6 @@ export function BankTransactionsPage() {
   )
 
   const open = async (id: number) => {
-    setError('')
     setQuery('')
     setStudent(null)
     setPreview(null)
@@ -149,7 +157,7 @@ export function BankTransactionsPage() {
     try {
       setDetail(await api<TransactionDetail>(`/bank-transactions/${id}`))
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : 'Không tải được chi tiết giao dịch.')
+      notifyApiError(cause, () => void open(id), 'Chưa mở được giao dịch')
     }
   }
 
@@ -158,10 +166,14 @@ export function BankTransactionsPage() {
     window.dispatchEvent(new Event('dkhp:transactions-changed'))
   }, [fetchList])
 
+  const reloadDetail = async (id: number) => {
+    setDetail(await api<TransactionDetail>(`/bank-transactions/${id}`))
+    await refresh()
+  }
+
   const assign = async () => {
     if (!detail || !student || !termCode || busy) return
     setBusy(true)
-    setError('')
     try {
       const payment = await api<PaymentResult>(`/bank-transactions/${detail.id}/assign`, {
         method: 'POST',
@@ -169,12 +181,13 @@ export function BankTransactionsPage() {
       })
       setResult(payment)
       setConfirming(false)
-      const updated = await api<TransactionDetail>(`/bank-transactions/${detail.id}`)
-      setDetail(updated)
-      await refresh()
+      notifySuccess(
+        `Đã gán giao dịch cho ${student.studentCode}, phiếu thu ${payment.receipt.number}.`,
+      )
+      await refreshAfterWrite(() => reloadDetail(detail.id))
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : 'Không gán được giao dịch.')
-      setConfirming(false)
+      notifyApiError(cause, () => void assign(), 'Chưa gán được giao dịch')
+      if (!isTemporaryError(cause)) setConfirming(false)
     } finally {
       setBusy(false)
     }
@@ -183,16 +196,15 @@ export function BankTransactionsPage() {
   const ignore = async () => {
     if (!detail || !reason.trim() || busy) return
     setBusy(true)
-    setError('')
     try {
       await api(`/bank-transactions/${detail.id}/ignore`, {
         method: 'POST',
         body: JSON.stringify({ reason: reason.trim() }),
       })
-      setDetail(await api<TransactionDetail>(`/bank-transactions/${detail.id}`))
-      await refresh()
+      notifySuccess('Đã bỏ qua giao dịch.')
+      await refreshAfterWrite(() => reloadDetail(detail.id))
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : 'Không bỏ qua được giao dịch.')
+      notifyApiError(cause, () => void ignore(), 'Chưa bỏ qua được giao dịch')
     } finally {
       setBusy(false)
     }
@@ -234,7 +246,16 @@ export function BankTransactionsPage() {
         ))}
       </div>
 
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? (
+        <LoadError
+          onRetry={() => {
+            setError('')
+            setAttempt((value) => value + 1)
+          }}
+        >
+          {error}
+        </LoadError>
+      ) : null}
 
       <Card flush>
         <div className="overflow-x-auto">

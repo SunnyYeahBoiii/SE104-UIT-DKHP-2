@@ -6,9 +6,9 @@ import { Check, Clock3, Printer, Search, X } from 'lucide-react'
 import Link from 'next/link'
 
 import { RegistrationSkeleton } from '@/components/skeletons/student'
-import { Banner, Button, Card, chipClass, Input, Modal } from '@/components/ui'
+import { Banner, Button, Card, chipClass, Input, LoadError, Modal } from '@/components/ui'
 import { api } from '@/lib/auth'
-import { notifyApiError, notifySuccess } from '@/lib/notifications'
+import { isTemporaryError, notifyApiError, notifySuccess } from '@/lib/notifications'
 import { clashLabel, sectionClash } from '@/lib/schedule'
 import {
   ATTEMPT_LABELS,
@@ -69,11 +69,11 @@ export function RegistrationPage() {
   const [submitting, setSubmitting] = useState(false)
   const [cancelTarget, setCancelTarget] = useState<FormRow | null>(null)
   const [cancelling, setCancelling] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
   const [showBm5, setShowBm5] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
   const [nowMs, setNowMs] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
+  const cancelKeyRef = useRef<{ id: number; key: string } | null>(null)
   const keyRef = useRef<{ sectionIds: number[]; key: string } | null>(null)
 
   useEffect(() => {
@@ -90,10 +90,9 @@ export function RegistrationPage() {
           }
         })
         .catch((error: unknown) => {
-          if (active) {
+          // With a list already on screen this only marks it as stale; the next poll tries again.
+          if (active)
             setLoadError(error instanceof Error ? error.message : 'Không tải được danh sách lớp.')
-            notifyApiError(error, load, 'Không tải được danh sách lớp.')
-          }
         })
         .finally(() => {
           if (active) setRefreshing(false)
@@ -153,7 +152,6 @@ export function RegistrationPage() {
     const key = sameRequest ? previous.key : crypto.randomUUID()
     keyRef.current = { sectionIds: selected, key }
     setSubmitting(true)
-    setNotice(null)
     try {
       const response = await api<
         Pick<RegistrationOverview, 'form' | 'permission'> & { results: RegistrationResult[] }
@@ -183,7 +181,7 @@ export function RegistrationPage() {
       setSelected([])
       refresh()
     } catch (error) {
-      notifyApiError(error, () => void submit(), 'Không gửi được đăng ký.')
+      notifyApiError(error, () => void submit(), 'Chưa gửi được đăng ký')
     } finally {
       setSubmitting(false)
     }
@@ -191,45 +189,42 @@ export function RegistrationPage() {
 
   const cancel = async () => {
     if (!cancelTarget) return
+    // A retry must repeat the same request, not cancel a second time.
+    const key =
+      cancelKeyRef.current?.id === cancelTarget.id ? cancelKeyRef.current.key : crypto.randomUUID()
+    cancelKeyRef.current = { id: cancelTarget.id, key }
     setCancelling(true)
-    setNotice(null)
     try {
       const response = await api<{ cancelledEnrollments: { sectionCode: string }[] }>(
         `/registration/enrollments/${cancelTarget.id}/cancel`,
         {
           method: 'POST',
-          headers: { 'Idempotency-Key': crypto.randomUUID() },
+          headers: { 'Idempotency-Key': key },
         },
       )
       notifySuccess(
-        `Đã huỷ ${response.cancelledEnrollments.length} dòng, gồm ${cancelTarget.sectionCode}.`,
+        `Đã huỷ lớp ${response.cancelledEnrollments.map((row) => row.sectionCode).join(' và ')}.`,
       )
-      setNotice(
-        `Đã huỷ ${response.cancelledEnrollments.length} dòng, gồm ${cancelTarget.sectionCode}. Chỗ đã được trả ngay.`,
-      )
+      cancelKeyRef.current = null
       setCancelTarget(null)
       refresh()
     } catch (error) {
-      notifyApiError(error, () => void cancel(), 'Không huỷ được lớp.')
+      notifyApiError(error, () => void cancel(), `Chưa huỷ được lớp ${cancelTarget.sectionCode}`)
+      if (!isTemporaryError(error)) {
+        cancelKeyRef.current = null
+        setCancelTarget(null)
+      }
     } finally {
       setCancelling(false)
     }
   }
 
-  if (loadError)
-    return (
-      <Banner
-        tone="danger"
-        action={
-          <Button variant="secondary" onClick={refresh}>
-            Thử lại
-          </Button>
-        }
-      >
-        {loadError}
-      </Banner>
+  if (!data)
+    return loadError ? (
+      <LoadError onRetry={refresh}>{loadError}</LoadError>
+    ) : (
+      <RegistrationSkeleton />
     )
-  if (!data) return <RegistrationSkeleton />
 
   const visibleSections = sections.filter((section) => {
     if (selected.includes(section.id)) return true
@@ -289,8 +284,6 @@ export function RegistrationPage() {
         <span data-testid="permission-message">{data.permission.message}</span>
       </Banner>
 
-      {notice ? <Banner tone="info">{notice}</Banner> : null}
-
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.55fr)] xl:gap-6">
         <Card className="min-w-0 self-start">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -298,6 +291,10 @@ export function RegistrationPage() {
             {refreshing ? (
               <span className="text-xs text-muted" role="status">
                 Đang cập nhật…
+              </span>
+            ) : loadError ? (
+              <span className="text-xs text-warning-700" role="status">
+                Chưa cập nhật được, số chỗ có thể đã cũ.
               </span>
             ) : null}
           </div>
@@ -696,6 +693,7 @@ export function RegistrationPage() {
             label="Kết quả đăng ký học phần"
             title={`Đăng ký được ${results.filter((result) => result.ok).length}/${results.length} lớp`}
             onClose={() => setResults([])}
+            footer={<Button onClick={() => setResults([])}>Đã hiểu</Button>}
           >
             <ul className="space-y-2">
               {results.map((result) =>
@@ -722,9 +720,6 @@ export function RegistrationPage() {
                       {result.sectionCode || `Lớp #${result.sectionId}`}
                     </p>
                     <p className="mt-1">{result.message ?? 'Không đăng ký được lớp này.'}</p>
-                    {result.exit ? (
-                      <p className="mt-1 text-xs font-medium">Lối ra: {result.exit}</p>
-                    ) : null}
                   </li>
                 ),
               )}

@@ -33,7 +33,7 @@ test('tạo hồ sơ → mật khẩu hiện một lần → sinh viên đăng n
 
   const secretDialog = page.getByRole('dialog', { name: 'Mật khẩu ban đầu' })
   await expect(secretDialog).toBeVisible()
-  const close = secretDialog.getByRole('button', { name: 'Đóng' })
+  const close = secretDialog.getByRole('button', { name: 'Đóng', exact: true })
   await expect(close).toBeDisabled()
   const temporaryPassword = await secretDialog.getByLabel('Mật khẩu ban đầu').inputValue()
   expect(temporaryPassword).toMatch(/[a-z]/)

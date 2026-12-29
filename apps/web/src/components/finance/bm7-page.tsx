@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 
 import { Bm7Body } from '@/components/skeletons/staff'
-import { Banner, Button, buttonClass, Card, fieldClass, PageHeader } from '@/components/ui'
+import { Button, buttonClass, Card, fieldClass, LoadError, PageHeader } from '@/components/ui'
 import { api } from '@/lib/auth'
 import {
   EMPTY_FILTERS,
@@ -82,7 +82,7 @@ export function Bm7Page() {
           }
         />
       </div>
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? <LoadError>{error}</LoadError> : null}
 
       <Card className="print-hide">
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">

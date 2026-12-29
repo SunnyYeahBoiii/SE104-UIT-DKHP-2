@@ -4,6 +4,7 @@ import { ArrowRight, BookOpen, CalendarDays, CheckCircle2, Clock3, Wallet } from
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { StudentHomeBody } from '@/components/skeletons/student'
+import { LoadError } from '@/components/ui'
 import { api } from '@/lib/auth'
 
 type CalendarData = {
@@ -67,13 +68,7 @@ export default function StudentHome() {
         </p>
       </header>
       {error ? (
-        <section
-          className="panel animate-enter rounded-lg border-danger-600/30 bg-danger-50 p-5 text-danger-700"
-          role="alert"
-        >
-          <p className="font-semibold">Không tải được lịch đăng ký</p>
-          <p className="mt-1 text-sm">{error}</p>
-        </section>
+        <LoadError>{error}</LoadError>
       ) : calendar ? (
         <section className="hero-panel animate-enter rounded-lg p-5 text-white md:p-7">
           <div className="relative z-[1] grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">

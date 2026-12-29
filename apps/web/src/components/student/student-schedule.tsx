@@ -5,7 +5,7 @@ import { Printer } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 
 import { ScheduleSkeleton } from '@/components/skeletons/student'
-import { Banner, Button, Card, chipClass, fieldClass } from '@/components/ui'
+import { Button, Card, chipClass, fieldClass, LoadError } from '@/components/ui'
 import { api } from '@/lib/auth'
 import { DAY_LABELS } from '@/lib/registration'
 import { SLOT_TIMES, dayDate, type StudentTimetable } from '@/lib/schedule'
@@ -61,7 +61,7 @@ export function StudentSchedule() {
     }
   }, [scope])
 
-  if (error) return <Banner tone="danger">{error}</Banner>
+  if (error) return <LoadError>{error}</LoadError>
   if (!data) return <ScheduleSkeleton />
   if (!data.term)
     return (
