@@ -2,6 +2,7 @@ import { HttpException } from '@nestjs/common'
 
 import { CourseType } from '../generated/prisma/enums'
 
+/** Submit both the LT section ID and exactly one linked TH section ID in the same request. */
 export type RegisterInput = { sectionIds: number[] }
 
 function invalid(message: string, field: string): never {
