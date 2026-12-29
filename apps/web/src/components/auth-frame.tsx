@@ -15,7 +15,7 @@ export function AuthFrame({
     <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-page px-4 py-10">
       <OrbitBackdrop />
       <div className="relative grid w-full max-w-md md:max-w-3xl md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:items-center md:gap-10 lg:max-w-4xl lg:gap-16">
-        <div className="mb-8 flex items-center justify-center gap-4 md:mb-0 md:justify-start lg:gap-5">
+        <div className="mb-8 flex items-center justify-center gap-4 md:mb-0 md:justify-start lg:-ml-8 lg:gap-5 xl:-ml-32">
           {/* eslint-disable-next-line @next/next/no-img-element -- static local brand asset */}
           <img
             src="/uit-logo.svg"
