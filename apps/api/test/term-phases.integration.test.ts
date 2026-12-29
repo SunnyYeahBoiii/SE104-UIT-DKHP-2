@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test'
+import { Logger } from '@nestjs/common'
 import type { Queue } from 'bullmq'
 
 import { readDraftCatalog } from '../src/academics/course-catalog'
@@ -199,7 +200,15 @@ describe('term phase job (integration: Postgres dkhp_w43, moving fake clock)', (
 
   it('HK-03: enters Đăng ký at the milestone and fires the tuition hook inside that transaction', async () => {
     clock.set(MILESTONES.registrationStartAt)
-    expect((await service.advance({ termId })).transitions).toEqual([])
+    const warn = spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
+    try {
+      expect((await service.advance({ termId })).transitions).toEqual([])
+      expect((await service.advance({ termId })).transitions).toEqual([])
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls[0]?.[0]).toContain('chưa chốt danh mục môn học BM2')
+    } finally {
+      warn.mockRestore()
+    }
     expect(await phase()).toBe('PREPARATION')
     expect(hookCalls).toHaveLength(0)
     await prisma.termCourseCatalog.create({

@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from '@nestjs/common'
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common'
 
 import { Clock } from '../academics/clock'
 import { lockCourseCatalog } from '../academics/course-catalog'
@@ -24,6 +24,10 @@ export type AdvanceResult = { transitions: TermPhaseTransition[] }
  */
 @Injectable()
 export class TermPhaseService {
+  private readonly logger = new Logger(TermPhaseService.name)
+  /** The job runs every minute; each blocking reason is logged once per process. */
+  private readonly reported = new Set<string>()
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
@@ -82,13 +86,33 @@ export class TermPhaseService {
           if (next === 'IN_PROGRESS') await this.finalize(tx, term, now)
           return true
         })
-        if (!won) break
+        if (!won) {
+          if (next === 'REGISTRATION') await this.reportBlocked(term)
+          break
+        }
 
         transitions.push({ termCode: term.termCode, from: phase, to: next })
         phase = next
       }
     }
     return { transitions }
+  }
+
+  /** A term past its opening milestone that is still in PREPARATION needs staff action. */
+  private async reportBlocked(term: Term): Promise<void> {
+    const current = await this.prisma.term.findUnique({
+      where: { id: term.id },
+      select: { phase: true, catalogSnapshot: { select: { termId: true } } },
+    })
+    // Another worker may have opened it between our read and the conditional update.
+    if (current?.phase !== 'PREPARATION') return
+    const reason = current.catalogSnapshot
+      ? 'một học kỳ khác còn đang mở hoặc mốc đăng ký vừa thay đổi'
+      : 'chưa chốt danh mục môn học BM2'
+    const key = `${term.id}:${reason}`
+    if (this.reported.has(key)) return
+    this.reported.add(key)
+    this.logger.warn(`HK ${term.termCode} đã tới mốc mở đăng ký nhưng chưa mở được: ${reason}.`)
   }
 
   /** DK-15 + DK-08: close every form, then mark (never block) the ones below minCredits. */
