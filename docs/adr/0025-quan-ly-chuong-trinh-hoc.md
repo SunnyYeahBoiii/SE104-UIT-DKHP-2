@@ -10,3 +10,7 @@ Khi chốt BM2, hệ thống lưu bản BM3 theo học kỳ. Bản đã lưu ch�
 Các kỳ đã chốt trước khi có BM3 hiện thông báo chưa có bản lưu.
 
 Phòng Đào tạo tra cứu BM3 để tự lập tệp Excel thời khoá biểu. Hệ thống giữ quy trình nhập BM4 hiện có, không tự đề xuất môn, cảnh báo chênh lệch hay chặn mở môn dựa trên BM3. Sửa BM3 không làm thay đổi danh sách môn đã mở.
+
+## Dữ liệu kiểm thử
+
+Seed BM3 lấy mã môn và học kỳ khuyến nghị từ các bảng kế hoạch giảng dạy do UIT công bố cho [khóa 2023](https://student.uit.edu.vn/chuong-trinh-dao-tao/ctdt-khoa-2023), [khóa 2024](https://student.uit.edu.vn/chuong-trinh-dao-tao/ctdt-khoa-2024) và [khóa 2025](https://student.uit.edu.vn/cqui/ctdt-khoa-2025). Các dòng trong seed giới hạn ở môn đã có trong BM2 của đồ án. Học phần có cả LT và TH dùng hai dòng BM2 cùng học kỳ khi danh mục có cặp tương ứng. Các tổ hợp CLC dùng kế hoạch chính quy làm dữ liệu tham chiếu để kiểm thử bộ lọc.
