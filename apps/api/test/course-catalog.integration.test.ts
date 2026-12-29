@@ -209,7 +209,7 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
     const system = await db.trainingSystem.findFirstOrThrow()
     const cohort = await db.cohort.findFirstOrThrow()
     const curriculum = {
-      majorCode: 'KTPM',
+      majorCode: 'TTDPT',
       facultyCode: 'CNPM',
       cohortId: cohort.id,
       trainingSystemId: system.id,
@@ -226,7 +226,11 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
     expect(competing.map((response) => response.status).sort()).toEqual([201, 409])
     const { id: curriculumId } = (await winner.json()) as { id: number }
     curriculumIds.push(curriculumId)
-    const other = await send(CURRICULA, 'POST', { ...curriculum, majorCode: 'TTDPT' })
+    const other = await send(CURRICULA, 'POST', {
+      ...curriculum,
+      majorCode: 'TTNT',
+      facultyCode: 'KHMT',
+    })
     expect(other.status).toBe(201)
     curriculumIds.push(((await other.json()) as { id: number }).id)
     expect((await send(`${CURRICULA}/${curriculumId}`, 'DELETE')).status).toBe(404)
@@ -234,7 +238,7 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
       (await send(`${CURRICULA}/${curriculumId}`, 'PUT', { ...curriculum, majorCode: 'KHMT' }))
         .status,
     ).toBe(409)
-    const legacy = await send(`${CURRICULA}?termCode=20262`)
+    const legacy = await send(`${CURRICULA}?termCode=20251`)
     expect(((await legacy.json()) as { curricula: unknown }).curricula).toBeNull()
 
     const parent = await db.courseSection.create({
