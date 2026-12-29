@@ -8,12 +8,14 @@ Production credentials are supplied by the deployment secret manager. They are n
 NODE_ENV=production
 SEPAY_API_KEY=<secret>
 SEPAY_API_BASE_URL=https://api.sepay.vn
-SEPAY_BANK_GATEWAY=<bank gateway>
+SEPAY_BANK_GATEWAY=<SePay bank short name, for example MBBank>
 SEPAY_BANK_ACCOUNT_NUMBER=<receiving account number>
 SEPAY_BANK_ACCOUNT_NAME=<receiving account name>
 ```
 
 When `NODE_ENV=production`, the application always selects the real SePay provider. It fails fast if the API key or any receiving-account variable is missing. The QR payload, webhook account check and daily reconciliation read the same environment-managed receiving account.
+
+The student QR is a VietQR code built in the browser. Its bank BIN comes from the table in `apps/web/src/lib/vietqr.ts`, keyed by the `short_name` in <https://vietqr.app/banks.json>. With a name outside that table the page shows no QR, only the transfer details to copy.
 
 ## Local and test mode
 
