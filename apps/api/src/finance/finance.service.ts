@@ -3,6 +3,7 @@ import { HttpException, Injectable } from '@nestjs/common'
 import type { AuthRequest } from '../auth/auth.guard'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { billFinalized } from '../tuition/credit-pricing'
 import {
   BANK_ACCOUNT_KEY,
   ReceivingAccountService,
@@ -28,9 +29,8 @@ export type FeeScheduleRow = {
   trainingSystemId: number
   trainingSystemCode: string
   trainingSystemName: string
-  baseTuition: number
-  theoryCreditRate: number
-  practiceCreditRate: number
+  theoryCreditRate: number | null
+  practiceCreditRate: number | null
   studentCount: number
   updatedAt: string
 }
@@ -57,12 +57,24 @@ export type HistoryRow = {
 }
 
 export type FinanceSettings = {
+  cohorts: { id: number; code: string }[]
+  trainingSystems: { id: number; code: string }[]
   defaults: CreditRateInput
   feeSchedules: FeeScheduleRow[]
   missingFeeSchedules: MissingFeeScheduleRow[]
   receivingAccount: ReceivingAccount
   receivingAccountManaged: boolean
   tuitionDeadlines: {
+    phase: string
+    feeLockedAt: string | null
+    lockedFees: {
+      cohortCode: string
+      trainingSystemCode: string
+      theoryCreditRate: number
+      practiceCreditRate: number
+    }[]
+    waiting: string[]
+    canSupplement: boolean
     id: number
     termCode: string
     type: string
@@ -87,7 +99,16 @@ export class FinanceService {
   }
 
   async list(): Promise<FinanceSettings> {
-    const [parameters, schedules, studentPairs, terms, logs, receivingAccount] = await Promise.all([
+    const [
+      parameters,
+      schedules,
+      studentPairs,
+      terms,
+      logs,
+      receivingAccount,
+      cohorts,
+      trainingSystems,
+    ] = await Promise.all([
       this.prisma.systemParameter.findMany({
         where: { key: { in: [THEORY_KEY, PRACTICE_KEY] } },
       }),
@@ -103,21 +124,43 @@ export class FinanceService {
         _count: { _all: true },
       }),
       this.prisma.term.findMany({
-        select: { id: true, termCode: true, type: true, tuitionDeadline: true },
+        select: {
+          id: true,
+          termCode: true,
+          type: true,
+          tuitionDeadline: true,
+          phase: true,
+          feeLockedAt: true,
+          fees: { include: { cohort: true, trainingSystem: true } },
+          registrationForms: {
+            where: { finalizedAt: { not: null }, billedAt: null, billingCohortId: { not: null } },
+            select: { billingCohortId: true, billingSystemId: true },
+          },
+        },
         orderBy: { termCode: 'asc' },
       }),
       this.prisma.auditLog.findMany({
-        where: { entityType: { in: ['FeeSchedule', 'SystemParameter'] } },
+        where: { entityType: { in: ['FeeSchedule', 'SystemParameter', 'TermFee'] } },
         include: { actor: { select: { fullName: true } } },
         orderBy: { createdAt: 'desc' },
         take: 30,
       }),
       this.accounts.current(),
+      this.prisma.cohort.findMany({
+        select: { id: true, code: true },
+        orderBy: { admissionYear: 'asc' },
+      }),
+      this.prisma.trainingSystem.findMany({
+        select: { id: true, code: true },
+        orderBy: { code: 'asc' },
+      }),
     ])
 
     const defaults = {
-      theoryCreditRate: Number(parameters.find((item) => item.key === THEORY_KEY)?.value ?? 0),
-      practiceCreditRate: Number(parameters.find((item) => item.key === PRACTICE_KEY)?.value ?? 0),
+      theoryCreditRate: Number(parameters.find((item) => item.key === THEORY_KEY)?.value ?? 27000),
+      practiceCreditRate: Number(
+        parameters.find((item) => item.key === PRACTICE_KEY)?.value ?? 37000,
+      ),
     }
     const counts = new Map<string, number>()
     for (const pair of studentPairs)
@@ -131,14 +174,17 @@ export class FinanceService {
       trainingSystemId: schedule.trainingSystemId,
       trainingSystemCode: schedule.trainingSystem.code,
       trainingSystemName: schedule.trainingSystem.name,
-      baseTuition: Number(schedule.baseTuition),
-      theoryCreditRate: Number(schedule.theoryCreditRate),
-      practiceCreditRate: Number(schedule.practiceCreditRate),
+      theoryCreditRate:
+        schedule.theoryCreditRate === null ? null : Number(schedule.theoryCreditRate),
+      practiceCreditRate:
+        schedule.practiceCreditRate === null ? null : Number(schedule.practiceCreditRate),
       studentCount: counts.get(pairKey(schedule.cohortId, schedule.trainingSystemId)) ?? 0,
       updatedAt: schedule.updatedAt.toISOString(),
     }))
     const covered = new Set(
-      schedules.map((schedule) => pairKey(schedule.cohortId, schedule.trainingSystemId)),
+      schedules
+        .filter((s) => s.theoryCreditRate && s.practiceCreditRate)
+        .map((schedule) => pairKey(schedule.cohortId, schedule.trainingSystemId)),
     )
     const missingFeeSchedules: MissingFeeScheduleRow[] = []
     for (const pair of studentPairs) {
@@ -166,6 +212,8 @@ export class FinanceService {
 
     return {
       defaults,
+      cohorts,
+      trainingSystems,
       feeSchedules,
       missingFeeSchedules,
       receivingAccount,
@@ -174,12 +222,48 @@ export class FinanceService {
         process.env.SEPAY_BANK_ACCOUNT_NUMBER &&
         process.env.SEPAY_BANK_ACCOUNT_NAME,
       ),
-      tuitionDeadlines: terms.map((term) => ({
-        id: term.id,
-        termCode: term.termCode,
-        type: term.type,
-        tuitionDeadline: term.tuitionDeadline.toISOString(),
-      })),
+      tuitionDeadlines: terms.map((term) => {
+        const keys = !term.feeLockedAt
+          ? covered
+          : new Set(term.fees.map((f) => pairKey(f.cohortId, f.trainingSystemId)))
+        const waiting = new Set(
+          term.phase === 'IN_PROGRESS' || term.phase === 'CLOSED'
+            ? term.registrationForms.map((form) =>
+                pairKey(form.billingCohortId!, form.billingSystemId!),
+              )
+            : [...counts.keys()].filter((key) => !keys.has(key)),
+        )
+
+        return {
+          phase: term.phase,
+          feeLockedAt: term.feeLockedAt?.toISOString() ?? null,
+          lockedFees: term.fees.map((f) => ({
+            cohortCode: f.cohort.code,
+            trainingSystemCode: f.trainingSystem.code,
+            theoryCreditRate: Number(f.theoryCreditRate),
+            practiceCreditRate: Number(f.practiceCreditRate),
+          })),
+          waiting: [...waiting].map((key) => {
+            const [cohortId, systemId] = key.split(':').map(Number)
+            const cohort = cohorts.find((c) => c.id === cohortId)
+            const system = trainingSystems.find((t) => t.id === systemId)
+            return cohort && system ? cohort.code + ' · ' + system.code : key
+          }),
+          canSupplement: [...covered].some(
+            (key) =>
+              !keys.has(key) &&
+              (waiting.has(key) ||
+                term.phase === 'PREPARATION' ||
+                term.phase === 'REGISTRATION' ||
+                term.phase === 'ADJUSTMENT'),
+          ),
+
+          id: term.id,
+          termCode: term.termCode,
+          type: term.type,
+          tuitionDeadline: term.tuitionDeadline.toISOString(),
+        }
+      }),
       history: logs.map((log) => {
         const payload = log.payload as { before?: BeforeAfter; after?: BeforeAfter } | null
         return {
@@ -231,6 +315,75 @@ export class FinanceService {
     }
   }
 
+  /** Serialize with phase transitions. Supplements can only insert missing pairs. */
+  async lockFees(id: number, actor: Actor) {
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM term WHERE id = ${id} FOR UPDATE`
+        const term = await tx.term.findUnique({ where: { id } })
+        if (!term) throw this.notFound('học kỳ')
+        if (!term.feeLockedAt && term.phase !== 'PREPARATION')
+          throw new HttpException(
+            { code: 'INVALID_TERM', message: 'Không thể khóa giá cho kỳ cũ.' },
+            409,
+          )
+        const now = new Date()
+        const schedules = await tx.feeSchedule.findMany()
+        const finalized = term.phase === 'IN_PROGRESS' || term.phase === 'CLOSED'
+        const pending = finalized
+          ? await tx.registrationForm.findMany({
+              where: { termId: id, finalizedAt: { not: null }, billedAt: null },
+            })
+          : []
+        const prices = schedules.flatMap((s) => {
+          if (!s.theoryCreditRate || !s.practiceCreditRate) return []
+          if (
+            finalized &&
+            !pending.some(
+              (f) => f.billingCohortId === s.cohortId && f.billingSystemId === s.trainingSystemId,
+            )
+          )
+            return []
+          return [
+            {
+              termId: id,
+              cohortId: s.cohortId,
+              trainingSystemId: s.trainingSystemId,
+              theoryCreditRate: s.theoryCreditRate,
+              practiceCreditRate: s.practiceCreditRate,
+            },
+          ]
+        })
+        const inserted = await tx.termFee.createManyAndReturn({
+          data: prices,
+          skipDuplicates: true,
+        })
+        if (term.feeLockedAt && !inserted.length)
+          throw new HttpException(
+            { code: 'FEES_ALREADY_LOCKED', message: 'Không có cặp đơn giá mới để bổ sung.' },
+            409,
+          )
+        if (!term.feeLockedAt) await tx.term.update({ where: { id }, data: { feeLockedAt: now } })
+        if (finalized) await billFinalized(tx, id, now)
+        await this.audit(
+          tx,
+          actor,
+          term.feeLockedAt ? 'TERM_FEES_SUPPLEMENT' : 'TERM_FEES_LOCK',
+          id,
+          'TermFee',
+          null,
+          {
+            termCode: term.termCode,
+            count: inserted.length,
+            pairs: inserted.map((f) => pairKey(f.cohortId, f.trainingSystemId)).join(', '),
+          },
+        )
+        return { termCode: term.termCode, added: inserted.length }
+      },
+      { timeout: 120_000 },
+    )
+  }
+
   async saveFeeSchedule(
     body: unknown,
     id: number | undefined,
@@ -244,9 +397,9 @@ export class FinanceService {
         const data = {
           cohortId: input.cohortId,
           trainingSystemId: input.trainingSystemId,
-          baseTuition: BigInt(input.baseTuition),
-          theoryCreditRate: BigInt(input.theoryCreditRate),
-          practiceCreditRate: BigInt(input.practiceCreditRate),
+          theoryCreditRate: input.theoryCreditRate === null ? null : BigInt(input.theoryCreditRate),
+          practiceCreditRate:
+            input.practiceCreditRate === null ? null : BigInt(input.practiceCreditRate),
         }
         const before = id ? await tx.feeSchedule.findUnique({ where: { id } }) : null
         if (id && !before) throw this.notFound('bảng phí')
@@ -256,17 +409,18 @@ export class FinanceService {
         const snapshot = {
           cohortId: saved.cohortId,
           trainingSystemId: saved.trainingSystemId,
-          baseTuition: Number(saved.baseTuition),
-          theoryCreditRate: Number(saved.theoryCreditRate),
-          practiceCreditRate: Number(saved.practiceCreditRate),
+          theoryCreditRate: saved.theoryCreditRate === null ? null : Number(saved.theoryCreditRate),
+          practiceCreditRate:
+            saved.practiceCreditRate === null ? null : Number(saved.practiceCreditRate),
         }
         const previous = before
           ? {
               cohortId: before.cohortId,
               trainingSystemId: before.trainingSystemId,
-              baseTuition: Number(before.baseTuition),
-              theoryCreditRate: Number(before.theoryCreditRate),
-              practiceCreditRate: Number(before.practiceCreditRate),
+              theoryCreditRate:
+                before.theoryCreditRate === null ? null : Number(before.theoryCreditRate),
+              practiceCreditRate:
+                before.practiceCreditRate === null ? null : Number(before.practiceCreditRate),
             }
           : null
         await this.audit(
@@ -358,9 +512,10 @@ export class FinanceService {
       trainingSystemId: schedule.trainingSystemId,
       trainingSystemCode: schedule.trainingSystem.code,
       trainingSystemName: schedule.trainingSystem.name,
-      baseTuition: Number(schedule.baseTuition),
-      theoryCreditRate: Number(schedule.theoryCreditRate),
-      practiceCreditRate: Number(schedule.practiceCreditRate),
+      theoryCreditRate:
+        schedule.theoryCreditRate === null ? null : Number(schedule.theoryCreditRate),
+      practiceCreditRate:
+        schedule.practiceCreditRate === null ? null : Number(schedule.practiceCreditRate),
       studentCount: pair[0]?._count._all ?? 0,
       updatedAt: schedule.updatedAt.toISOString(),
     }

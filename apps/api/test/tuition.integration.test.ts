@@ -2,15 +2,17 @@ import 'reflect-metadata'
 
 process.env.REGISTRATION_REDIS_URL = 'redis://localhost:6379/14'
 
+import { HttpException } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import Redis from 'ioredis'
 
+import { FinanceService } from '../src/finance/finance.service'
+import { assertPaymentReady, paymentReady } from '../src/tuition/credit-pricing'
 import { Clock } from '../src/academics/clock'
 import { ReceivingAccountService } from '../src/finance/receiving-account.service'
 import {
   AttemptType,
-  EnrollmentStatus,
   LedgerDirection,
   LedgerEntryType,
   Role,
@@ -85,42 +87,11 @@ describe('BM7 from the ledger — A.7 sample students', () => {
   })
 
   const cases = [
-    {
-      code: '24520001',
-      term: '20262',
-      gross: 15_000_000,
-      net: 15_000_000,
-      paid: 0,
-      due: 15_000_000,
-    },
-    { code: '24520002', term: '20262', gross: 15_000_000, net: 3_000_000, paid: 3_000_000, due: 0 },
-    { code: '24520004', term: '20262', gross: 15_000_000, net: 4_500_000, paid: 4_500_000, due: 0 },
-    {
-      code: '24520005',
-      term: '20262',
-      gross: 15_000_000,
-      net: 15_000_000,
-      paid: 500_000,
-      due: 14_500_000,
-    },
-    // Cancelled IT002.P21's 81k surcharge is reversed, so it is neither a charge nor a payment.
-    {
-      code: '24520009',
-      term: '20262',
-      gross: 15_081_000,
-      net: 15_081_000,
-      paid: 0,
-      due: 15_081_000,
-    },
-    { code: '24520010', term: '20263', gross: 81_000, net: 81_000, paid: 0, due: 81_000 },
-    {
-      code: '23520003',
-      term: '20262',
-      gross: 14_581_000,
-      net: 14_581_000,
-      paid: 0,
-      due: 14_581_000,
-    },
+    { code: '24520001', term: '20262', gross: 0, net: 0, paid: 0, due: 0 },
+    { code: '24520002', term: '20261', gross: 15000000, net: 3000000, paid: 3000000, due: 0 },
+    { code: '24520004', term: '20261', gross: 15000000, net: 4500000, paid: 4500000, due: 0 },
+    { code: '24520005', term: '20262', gross: 0, net: 0, paid: 500000, due: -500000 },
+    { code: '24520010', term: '20263', gross: 0, net: 0, paid: 0, due: 0 },
   ]
 
   for (const testCase of cases) {
@@ -139,47 +110,24 @@ describe('BM7 from the ledger — A.7 sample students', () => {
     })
   }
 
-  it('HP-02: a summer term has no fixed tuition, only the surcharge line', async () => {
-    const student = await prisma.student.findUniqueOrThrow({
-      where: { studentCode: '24520010' },
-    })
-    const summer = await prisma.term.findUniqueOrThrow({ where: { termCode: '20263' } })
-    const rows = await prisma.ledgerEntry.findMany({
-      where: { studentId: student.id, termId: summer.id },
-    })
-    expect(rows.some((row) => row.type === LedgerEntryType.BASE_TUITION)).toBe(false)
-    expect(rows.some((row) => row.type === LedgerEntryType.SURCHARGE)).toBe(true)
-  })
-
-  it('HP-05: a cancelled line keeps its original debit and adds a reversal', async () => {
-    const student = await prisma.student.findUniqueOrThrow({
-      where: { studentCode: '24520009' },
-    })
-    const term = await prisma.term.findUniqueOrThrow({ where: { termCode: '20262' } })
-    const rows = await prisma.ledgerEntry.findMany({
-      where: { studentId: student.id, termId: term.id },
-    })
-    const surcharges = rows.filter((row) => row.type === LedgerEntryType.SURCHARGE)
-    const reversals = rows.filter((row) => row.type === LedgerEntryType.SURCHARGE_REVERSAL)
-    expect(surcharges).toHaveLength(2)
-    expect(reversals).toHaveLength(1)
-    expect(reversals[0]!.relatedEntryId).toBe(surcharges[0]!.id)
-    expect(reversals[0]!.amount).toBe(surcharges[0]!.amount)
-    expect(reversals[0]!.direction).toBe(LedgerDirection.CREDIT)
-  })
-
-  it('B.4.4: the read model defaults to the nearest unpaid term and orders the ledger newest first', async () => {
-    const student = await prisma.student.findUniqueOrThrow({
-      where: { studentCode: '24520001' },
-    })
-    const view = await tuition.overview(student.userId)
-    expect(view.selected?.code).toBe('20262')
-    expect(view.selected?.paymentCode).toBe('HP2452000120262')
-    expect(view.selected?.bm7.outstandingAmount).toBe(15_000_000)
-    expect(view.selected?.ledger[0]?.label).toContain('Học phí cố định')
-    const dates = view.selected!.ledger.map((row) => Date.parse(row.date))
-    expect([...dates].sort((a, b) => b - a)).toEqual(dates)
-    expect(view.selected?.payment.accountNumber).toBe('0000000000')
+  it('previews only active credits and blocks payment before finalization', async () => {
+    for (const [studentCode, amount] of [
+      ['24520001', 118000],
+      ['24520009', 81000],
+      ['23520003', 81000],
+      ['25520001', null],
+    ] as const) {
+      const student = await prisma.student.findUniqueOrThrow({ where: { studentCode } })
+      const selected = (await tuition.overview(student.userId, '20262')).selected!
+      expect(selected.pending).toBe(amount === null)
+      expect(selected.preview?.netAmount ?? null).toBe(amount)
+      expect(selected.paymentCode).toBe('')
+      expect(selected.ledger).toHaveLength(0)
+      const term = await prisma.term.findUniqueOrThrow({ where: { termCode: '20262' } })
+      expect(
+        await assertPaymentReady(prisma, term, student.id).catch((error: unknown) => error),
+      ).toBeInstanceOf(HttpException)
+    }
   })
 })
 
@@ -432,151 +380,146 @@ describe('tuition writes (integration: Postgres dkhp_w51, isolated fixtures)', (
     await prisma.onModuleDestroy()
   })
 
-  it('HP-01: a missing fee schedule fails the whole transition and keeps the term in PREPARATION', async () => {
+  it('requires a lock, tolerates a missing rate and bills once at the end of adjustment', async () => {
     clock.set(vn('2026-09-03', '10:00'))
-    let warning = ''
-    try {
-      await service.advance({ termId: blockedTermId })
-    } catch (error) {
-      warning = (error as Error).message
+    expect((await service.advance({ termId: blockedTermId })).transitions).toHaveLength(0)
+    const finance = new FinanceService(prisma, new ReceivingAccountService(prisma))
+    const actor = {
+      actorId: (await prisma.user.findUniqueOrThrow({ where: { username: 'tv.lan' } })).id,
     }
-    expect(warning).toContain('Thiếu bảng phí')
-    const blocked = await prisma.term.findUniqueOrThrow({ where: { id: blockedTermId } })
-    expect(blocked.phase).toBe(TermPhase.PREPARATION)
-    expect(
-      await prisma.ledgerEntry.count({
-        where: { termId: blockedTermId, type: LedgerEntryType.BASE_TUITION },
-      }),
-    ).toBe(0)
-  })
-
-  it('HP-02/HP-11: fixed debt in the transition transaction, none in summer, carried balance pair', async () => {
-    const k20 = await prisma.cohort.findUniqueOrThrow({ where: { code: 'K20' } })
-    const clc = await prisma.trainingSystem.findUniqueOrThrow({ where: { code: 'CLC' } })
-    const schedule = await prisma.feeSchedule.create({
-      data: {
-        cohortId: k20.id,
-        trainingSystemId: clc.id,
-        baseTuition: 15_500_000n,
-      },
+    const missingStudent = await prisma.student.findUniqueOrThrow({
+      where: { studentCode: '25520001' },
     })
-    feeScheduleId = schedule.id
-
-    clock.set(vn('2026-10-03', '10:00'))
-    const summer = await service.advance({ termId: summerTermId })
-    expect(summer.transitions).toEqual([
-      { termCode: `${START_YEAR}3`, from: 'PREPARATION', to: 'REGISTRATION' },
-    ])
+    const pair = {
+      cohortId: missingStudent.cohortId,
+      trainingSystemId: missingStudent.trainingSystemId,
+    }
+    const partial = await finance.saveFeeSchedule(
+      { ...pair, theoryCreditRate: 27000, practiceCreditRate: null },
+      undefined,
+      actor,
+    )
+    feeScheduleId = partial.id
+    await finance.lockFees(mainTermId, actor)
     expect(
-      await prisma.ledgerEntry.count({
-        where: { termId: summerTermId, type: LedgerEntryType.BASE_TUITION },
-      }),
-    ).toBe(0)
-    await prisma.term.update({ where: { id: summerTermId }, data: { phase: TermPhase.CLOSED } })
-
-    clock.set(vn('2026-09-03', '10:00'))
-    const main = await service.advance({ termId: mainTermId })
-    expect(main.transitions).toEqual([
-      { termCode: `${START_YEAR}2`, from: 'PREPARATION', to: 'REGISTRATION' },
-    ])
-    const students = await prisma.student.count()
-    expect(
-      await prisma.ledgerEntry.count({
-        where: { termId: mainTermId, type: LedgerEntryType.BASE_TUITION },
-      }),
-    ).toBe(students)
-    expect(
-      await prisma.ledgerEntry.count({
-        where: { termId: mainTermId, type: LedgerEntryType.DISCOUNT },
-      }),
-    ).toBeGreaterThanOrEqual(3) // 24520002, 24520004 and the 80% fixture student
-
-    const carryStudent = await prisma.student.findUniqueOrThrow({
+      await finance.lockFees(mainTermId, actor).catch((error: unknown) => error),
+    ).toBeInstanceOf(HttpException)
+    expect((await service.advance({ termId: mainTermId })).transitions[0]?.to).toBe('REGISTRATION')
+    const debt = await prisma.student.findUniqueOrThrow({ where: { studentCode: `90${suffix}02` } })
+    const carry = await prisma.student.findUniqueOrThrow({
       where: { studentCode: `90${suffix}01` },
     })
-    const out = await prisma.ledgerEntry.findFirstOrThrow({
-      where: {
-        studentId: carryStudent.id,
-        termId: prevTermId,
-        type: LedgerEntryType.BALANCE_CARRY_OUT,
+    expect((await tuition.bm7(prisma, carry.id, mainTermId)).outstandingAmount).toBe(-500000)
+    const register = () =>
+      registration.register(debt.userId, key(), { sectionIds: [sectionIds[0]!] })
+    const first = (await register()).results[0]!
+    expect(first.attemptType).toBe(AttemptType.RETAKE)
+    await registration.cancel(debt.userId, key(), first.enrollmentId!)
+    expect(
+      (await tuition.overview(debt.userId, `${START_YEAR}2`)).selected?.preview?.grossAmount,
+    ).toBe(0)
+    expect((await register()).results[0]?.ok).toBe(true)
+    const pending = await makeStudent(`90${suffix}03`, 'Chờ giá')
+    await prisma.student.update({ where: { id: pending.student.id }, data: pair })
+    await prisma.registrationSlotCohort.create({
+      data: { registrationSlotId: slotIds[0]!, cohortId: pair.cohortId },
+    })
+    const extra = await prisma.courseSection.create({
+      data: {
+        offeredCourseId: offeredIds[0]!,
+        trainingSystemId: pair.trainingSystemId,
+        code: `ZZ${suffix}.P2`,
+        capacity: 10,
       },
     })
-    const incoming = await prisma.ledgerEntry.findFirstOrThrow({
-      where: {
-        studentId: carryStudent.id,
-        termId: mainTermId,
-        type: LedgerEntryType.BALANCE_CARRY_IN,
-      },
-    })
-    expect(out.amount).toBe(500_000n)
-    expect(incoming.amount).toBe(out.amount)
-    expect(incoming.relatedEntryId).toBe(out.id)
-    expect(out.direction).toBe(LedgerDirection.DEBIT)
-    expect(incoming.direction).toBe(LedgerDirection.CREDIT)
-  })
-
-  it('HP-03/04/06/05: frozen credits and rate, surcharge + discount, then append-only reversals', async () => {
-    const debt = await prisma.student.findUniqueOrThrow({
-      where: { studentCode: `90${suffix}02` },
-    })
-    const result = await registration.register(debt.userId, key(), {
-      sectionIds: [sectionIds[0]!],
-    })
+    sectionIds.push(extra.id)
+    const result = await registration.register(pending.user.id, key(), { sectionIds: [extra.id] })
     expect(result.results[0]?.ok).toBe(true)
-    expect(result.results[0]?.attemptType).toBe(AttemptType.RETAKE)
-    const enrollmentId = result.results[0]!.enrollmentId!
-    const enrollment = await prisma.enrollment.findUniqueOrThrow({ where: { id: enrollmentId } })
-    expect([enrollment.credits, enrollment.creditRate, enrollment.surcharge]).toEqual([
-      3,
-      27_000n,
-      81_000n,
-    ])
-    expect(enrollment.status).toBe(EnrollmentStatus.REGISTERED)
-
-    const debit = await prisma.ledgerEntry.findFirstOrThrow({
-      where: { enrollmentId, type: LedgerEntryType.SURCHARGE },
+    expect((await tuition.overview(pending.user.id, `${START_YEAR}2`)).selected?.pending).toBe(true)
+    clock.set(vn('2026-09-21'))
+    await service.advance({ termId: mainTermId })
+    expect(
+      (await tuition.overview(debt.userId, `${START_YEAR}2`)).selected?.preview?.netAmount,
+    ).toBe(16200)
+    expect(
+      await prisma.ledgerEntry.count({ where: { termId: mainTermId, direction: 'DEBIT' } }),
+    ).toBe(0)
+    clock.set(vn('2026-09-26'))
+    await service.advance({ termId: mainTermId })
+    await service.advance({ termId: mainTermId })
+    const term = await prisma.term.findUniqueOrThrow({ where: { id: mainTermId } })
+    expect(await paymentReady(prisma, term, debt.id)).toBe(true)
+    expect(await paymentReady(prisma, term, pending.student.id)).toBe(false)
+    expect((await tuition.bm7(prisma, pending.student.id, term.id)).grossAmount).toBe(0)
+    expect(await tuition.bm7(prisma, debt.id, term.id)).toMatchObject({
+      grossAmount: 81000,
+      discountAmount: 64800,
+      netAmount: 16200,
     })
-    const discount = await prisma.ledgerEntry.findFirstOrThrow({
-      where: { relatedEntryId: debit.id, type: LedgerEntryType.DISCOUNT },
+    await finance.saveFeeSchedule(
+      { ...pair, theoryCreditRate: 27000, practiceCreditRate: 37000 },
+      partial.id,
+      actor,
+    )
+    await finance.lockFees(term.id, actor)
+    expect(await paymentReady(prisma, term, pending.student.id)).toBe(true)
+    expect((await tuition.bm7(prisma, pending.student.id, term.id)).grossAmount).toBe(81000)
+    await finance.saveFeeSchedule(
+      { ...pair, theoryCreditRate: 31000, practiceCreditRate: 40000 },
+      partial.id,
+      actor,
+    )
+    expect(await finance.lockFees(term.id, actor).catch((error: unknown) => error)).toBeInstanceOf(
+      HttpException,
+    )
+    expect((await tuition.bm7(prisma, pending.student.id, term.id)).grossAmount).toBe(81000)
+    await finance.lockFees(summerTermId, actor)
+    clock.set(vn('2026-10-02'))
+    await service.advance({ termId: summerTermId })
+    const summerOffer = await prisma.offeredCourse.create({
+      data: { termId: summerTermId, courseId: courseIds[0]!, credits: 3 },
     })
-    expect(debit.amount).toBe(81_000n)
-    expect(discount.amount).toBe(64_800n)
-    expect(discount.discountRate).toBe(80)
-
-    // HP-04: later fee-table edits cannot touch a frozen line or its ledger rows.
-    const schedule = await prisma.feeSchedule.findUniqueOrThrow({ where: { id: feeScheduleId! } })
-    await prisma.feeSchedule.update({
-      where: { id: schedule.id },
-      data: { theoryCreditRate: 99_000n },
+    offeredIds.push(summerOffer.id)
+    const summerSection = await prisma.courseSection.create({
+      data: {
+        offeredCourseId: summerOffer.id,
+        trainingSystemId: pair.trainingSystemId,
+        capacity: 10,
+        code: `ZZ${suffix}.H1`,
+      },
     })
-    const frozen = await prisma.enrollment.findUniqueOrThrow({ where: { id: enrollmentId } })
-    expect([frozen.credits, frozen.creditRate, frozen.surcharge]).toEqual([3, 27_000n, 81_000n])
-
-    await registration.cancel(debt.userId, key(), enrollmentId)
-    const reversal = await prisma.ledgerEntry.findFirstOrThrow({
-      where: { enrollmentId, type: LedgerEntryType.SURCHARGE_REVERSAL },
+    sectionIds.push(summerSection.id)
+    await prisma.registrationForm.create({
+      data: {
+        termId: summerTermId,
+        studentId: pending.student.id,
+        enrollments: {
+          create: {
+            courseId: courseIds[0]!,
+            sectionId: summerSection.id,
+            credits: 3,
+            creditRate: 31000n,
+            attemptType: 'IMPROVEMENT',
+          },
+        },
+      },
     })
-    const discountReversal = await prisma.ledgerEntry.findFirstOrThrow({
-      where: { relatedEntryId: discount.id, type: LedgerEntryType.DISCOUNT_REVERSAL },
-    })
-    expect(reversal.amount).toBe(debit.amount)
-    expect(reversal.relatedEntryId).toBe(debit.id)
-    expect(discountReversal.amount).toBe(discount.amount)
-    expect(discountReversal.direction).toBe(LedgerDirection.DEBIT)
-
-    const stillThere = await prisma.ledgerEntry.findUniqueOrThrow({ where: { id: debit.id } })
-    expect(stillThere.amount).toBe(81_000n)
-    const afterFirst = await prisma.ledgerEntry.count({ where: { enrollmentId } })
-    await tuition.reverseSurcharge(prisma, {
-      enrollmentId,
-      studentId: debt.id,
-      termId: mainTermId,
-      sectionCode: `${suffix}`,
-      at: vn('2026-09-04', '10:00'),
-    })
-    expect(await prisma.ledgerEntry.count({ where: { enrollmentId } })).toBe(afterFirst)
-
-    const bm7 = await tuition.bm7(prisma, debt.id, mainTermId)
-    expect(bm7.outstandingAmount).toBe(3_000_000) // base after 80% discount; surcharge and discount cancel out
+    await finance.saveFeeSchedule(
+      { ...pair, theoryCreditRate: 42000, practiceCreditRate: 43000 },
+      partial.id,
+      actor,
+    )
+    clock.set(vn('2026-10-26'))
+    await service.advance({ termId: summerTermId })
+    expect((await tuition.bm7(prisma, pending.student.id, summerTermId)).grossAmount).toBe(93000)
+    expect(
+      (await prisma.termFee.findFirstOrThrow({ where: { termId: summerTermId, ...pair } }))
+        .theoryCreditRate,
+    ).toBe(31000n)
+    expect(
+      await prisma.auditLog.count({
+        where: { entityType: 'TermFee', entityId: String(mainTermId), action: 'TERM_FEES_LOCK' },
+      }),
+    ).toBeGreaterThan(0)
   })
 })

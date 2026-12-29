@@ -6,7 +6,7 @@ import { SessionStore } from '../auth/session.store'
 import { Role } from '../generated/prisma/enums'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import { recalculationReason } from '../tuition/recalculation'
+
 import { TuitionService, type TuitionPreview } from '../tuition/tuition.service'
 
 export type StudentInput = {
@@ -158,6 +158,13 @@ export class StudentsService {
         this.prisma.priorityGroup.findMany({ orderBy: [{ priority: 'desc' }, { code: 'asc' }] }),
       ])
 
+    const prices = await this.prisma.termFee.findMany({
+      where: {
+        cohortId: student.cohortId,
+        trainingSystemId: student.trainingSystemId,
+        termId: { in: student.registrationForms.map((f) => f.termId) },
+      },
+    })
     const firstForm = student.registrationForms[0]
     const reason =
       formCount > 0 && firstForm
@@ -182,8 +189,13 @@ export class StudentsService {
           status: enrollment.status,
           attemptType: enrollment.attemptType,
           credits: enrollment.credits,
-          creditRate: Number(enrollment.creditRate),
-          surcharge: Number(enrollment.surcharge),
+          creditRate: form.finalizedAt
+            ? Number(enrollment.creditRate)
+            : Number(
+                prices.find((f) => f.termId === form.termId)?.[
+                  enrollment.course.type === 'THEORY' ? 'theoryCreditRate' : 'practiceCreditRate'
+                ] ?? 0,
+              ),
           cancelledAt: enrollment.cancelledAt?.toISOString() ?? null,
         })),
       })),
@@ -251,7 +263,7 @@ export class StudentsService {
     return this.prisma.$transaction((tx) => this.applyUpdate(tx, code, input, audit))
   }
 
-  /** HP-12: profile edit, recalculation rows and audit rows share the caller's transaction. */
+  /** HP-12: profile edits and audit rows share the caller's transaction. */
   async applyUpdate(
     tx: Prisma.TransactionClient,
     code: string,
@@ -265,39 +277,6 @@ export class StudentsService {
     if (!student)
       throw new NotFoundException({ code: 'STUDENT_NOT_FOUND', message: 'Không tìm thấy hồ sơ.' })
     await this.assertReferences(tx, input)
-    const [cohort, system] = await Promise.all([
-      tx.cohort.findUniqueOrThrow({ where: { id: input.cohortId } }),
-      tx.trainingSystem.findUniqueOrThrow({ where: { id: input.trainingSystemId } }),
-    ])
-    const reason = recalculationReason(
-      {
-        cohortId: student.cohortId,
-        trainingSystemId: student.trainingSystemId,
-        cohortCode: student.cohort.code,
-        trainingSystemCode: student.trainingSystem.code,
-        priorityGroupIds: student.priorityGroups.map((link) => link.priorityGroupId),
-      },
-      {
-        cohortId: cohort.id,
-        trainingSystemId: system.id,
-        cohortCode: cohort.code,
-        trainingSystemCode: system.code,
-        priorityGroupIds: input.priorityGroupIds,
-      },
-    )
-    const plans = reason
-      ? await this.tuition.plansForUpdate(
-          tx,
-          student,
-          {
-            cohortId: cohort.id,
-            trainingSystemId: system.id,
-            priorityGroupIds: input.priorityGroupIds,
-          },
-          reason,
-        )
-      : []
-
     await tx.student.update({
       where: { id: student.id },
       data: {
@@ -316,7 +295,6 @@ export class StudentsService {
         })),
       })
     }
-    for (const plan of plans) await this.tuition.applyPlan(tx, student, plan, audit)
 
     const updated = await tx.student.findUniqueOrThrow({
       where: { id: student.id },

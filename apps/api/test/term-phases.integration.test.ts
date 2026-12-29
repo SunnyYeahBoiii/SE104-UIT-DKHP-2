@@ -81,6 +81,7 @@ describe('term phase job (integration: Postgres dkhp_w43, moving fake clock)', (
         type: TermType.SECOND,
         termCode,
         phase: 'PREPARATION',
+        feeLockedAt: new Date(),
         startDate: new Date('2027-03-08T00:00:00.000Z'),
         ...MILESTONES,
         minCredits: 4,
@@ -90,6 +91,7 @@ describe('term phase job (integration: Postgres dkhp_w43, moving fake clock)', (
     termId = term.id
 
     const hook: TermRegistrationHook = {
+      onFinalize: () => Promise.resolve(),
       async onEnterRegistration(tx, entered) {
         // The phase change and the hook must see the same uncommitted state.
         const row = await tx.term.findUniqueOrThrow({ where: { id: entered.id } })

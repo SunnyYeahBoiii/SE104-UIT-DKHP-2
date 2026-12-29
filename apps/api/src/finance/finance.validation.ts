@@ -3,9 +3,8 @@ import { HttpException } from '@nestjs/common'
 export type FeeScheduleInput = {
   cohortId: number
   trainingSystemId: number
-  baseTuition: number
-  theoryCreditRate: number
-  practiceCreditRate: number
+  theoryCreditRate: number | null
+  practiceCreditRate: number | null
 }
 
 export type CreditRateInput = {
@@ -41,16 +40,17 @@ export function feeScheduleInput(body: unknown): FeeScheduleInput {
   const value = body as Record<string, unknown> | null
   const cohortId = positiveId(value, 'cohortId', 'Khoá tuyển sinh')
   const trainingSystemId = positiveId(value, 'trainingSystemId', 'Hệ đào tạo')
-  const baseTuition = wholeVnd(value, 'baseTuition', 'Học phí cố định')
-  const theoryCreditRate = wholeVnd(value, 'theoryCreditRate', 'Đơn giá LT')
-  const practiceCreditRate = wholeVnd(value, 'practiceCreditRate', 'Đơn giá TH')
-  if (baseTuition < 0)
-    invalid('INVALID_BASE_TUITION', 'Học phí cố định không được âm.', 'baseTuition')
-  if (theoryCreditRate <= 0)
-    invalid('INVALID_CREDIT_RATE', 'Đơn giá LT phải lớn hơn 0.', 'theoryCreditRate')
-  if (practiceCreditRate <= 0)
-    invalid('INVALID_CREDIT_RATE', 'Đơn giá TH phải lớn hơn 0.', 'practiceCreditRate')
-  return { cohortId, trainingSystemId, baseTuition, theoryCreditRate, practiceCreditRate }
+  const rate = (key: string, label: string) => {
+    if (value?.[key] === undefined || value[key] === null) return null
+    const amount = wholeVnd(value, key, label)
+    if (amount <= 0) invalid('INVALID_CREDIT_RATE', label + ' phải lớn hơn 0.', key)
+    return amount
+  }
+  const theoryCreditRate = rate('theoryCreditRate', 'Đơn giá LT')
+  const practiceCreditRate = rate('practiceCreditRate', 'Đơn giá TH')
+  if (!theoryCreditRate && !practiceCreditRate)
+    invalid('INVALID_CREDIT_RATE', 'Cần ít nhất một đơn giá.', 'theoryCreditRate')
+  return { cohortId, trainingSystemId, theoryCreditRate, practiceCreditRate }
 }
 
 export function creditRateInput(body: unknown): CreditRateInput {

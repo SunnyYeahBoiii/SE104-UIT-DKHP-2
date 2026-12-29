@@ -131,7 +131,12 @@ export async function seedPeople(db: Db, catalog: Catalog): Promise<People> {
     const groups = seed.groups ?? []
     const applied = groups.map((code) => must(catalog.priorityGroups, code))
     const best = applied.reduce<(typeof applied)[number] | undefined>(
-      (top, group) => (!top || group.priority > top.priority ? group : top),
+      (top, group) =>
+        !top ||
+        group.priority > top.priority ||
+        (group.priority === top.priority && group.discountRate > top.discountRate)
+          ? group
+          : top,
       undefined,
     )
     const student = await db.student.create({

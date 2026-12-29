@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from '@nestjs/common'
+import { Inject, Injectable } from '@nestjs/common'
 
 import { Clock } from '../academics/clock'
 import { nextTermPhase, type MilestoneValues, type TermPhase } from '../academics/term-policy'
@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service'
 export const TERM_REGISTRATION_HOOK = 'TERM_REGISTRATION_HOOK'
 
 export interface TermRegistrationHook {
+  onFinalize(tx: Prisma.TransactionClient, term: Term, now: Date): Promise<void>
   onEnterRegistration(tx: Prisma.TransactionClient, term: Term): Promise<void>
 }
 
@@ -26,7 +27,7 @@ export class TermPhaseService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
-    @Optional() @Inject(TERM_REGISTRATION_HOOK) private readonly hook?: TermRegistrationHook,
+    @Inject(TERM_REGISTRATION_HOOK) private readonly hook: TermRegistrationHook,
   ) {}
 
   /** `termId` is only used by tests to keep their fixture away from the seeded terms. */
@@ -55,16 +56,26 @@ export class TermPhaseService {
         const next = nextTermPhase(phase, milestones, now)
         if (!next) break
 
-        const won = await this.prisma.$transaction(async (tx) => {
-          const updated = await tx.term.updateMany({
-            where: { id: term.id, phase },
-            data: { phase: next },
-          })
-          if (updated.count === 0) return false
-          if (next === 'REGISTRATION') await this.hook?.onEnterRegistration(tx, term)
-          if (next === 'IN_PROGRESS') await this.finalize(tx, term, now)
-          return true
-        })
+        const won = await this.prisma.$transaction(
+          async (tx) => {
+            const updated = await tx.term.updateMany({
+              where: {
+                id: term.id,
+                phase,
+                ...(next === 'REGISTRATION' ? { feeLockedAt: { not: null } } : {}),
+              },
+              data: { phase: next },
+            })
+            if (updated.count === 0) return false
+            if (next === 'REGISTRATION') await this.hook.onEnterRegistration(tx, term)
+            if (next === 'IN_PROGRESS') {
+              await this.finalize(tx, term, now)
+              await this.hook.onFinalize(tx, term, now)
+            }
+            return true
+          },
+          { timeout: 120_000 },
+        )
         if (!won) break
 
         transitions.push({ termCode: term.termCode, from: phase, to: next })

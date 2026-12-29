@@ -9,7 +9,6 @@ import { type Db, must, range, toScore, vn, weeksMask } from './lib'
 import type { People } from './people'
 import { DEMO } from './scenarios'
 import { IN_PROGRESS_TERM, OPEN_TERM, SUMMER_TERM, type TermInfo } from './terms'
-import { TermType } from '../../src/generated/prisma/enums'
 
 // HP-01 default rates (A.7): 27.000đ theory, 37.000đ practice. Frozen on each line at registration.
 const THEORY_RATE = 27_000n
@@ -377,31 +376,15 @@ function registrations(terms: Map<string, TermInfo>): RegistrationSeed[] {
   ]
 }
 
-export type EnrollmentRecord = {
-  id: number
-  studentCode: string
-  termCode: string
-  courseCode: string
-  attemptType: AttemptType
-  surcharge: bigint
-  registeredAt: Date
-  cancelledAt: Date | null
-}
-
 const rateOf = (course: CourseInfo) =>
   course.type === CourseType.THEORY ? THEORY_RATE : PRACTICE_RATE
-
-const surchargeOf = (term: TermInfo, course: CourseInfo, attempt: AttemptType) =>
-  term.type === TermType.SUMMER || attempt !== AttemptType.FIRST
-    ? BigInt(course.credits) * rateOf(course)
-    : 0n
 
 export async function seedAcademics(
   db: Db,
   catalog: Catalog,
   people: People,
   terms: Map<string, TermInfo>,
-): Promise<EnrollmentRecord[]> {
+): Promise<void> {
   const sections = new Map<string, SectionInfo>()
   const offered = new Map<string, number>()
 
@@ -462,9 +445,8 @@ export async function seedAcademics(
     rows.push({ ...reg, termCode, section })
   }
 
-  const createdRows = await db.enrollment.createManyAndReturn({
+  await db.enrollment.createMany({
     data: rows.map((reg) => {
-      const term = must(terms, reg.termCode)
       return {
         formId: must(forms, formKey(reg.student, reg.termCode)),
         sectionId: reg.section.id,
@@ -474,24 +456,13 @@ export async function seedAcademics(
         pendingPrerequisite: reg.pendingPrerequisite ?? false,
         credits: reg.section.course.credits,
         creditRate: rateOf(reg.section.course),
-        surcharge: surchargeOf(term, reg.section.course, reg.attempt),
+
         registeredAt: reg.registeredAt,
         cancelledAt: reg.cancelledAt ?? null,
         finalizedAt: reg.finalizedAt ?? null,
       }
     }),
   })
-
-  const records: EnrollmentRecord[] = rows.map((reg, index) => ({
-    id: createdRows[index]!.id,
-    studentCode: reg.student,
-    termCode: reg.termCode,
-    courseCode: reg.section.course.code,
-    attemptType: reg.attempt,
-    surcharge: surchargeOf(must(terms, reg.termCode), reg.section.course, reg.attempt),
-    registeredAt: reg.registeredAt,
-    cancelledAt: reg.cancelledAt ?? null,
-  }))
 
   // KQ-01/ADR-0018: past attempts and scores arrive from the university's grading system as seed data.
   const attemptSeeds: [student: string, termCode: string, course: string, tenths: number][] = [
@@ -513,5 +484,4 @@ export async function seedAcademics(
   await db.$executeRaw`
     UPDATE course_section s
     SET enrolled_count = (SELECT count(*)::int FROM enrollment e WHERE e.section_id = s.id AND e.status <> 'CANCELLED')`
-  return records
 }

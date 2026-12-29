@@ -37,8 +37,8 @@ async function main() {
     const catalog = await seedCatalog(db)
     const people = await seedPeople(db, catalog)
     const terms = await seedTerms(db, catalog)
-    const enrollments = await seedAcademics(db, catalog, people, terms)
-    await seedTuition(db, catalog, people, terms, enrollments)
+    await seedAcademics(db, catalog, people, terms)
+    await seedTuition(db, catalog, people, terms)
     await seedParameters(db, people.finance)
     await seedReconciliation(db)
 
