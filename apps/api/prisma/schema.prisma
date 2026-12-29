@@ -94,7 +94,12 @@ model PriorityGroup {
   @@map("priority_group")
 }
 
-/// HS-11: minimal profile. Having a profile means the student is studying; there is no status field.
+enum Gender {
+  MALE
+  FEMALE
+}
+
+/// HS-18: BM1 profile. New fields are nullable for profiles created before the BM1 migration.
 model Student {
   id               Int      @id @default(autoincrement())
   /// MSSV: immutable business identifier, also used as the login name and payment code.
@@ -102,6 +107,10 @@ model Student {
   userId           Int      @unique @map("user_id")
   fullName         String   @map("full_name")
   email            String?
+  dateOfBirth      DateTime? @map("date_of_birth") @db.Date
+  gender           Gender?
+  hometownDistrictCode String? @map("hometown_district_code")
+  majorCode        String? @map("major_code")
   cohortId         Int      @map("cohort_id")
   trainingSystemId Int      @map("training_system_id")
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

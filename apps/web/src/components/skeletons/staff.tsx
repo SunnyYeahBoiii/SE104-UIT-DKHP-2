@@ -697,19 +697,11 @@ export function StudentDetailSkeleton() {
         <div className="flex flex-wrap items-center gap-2">
           <ButtonSkeleton className="w-24" />
           <ButtonSkeleton className="w-36" />
-          <ButtonSkeleton className="w-32" />
         </div>
-      </div>
-      <div className={tabListClass}>
-        {['w-20', 'w-32', 'w-28'].map((width) => (
-          <span key={width} className="flex min-h-11 shrink-0 items-center px-3">
-            <Skeleton className={`h-3 rounded-sm ${width}`} />
-          </span>
-        ))}
       </div>
       <Card>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {times(6).map((item) => (
+          {times(11).map((item) => (
             <div key={item}>
               <Line size="xs" className="w-20" />
               <div className="mt-1">
@@ -717,6 +709,19 @@ export function StudentDetailSkeleton() {
               </div>
             </div>
           ))}
+        </div>
+      </Card>
+      <Card>
+        <div className="mb-4">
+          <Line size="base" className="w-52" />
+        </div>
+        <div className="rounded-sm border border-line p-4">
+          <Line size="base" className="w-60" />
+          <div className="mt-3 space-y-3">
+            {times(4).map((item) => (
+              <Line key={item} className={item % 2 ? 'w-3/4' : 'w-full'} />
+            ))}
+          </div>
         </div>
       </Card>
     </LoadingRegion>

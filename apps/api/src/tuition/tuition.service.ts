@@ -252,7 +252,10 @@ export class TuitionService {
     const links = await db.studentPriorityGroup.findMany({
       where: { studentId },
       include: { priorityGroup: true },
-      orderBy: { priorityGroup: { priority: 'desc' } },
+      orderBy: [
+        { priorityGroup: { priority: 'desc' } },
+        { priorityGroup: { discountRate: 'desc' } },
+      ],
     })
     const best = links[0]?.priorityGroup
     return best && best.discountRate > 0 ? { rate: best.discountRate, name: best.name } : null
@@ -665,7 +668,7 @@ export class TuitionService {
   private async discountForDraft(db: Db, ids: number[]) {
     const groups = await db.priorityGroup.findMany({
       where: { id: { in: ids } },
-      orderBy: { priority: 'desc' },
+      orderBy: [{ priority: 'desc' }, { discountRate: 'desc' }],
     })
     const best = groups[0]
     return best && best.discountRate > 0 ? { rate: best.discountRate, name: best.name } : null
@@ -897,7 +900,7 @@ export class TuitionService {
     })
     const priorityGroups = student.priorityGroups
       .map((link) => link.priorityGroup)
-      .sort((a, b) => b.priority - a.priority)
+      .sort((a, b) => b.priority - a.priority || b.discountRate - a.discountRate)
     const best = priorityGroups[0]
     const account = await this.accounts.current()
 

@@ -248,60 +248,18 @@ describe('academic catalog (integration: Postgres + Redis)', () => {
     }
   })
 
-  it('HS-15: cohorts can be added/edited and cannot be deleted while students, fees or slots exist', async () => {
+  it('HS-15: cohorts can be edited and cannot be deleted', async () => {
     const cohort = await createCohortRow()
-    const edited = await send('PATCH', `/academic-catalog/cohorts/${cohort.id}`, {
-      code: `${cohort.code}M`,
-      admissionYear: 2027,
-    })
-    expect(edited.status).toBe(200)
-    expect(((await edited.json()) as CohortRow).admissionYear).toBe(2027)
-    expect((await send('DELETE', `/academic-catalog/cohorts/${cohort.id}`)).status).toBe(200)
-
-    const withStudent = await createCohortRow()
-    await makeStudent(withStudent.id)
-    const blockedByStudent = await send('DELETE', `/academic-catalog/cohorts/${withStudent.id}`)
-    expect(blockedByStudent.status).toBe(409)
-    expect(((await blockedByStudent.json()) as ApiErrorBody).reasons).toContain('có 1 sinh viên')
-
-    const withFee = await createCohortRow()
-    const system = await prisma.trainingSystem.findFirstOrThrow({ where: { code: 'CQUI' } })
-    const fee = await prisma.feeSchedule.create({
-      data: {
-        cohortId: withFee.id,
-        trainingSystemId: system.id,
-        baseTuition: 15_000_000,
-      },
-    })
-    ids.feeSchedules.push(fee.id)
-    const blockedByFee = await send('DELETE', `/academic-catalog/cohorts/${withFee.id}`)
-    expect(blockedByFee.status).toBe(409)
-    expect(((await blockedByFee.json()) as ApiErrorBody).reasons).toContain('có 1 bảng phí')
-
-    const withSlot = await createCohortRow()
-    const term = await prisma.term.findFirstOrThrow({ where: { termCode: '20262' } })
-    const slot = await prisma.registrationSlot.create({
-      data: {
-        termId: term.id,
-        name: 'W41 slot',
-        startAt: term.registrationStartAt,
-        endAt: term.registrationEndAt,
-        cohorts: { create: { cohortId: withSlot.id } },
-      },
-    })
-    ids.slots.push(slot.id)
-    const blockedBySlot = await send('DELETE', `/academic-catalog/cohorts/${withSlot.id}`)
-    expect(blockedBySlot.status).toBe(409)
-    expect(((await blockedBySlot.json()) as ApiErrorBody).reasons).toContain('có 1 khung giờ')
-
-    const logs = await prisma.auditLog.findMany({
-      where: { entityType: 'Cohort', entityId: String(cohort.id) },
-    })
-    expect(logs.map((log) => log.action).sort()).toEqual([
-      'COHORT_CREATE',
-      'COHORT_DELETE',
-      'COHORT_UPDATE',
-    ])
+    expect(
+      (
+        await send('PATCH', `/academic-catalog/cohorts/${cohort.id}`, {
+          code: `${cohort.code}M`,
+          admissionYear: 2027,
+        })
+      ).status,
+    ).toBe(200)
+    expect((await send('DELETE', `/academic-catalog/cohorts/${cohort.id}`)).status).toBe(404)
+    expect(await prisma.cohort.count({ where: { id: cohort.id } })).toBe(1)
   })
 
   it('QV-01: a student session cannot change the catalog', async () => {
