@@ -364,7 +364,7 @@ function CourseForm({
   const others = catalog.courses.filter((row) => row.id !== course.id)
   const practice = others.find((row) => row.companionTheoryCourseId === course.id)
   const companion = others.find((row) => row.id === form.companionTheoryCourseId)
-  const divisor = form.type === 'THEORY' ? 15 : 30
+  const periodsPerCredit = form.type === 'THEORY' ? 15 : 30
   const title = course.id ? 'Sửa môn học' : 'Thêm môn học'
   const fieldError = (field: string) =>
     fields[field] ? (
@@ -383,6 +383,7 @@ function CourseForm({
         method: course.id ? 'PUT' : 'POST',
         body: JSON.stringify({
           ...form,
+          totalPeriods: undefined, // the server derives it from the credits
           equivalenceId: group && group !== 'new' ? Number(group) : null,
           newEquivalenceName: group === 'new' ? groupName : undefined,
         }),
@@ -469,21 +470,25 @@ function CourseForm({
             </CustomDropdown>
             {fieldError('type')}
           </Field>
-          <Field label="Số tiết" hint={`Mỗi ${divisor} tiết bằng 1 tín chỉ`}>
+          <Field
+            label="Số tín chỉ"
+            hint={
+              form.credits > 0
+                ? `Tương ứng ${form.credits * periodsPerCredit} tiết`
+                : `Mỗi tín chỉ bằng ${periodsPerCredit} tiết`
+            }
+          >
             <input
               className={fieldClass}
               type="number"
               min={1}
               required
-              value={form.totalPeriods || ''}
-              onChange={(event) => setForm({ ...form, totalPeriods: Number(event.target.value) })}
+              value={form.credits || ''}
+              onChange={(event) => setForm({ ...form, credits: Number(event.target.value) })}
             />
-            {fieldError('totalPeriods')}
+            {fieldError('credits')}
           </Field>
         </div>
-        {form.totalPeriods > 0 && form.totalPeriods % divisor === 0 && (
-          <p className="text-sm text-muted">Tín chỉ mặc định · {form.totalPeriods / divisor}</p>
-        )}
         {form.type === 'PRACTICE' ? (
           <Field label="Môn LT đi kèm">
             <SearchableDropdown

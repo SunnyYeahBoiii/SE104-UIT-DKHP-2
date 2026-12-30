@@ -32,7 +32,7 @@ function parseCourse(body: unknown) {
   const input = record(body)
   const code = typeof input.code === 'string' ? input.code.trim().toUpperCase() : ''
   const name = typeof input.name === 'string' ? input.name.trim() : ''
-  const { type, totalPeriods } = input
+  const { type, credits } = input
   const companionTheoryCourseId = input.companionTheoryCourseId ?? null
   const equivalenceId = input.equivalenceId ?? null
   const newEquivalenceName =
@@ -43,13 +43,8 @@ function parseCourse(body: unknown) {
   if (type !== CourseType.THEORY && type !== CourseType.PRACTICE)
     fail('INVALID_COURSE_TYPE', 'Chọn loại môn học LT hoặc TH.', 400, 'type')
   const periodsPerCredit = type === CourseType.THEORY ? 15 : 30
-  if (!idIsValid(totalPeriods) || totalPeriods % periodsPerCredit !== 0)
-    fail(
-      'INVALID_COURSE_PERIODS',
-      `Số tiết phải là bội số dương của ${periodsPerCredit}.`,
-      400,
-      'totalPeriods',
-    )
+  if (!idIsValid(credits) || !idIsValid(credits * periodsPerCredit))
+    fail('INVALID_COURSE_CREDITS', 'Số tín chỉ phải là số nguyên dương.', 400, 'credits')
   if (
     companionTheoryCourseId !== null &&
     (!idIsValid(companionTheoryCourseId) || type !== CourseType.PRACTICE)
@@ -90,8 +85,8 @@ function parseCourse(body: unknown) {
     code,
     name,
     type,
-    totalPeriods,
-    credits: totalPeriods / periodsPerCredit,
+    totalPeriods: credits * periodsPerCredit,
+    credits,
     companionTheoryCourseId,
     equivalenceId,
     newEquivalenceName,
