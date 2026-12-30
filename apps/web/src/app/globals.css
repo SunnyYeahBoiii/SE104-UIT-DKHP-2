@@ -228,9 +228,12 @@ button:active:not(:disabled) {
   transform: scale(0.97);
 }
 
-:focus-visible {
-  outline: 3px solid var(--color-brand-500);
-  outline-offset: 2px;
+/* In the base layer so that `outline-none` and `outline-hidden` can still turn the ring off. */
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
 }
 
 .tabular {

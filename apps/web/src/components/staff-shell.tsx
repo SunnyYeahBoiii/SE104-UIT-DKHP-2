@@ -133,7 +133,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
 
   const searchForm = (
     <form
-      className="flex min-w-0 flex-1 items-center gap-2 rounded-sm border border-line px-3 focus-within:border-brand-500 lg:max-w-md"
+      className="flex min-w-0 flex-1 items-center gap-2 rounded-sm border border-line px-3 outline-offset-2 outline-brand-500 has-[input:focus-visible]:outline-3 lg:max-w-md"
       action="/staff/students"
       onSubmit={search}
     >
