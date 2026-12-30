@@ -6,6 +6,13 @@ export const DEV_PASSWORD = 'Dkhp@2026'
 /** "Now" in every A.7 mockup: 06/01/2027. Fixed so the seed is deterministic across runs. */
 export const DEMO_NOW = vn('2027-01-06', '10:00')
 
+/**
+ * The latest moment at which anything in the seed has happened (registrations, logins, transfers).
+ * Staff pages and production builds read the real clock, not DEMO_NOW, so an event dated after the day
+ * the seed runs shows up as a registration in a term that has not opened yet.
+ */
+export const LAST_ACTIVITY = vn('2026-12-30', '10:00')
+
 /** The named characters of design prompt §A.7, plus a few fillers for the sample classes. */
 export const DEMO = {
   /** Main character; 3 LT + 1 TH, 118.000 đ preview in 20262. */

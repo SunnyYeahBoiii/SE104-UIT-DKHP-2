@@ -1,7 +1,8 @@
 /* eslint-disable no-console -- CLI script: stdout is its report */
 /**
  * Development seed. Wipes every table and rebuilds the deterministic dataset of design prompt §A.7:
- * "now" is 06/01/2027, the open term is 20262, and every scenario has fixed dates. Run with
+ * the open term is 20262 (28/12/2026 to 08/01/2027), "now" in the mockups is 06/01/2027, and every
+ * scenario has fixed dates, none of them later than LAST_ACTIVITY. Run with
  * `bun run db:seed`; running it twice yields the same rows (TRUNCATE, not incremental inserts).
  */
 import { assertAcyclic } from '../../src/academics/course-catalog.service'

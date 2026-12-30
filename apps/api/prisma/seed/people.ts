@@ -2,8 +2,8 @@ import { profileCatalog } from '../../src/students/profile-catalog'
 import { Role } from '../../src/generated/prisma/enums'
 import type { Catalog } from './catalog'
 import { curriculumExamples } from './curricula'
-import { addDays, type Db, must } from './lib'
-import { DEMO, DEMO_NOW, DEV_PASSWORD } from './scenarios'
+import { type Db, must } from './lib'
+import { DEMO, DEV_PASSWORD, LAST_ACTIVITY } from './scenarios'
 import timetable from './uit-timetable.json'
 
 const LECTURERS: [code: string, name: string][] = [
@@ -176,7 +176,7 @@ export async function seedPeople(db: Db, catalog: Catalog): Promise<People> {
       data: {
         ...account(seed.code, seed.name, [Role.STUDENT], email),
         mustChangePassword: seed.mustChangePassword ?? false,
-        lastLoginAt: seed.mustChangePassword ? null : addDays(DEMO_NOW, -3),
+        lastLoginAt: seed.mustChangePassword ? null : LAST_ACTIVITY,
       },
     })
     const groups = seed.groups ?? []

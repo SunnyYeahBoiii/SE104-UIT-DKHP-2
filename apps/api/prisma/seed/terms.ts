@@ -17,7 +17,7 @@ export type TermInfo = {
   tuitionDeadline: Date
 }
 
-/** A.7: the term whose registration window is open on 06/01/2027. */
+/** A.7: the term whose registration window is open from 28/12/2026 to 08/01/2027. */
 export const OPEN_TERM = '20262'
 export const IN_PROGRESS_TERM = '20261'
 export const SUMMER_TERM = '20263'
@@ -52,7 +52,7 @@ const A7_MILESTONES: Record<string, Milestones> = {
   },
   20262: {
     startDate: '2027-01-11',
-    registrationStartAt: vn('2027-01-05', '08:00'),
+    registrationStartAt: vn('2026-12-28', '08:00'),
     registrationEndAt: vn('2027-01-08', '17:00'),
     adjustmentStartAt: vn('2027-01-18', '08:00'),
     adjustmentEndAt: vn('2027-01-22', '17:00'),
@@ -156,11 +156,11 @@ export async function seedTerms(db: Db, catalog: Catalog): Promise<Map<string, T
     ),
   })
 
-  // A.7: K17-K18 already had their window on 05/01, K19 is open on 06/01, K20 opens on 07/01.
+  // A.7: K17-K18 already had their window, K19 is open from 30/12 to 06/01, K20 opens on 07/01.
   const open = must(terms, OPEN_TERM)
   const slots: [name: string, cohorts: string[], startAt: Date, endAt: Date][] = [
-    ['Khoá 17–18', ['K17', 'K18'], vn('2027-01-05', '08:00'), vn('2027-01-05', '17:00')],
-    ['Khoá 19', ['K19'], vn('2027-01-06', '08:00'), vn('2027-01-06', '17:00')],
+    ['Khoá 17–18', ['K17', 'K18'], vn('2026-12-28', '08:00'), vn('2026-12-29', '17:00')],
+    ['Khoá 19', ['K19'], vn('2026-12-30', '08:00'), vn('2027-01-06', '17:00')],
     ['Khoá 20', ['K20'], vn('2027-01-07', '08:00'), vn('2027-01-07', '17:00')],
   ]
   for (const [name, cohorts, startAt, endAt] of slots) {
