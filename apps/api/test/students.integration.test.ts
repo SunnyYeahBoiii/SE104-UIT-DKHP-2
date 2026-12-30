@@ -278,8 +278,12 @@ describe('students (integration: Postgres + Redis)', () => {
       ).status,
     ).toBe(200)
     expect(await prisma.ledgerEntry.count()).toBe(before)
-    const saved = await prisma.student.findUniqueOrThrow({ where: { studentCode: code } })
-    expect(saved.hometownDistrictCode).toBe('D02')
+    const saved = await prisma.student.findUniqueOrThrow({
+      where: { studentCode: code },
+      include: { hometownDistrict: true },
+    })
+    expect(saved.hometownDistrict?.code).toBe('D02')
+    expect(saved.hometownDistrict?.isRemote).toBe(true)
     expect(saved.dateOfBirth?.toISOString().slice(0, 10)).toBe('2006-05-15')
     const legacy = profile(code) as Record<string, unknown>
     for (const key of [
@@ -293,8 +297,12 @@ describe('students (integration: Postgres + Redis)', () => {
       delete legacy[key]
     expect((await request('PATCH', `/students/${code}`, legacy, academicCookie)).status).toBe(200)
     expect(
-      (await prisma.student.findUniqueOrThrow({ where: { studentCode: code } }))
-        .hometownDistrictCode,
+      (
+        await prisma.student.findUniqueOrThrow({
+          where: { studentCode: code },
+          include: { hometownDistrict: true },
+        })
+      ).hometownDistrict?.code,
     ).toBe('D02')
   })
 

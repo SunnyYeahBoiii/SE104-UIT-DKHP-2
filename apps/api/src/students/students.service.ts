@@ -86,7 +86,7 @@ export class StudentsService {
   ) {}
 
   async list(query: StudentQuery) {
-    const [students, cohorts, trainingSystems, priorityGroups] = await Promise.all([
+    const [students, cohorts, trainingSystems, priorityGroups, catalogs] = await Promise.all([
       this.prisma.student.findMany({
         where: {
           ...(query.q
@@ -106,6 +106,7 @@ export class StudentsService {
         include: {
           cohort: true,
           trainingSystem: true,
+          hometownDistrict: true,
           priorityGroups: { include: { priorityGroup: true } },
         },
         orderBy: { studentCode: 'asc' },
@@ -113,9 +114,10 @@ export class StudentsService {
       this.prisma.cohort.findMany({ orderBy: { admissionYear: 'desc' } }),
       this.prisma.trainingSystem.findMany({ orderBy: { code: 'asc' } }),
       this.prisma.priorityGroup.findMany({ orderBy: [{ priority: 'desc' }, { code: 'asc' }] }),
+      this.profileCatalogData(),
     ])
     return {
-      ...profileCatalog,
+      ...catalogs,
       items: students.map((student) => this.toItem(student)),
       cohorts: cohorts.map(({ id, code, admissionYear }) => ({ id, code, admissionYear })),
       trainingSystems: trainingSystems.map(({ id, code, name }) => ({ id, code, name })),
@@ -137,6 +139,7 @@ export class StudentsService {
       include: {
         cohort: true,
         trainingSystem: true,
+        hometownDistrict: true,
         priorityGroups: { include: { priorityGroup: true } },
         registrationForms: {
           include: {
@@ -154,10 +157,11 @@ export class StudentsService {
     if (!student)
       throw new NotFoundException({ code: 'STUDENT_NOT_FOUND', message: 'Không tìm thấy hồ sơ.' })
 
-    const [cohorts, trainingSystems, priorityGroups] = await Promise.all([
+    const [cohorts, trainingSystems, priorityGroups, profileCatalogData] = await Promise.all([
       this.prisma.cohort.findMany({ orderBy: { admissionYear: 'desc' } }),
       this.prisma.trainingSystem.findMany({ orderBy: { code: 'asc' } }),
       this.prisma.priorityGroup.findMany({ orderBy: [{ priority: 'desc' }, { code: 'asc' }] }),
+      this.profileCatalogData(),
     ])
 
     const prices = await this.prisma.termFee.findMany({
@@ -167,12 +171,12 @@ export class StudentsService {
         termId: { in: student.registrationForms.map((form) => form.termId) },
       },
     })
-    const catalogs = await Promise.all(
+    const termCatalogs = await Promise.all(
       student.registrationForms.map((form) => readTermCatalog(this.prisma, form.termId)),
     )
 
     return {
-      ...profileCatalog,
+      ...profileCatalogData,
       item: this.toItem(student),
       cohorts: cohorts.map(({ id, code, admissionYear }) => ({ id, code, admissionYear })),
       trainingSystems: trainingSystems.map(({ id, code, name }) => ({ id, code, name })),
@@ -186,8 +190,8 @@ export class StudentsService {
         finalizedAt: form.finalizedAt?.toISOString() ?? null,
         enrollments: form.enrollments.map((enrollment) => ({
           id: enrollment.id,
-          code: catalogs[index]!.course(enrollment.courseId).code,
-          name: catalogs[index]!.course(enrollment.courseId).name,
+          code: termCatalogs[index]!.course(enrollment.courseId).code,
+          name: termCatalogs[index]!.course(enrollment.courseId).name,
           status: enrollment.status,
           attemptType: enrollment.attemptType,
           credits: enrollment.credits,
@@ -195,7 +199,7 @@ export class StudentsService {
             ? Number(enrollment.creditRate)
             : Number(
                 prices.find((f) => f.termId === form.termId)?.[
-                  catalogs[index]!.course(enrollment.courseId).type === 'THEORY'
+                  termCatalogs[index]!.course(enrollment.courseId).type === 'THEORY'
                     ? 'theoryCreditRate'
                     : 'practiceCreditRate'
                 ] ?? 0,
@@ -224,7 +228,7 @@ export class StudentsService {
       })
       const student = await tx.student.create({
         data: {
-          ...this.profileData(input),
+          ...(await this.profileData(tx, input)),
           studentCode: input.studentCode,
           userId: user.id,
           fullName: input.fullName,
@@ -238,6 +242,7 @@ export class StudentsService {
         include: {
           cohort: true,
           trainingSystem: true,
+          hometownDistrict: true,
           priorityGroups: { include: { priorityGroup: true } },
         },
       })
@@ -277,7 +282,7 @@ export class StudentsService {
     await tx.student.update({
       where: { id: student.id },
       data: {
-        ...this.profileData(input),
+        ...(await this.profileData(tx, input)),
         fullName: input.fullName,
         email: input.email,
         cohortId: input.cohortId,
@@ -299,6 +304,7 @@ export class StudentsService {
       include: {
         cohort: true,
         trainingSystem: true,
+        hometownDistrict: true,
         priorityGroups: { include: { priorityGroup: true } },
       },
     })
@@ -324,6 +330,27 @@ export class StudentsService {
     return { temporaryPassword: temporary }
   }
 
+  private async profileCatalogData() {
+    const [provinces, districts] = await Promise.all([
+      this.prisma.province.findMany({ orderBy: { code: 'asc' } }),
+      this.prisma.district.findMany({
+        include: { province: true },
+        orderBy: { code: 'asc' },
+      }),
+    ])
+    return {
+      provinces: provinces.map(({ code, name }) => ({ code, name })),
+      districts: districts.map(({ code, name, province, isRemote }) => ({
+        code,
+        name,
+        provinceCode: province.code,
+        isRemote,
+      })),
+      faculties: profileCatalog.faculties,
+      majors: profileCatalog.majors,
+    }
+  }
+
   private toGroup(group: {
     id: number
     code: string
@@ -343,7 +370,7 @@ export class StudentsService {
   private toItem(student: {
     dateOfBirth: Date | null
     gender: string | null
-    hometownDistrictCode: string | null
+    hometownDistrict: { code: string } | null
     majorCode: string | null
     id: number
     studentCode: string
@@ -370,7 +397,7 @@ export class StudentsService {
     return {
       dateOfBirth: student.dateOfBirth?.toISOString().slice(0, 10) ?? null,
       gender: student.gender,
-      hometownDistrictCode: student.hometownDistrictCode,
+      hometownDistrictCode: student.hometownDistrict?.code ?? null,
       majorCode: student.majorCode,
       id: student.id,
       studentCode: student.studentCode,
@@ -398,7 +425,7 @@ export class StudentsService {
     }
   }
 
-  private profileData(input: StudentInput) {
+  private async profileData(tx: Prisma.TransactionClient, input: StudentInput) {
     if (
       input.dateOfBirth !== undefined &&
       (!/^\d{4}-\d{2}-\d{2}$/.test(input.dateOfBirth) ||
@@ -412,12 +439,21 @@ export class StudentsService {
       )
     if (input.gender !== undefined && !['MALE', 'FEMALE'].includes(input.gender))
       throw new HttpException({ code: 'INVALID_GENDER', message: 'Giới tính không hợp lệ.' }, 400)
-    const district = profileCatalog.districts.find((row) => row.code === input.hometownDistrictCode)
-    const major = profileCatalog.majors.find((row) => row.code === input.majorCode)
+    const [district, major] = await Promise.all([
+      input.hometownDistrictCode === undefined
+        ? null
+        : tx.district.findUnique({
+            where: { code: input.hometownDistrictCode },
+            include: { province: true },
+          }),
+      input.majorCode === undefined
+        ? null
+        : Promise.resolve(profileCatalog.majors.find((row) => row.code === input.majorCode)),
+    ])
     if (
       (input.hometownDistrictCode !== undefined && !district) ||
       (input.majorCode !== undefined && !major) ||
-      (input.provinceCode !== undefined && district?.provinceCode !== input.provinceCode) ||
+      (input.provinceCode !== undefined && district?.province.code !== input.provinceCode) ||
       (input.facultyCode !== undefined && major?.facultyCode !== input.facultyCode)
     )
       throw new HttpException(
@@ -427,7 +463,7 @@ export class StudentsService {
     return {
       dateOfBirth: input.dateOfBirth === undefined ? undefined : new Date(input.dateOfBirth),
       gender: input.gender,
-      hometownDistrictCode: input.hometownDistrictCode,
+      hometownDistrictId: district?.id,
       majorCode: input.majorCode,
     }
   }

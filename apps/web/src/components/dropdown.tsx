@@ -16,7 +16,7 @@ import {
 import { FieldLabelContext, fieldClass } from '@/components/ui'
 import { matchesSearch } from '@/lib/search'
 
-type Option = { value: string; label: string; disabled: boolean }
+type Option = { value: string; label: string; disabled: boolean; remote: boolean }
 
 const textOf = (node: ReactNode): string =>
   Children.toArray(node)
@@ -37,7 +37,15 @@ function readOptions(children: ReactNode): Option[] {
     if (child.type !== 'option') return []
     const label = textOf(child.props.children)
     return [
-      { value: String(child.props.value ?? label), label, disabled: Boolean(child.props.disabled) },
+      {
+        value: String(child.props.value ?? label),
+        label,
+        disabled: Boolean(child.props.disabled),
+        remote:
+          (child.props as OptionHTMLAttributes<HTMLOptionElement> & { 'data-remote'?: string })[
+            'data-remote'
+          ] === 'true',
+      },
     ]
   })
 }
@@ -137,6 +145,11 @@ export function CustomDropdown({
                     className={itemClass}
                   >
                     <Select.ItemText className="min-w-0 flex-1">{option.label}</Select.ItemText>
+                    {option.remote ? (
+                      <span className="shrink-0 rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800">
+                        Vùng sâu, vùng xa
+                      </span>
+                    ) : null}
                     <Select.ItemIndicator className="shrink-0 text-brand-700">
                       <Check size={16} aria-hidden="true" />
                     </Select.ItemIndicator>

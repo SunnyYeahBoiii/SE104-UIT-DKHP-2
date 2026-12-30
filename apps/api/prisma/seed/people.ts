@@ -122,6 +122,19 @@ export type People = {
 }
 
 export async function seedPeople(db: Db, catalog: Catalog): Promise<People> {
+  // Reference rows are persisted so BM1 profile data is protected by foreign keys.
+  const provinces = await db.province.createManyAndReturn({ data: profileCatalog.provinces })
+  const provinceIds = new Map(provinces.map((province) => [province.code, province.id]))
+  const districts = await db.district.createManyAndReturn({
+    data: profileCatalog.districts.map((district) => ({
+      code: district.code,
+      name: district.name,
+      provinceId: must(provinceIds, district.provinceCode),
+      isRemote: district.isRemote,
+    })),
+  })
+  const districtIds = new Map(districts.map((district) => [district.code, district.id]))
+
   // Every account shares one password, so hash once: argon2id is deliberately slow (NFR-08).
   const passwordHash = await Bun.password.hash(DEV_PASSWORD, { algorithm: 'argon2id' })
   const account = (username: string, fullName: string, roles: Role[], email: string) => ({
@@ -188,7 +201,10 @@ export async function seedPeople(db: Db, catalog: Catalog): Promise<People> {
           ].includes(seed.name)
             ? 'FEMALE'
             : 'MALE'),
-        hometownDistrictCode: seed.district ?? (groups.includes('DTTS_VUNG_SAU') ? 'D02' : 'D01'),
+        hometownDistrictId: must(
+          districtIds,
+          seed.district ?? (groups.includes('DTTS_VUNG_SAU') ? 'D02' : 'D01'),
+        ),
         majorCode: seed.major ?? profileCatalog.majors[0]!.code,
         studentCode: seed.code,
         userId: user.id,

@@ -170,9 +170,12 @@ export function StudentForm({
           {catalogs.districts
             .filter((row) => row.provinceCode === provinceCode)
             .map((row) => (
-              <option key={row.code} value={row.code}>
+              <option
+                key={row.code}
+                value={row.code}
+                data-remote={row.isRemote ? 'true' : undefined}
+              >
                 {row.name}
-                {row.isRemote ? ' · Vùng sâu, vùng xa' : ''}
               </option>
             ))}
         </CustomDropdown>

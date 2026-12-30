@@ -1,6 +1,31 @@
 import { academicReference } from '../academics/academic-reference'
 import { historicalDistricts } from './historical-districts'
 
+// Demo rule from the BM1 source article: a district is marked remote when the article
+// lists at least one difficult/remote commune or village inside it.
+export const remoteDistrictCodes = new Set([
+  '219', // Lục Ngạn
+  '653', // Krông Bông
+  '648', // Cư M'gar
+  '650', // Krông Năng
+  '150', // Đà Bắc
+  '153', // Kim Bôi
+  '157', // Lạc Sơn
+  '155', // Tân Lạc
+  '156', // Mai Châu
+  'D02', // Mường Tè
+  '084', // Si Ma Cai
+  '082', // Bát Xát
+  '089', // Văn Bàn
+  '085', // Bắc Hà
+  '087', // Bảo Yên
+  '083', // Mường Khương
+  '422', // Con Cuông
+  '415', // Quế Phong
+  '421', // Quỳnh Lưu
+  '138', // Trấn Yên
+])
+
 // Tỉnh/thành theo Nghị quyết 202/2025/QH15.
 const provinces = [
   { code: 'P01', name: 'Thành phố Hồ Chí Minh' },
@@ -46,7 +71,7 @@ export const profileCatalog = {
     code,
     name,
     provinceCode,
-    isRemote: code === 'D02',
+    isRemote: remoteDistrictCodes.has(code),
   })),
   ...academicReference,
 }
