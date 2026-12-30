@@ -289,7 +289,8 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
       credits: 2,
       totalPeriods: 60,
     })
-    expect((await edit(aId, { ...renamed, type: 'PRACTICE' })).status).toBe(200)
+    const converted = { ...renamed, type: 'PRACTICE', credits: 2 }
+    expect((await edit(aId, converted)).status).toBe(200)
 
     expect(
       (
@@ -326,7 +327,7 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
       }),
     ).toBe(2)
 
-    const next = { ...renamed, name: 'Tên đồng thời', credits: 3, type: 'PRACTICE' }
+    const next = { ...converted, name: 'Tên đồng thời', credits: 3 }
     const [changed, locked] = await Promise.all([edit(aId, next), lock(future.termCode)])
     expect(changed.status).toBe(200)
     expect(locked.status).toBe(200)
@@ -344,9 +345,10 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
     const futureCourse = newer.courses.find((row) => row.id === aId)!
     expect(futureCourse).toMatchObject({ code: renamed.code, type: 'PRACTICE', prerequisites: [] })
     expect([
-      [renamed.name, 2],
-      [next.name, 3],
+      [converted.name, converted.credits],
+      [next.name, next.credits],
     ]).toContainEqual([futureCourse.name, futureCourse.credits])
+    expect(futureCourse.totalPeriods).toBe(futureCourse.credits * 30)
     expect(newer.courses.find((row) => row.id === practiceId)).toMatchObject({
       code: detached.code,
       companionTheoryCourseId: null,
