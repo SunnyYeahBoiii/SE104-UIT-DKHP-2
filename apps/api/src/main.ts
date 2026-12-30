@@ -1,11 +1,14 @@
 import 'reflect-metadata'
 
 import { NestFactory } from '@nestjs/core'
+import type { NestExpressApplication } from '@nestjs/platform-express'
 
 import { AppModule } from './app.module'
+import { configureJsonParsers } from './common/json-parsers'
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule)
+  const app = await NestFactory.create<NestExpressApplication>(AppModule)
+  configureJsonParsers(app)
   // nginx routes /api/* here (ADR-0012), so every route lives under this prefix.
   app.setGlobalPrefix('api')
   app.enableShutdownHooks()
