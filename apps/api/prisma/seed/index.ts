@@ -74,6 +74,8 @@ async function main() {
       prerequisites: await db.prerequisite.count(),
       users: await db.user.count(),
       students: await db.student.count(),
+      lecturers: await db.lecturer.count(),
+      rooms: await db.room.count(),
       trainingSystems: await db.trainingSystem.count(),
       terms: await db.term.count(),
       feeSchedules: await db.feeSchedule.count(),

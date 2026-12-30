@@ -1,6 +1,7 @@
 import { CourseType, PrerequisiteType } from '../../src/generated/prisma/enums'
 import { type Db, must } from './lib'
 import uit from './uit-courses.json'
+import timetable from './uit-timetable.json'
 
 /** HS-09: the catalogue is fixed reference data; only CQUI and CLC appear in the A.7 samples. */
 const TRAINING_SYSTEMS: [code: string, name: string][] = [
@@ -21,8 +22,8 @@ export const COHORTS: [code: string, admissionYear: number][] = [
   ['K20', 2025],
 ]
 
-/** CONTEXT.md: rooms are background data. Codes used by the A.7 sections plus a few spares for import tests. */
-const ROOM_CODES = [
+/** Keep the A.7 rooms and test fixtures alongside the UIT timetable catalogue. */
+const ROOM_CODES = new Set([
   'A1.01',
   'A2.08',
   'B1.14',
@@ -35,7 +36,8 @@ const ROOM_CODES = [
   'C3.12',
   'C3.14',
   'E3.1',
-]
+  ...timetable.rooms,
+])
 
 const PRIORITY_GROUPS = [
   { code: 'LIET_SI', name: 'Con liệt sĩ', discountRate: 80, priority: 40 },
@@ -98,7 +100,7 @@ export async function seedCatalog(db: Db): Promise<Catalog> {
     cohorts.set(code, { id: created.id, admissionYear })
   }
 
-  for (const code of ROOM_CODES) await db.room.create({ data: { code } })
+  await db.room.createMany({ data: Array.from(ROOM_CODES, (code) => ({ code })) })
 
   const priorityGroups = new Map<string, { id: number; discountRate: number; priority: number }>()
   for (const group of PRIORITY_GROUPS) {

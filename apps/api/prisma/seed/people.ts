@@ -4,6 +4,7 @@ import type { Catalog } from './catalog'
 import { curriculumExamples } from './curricula'
 import { addDays, type Db, must } from './lib'
 import { DEMO, DEMO_NOW, DEV_PASSWORD } from './scenarios'
+import timetable from './uit-timetable.json'
 
 const LECTURERS: [code: string, name: string][] = [
   ['GV001', 'Nguyễn Văn Phúc'],
@@ -12,6 +13,8 @@ const LECTURERS: [code: string, name: string][] = [
   ['GV004', 'Phạm Ngọc Diệp'],
   ['GV005', 'Huỳnh Quốc Bảo'],
   ['GV006', 'Võ Thị Kim Ngân'],
+  ...Object.entries(timetable.lecturers),
+  ...Object.entries(timetable.mockLecturers),
 ]
 
 type StudentSeed = {
@@ -160,11 +163,11 @@ export async function seedPeople(db: Db, catalog: Catalog): Promise<People> {
   })
   if (!pdtHang || !tvLan || !tvViet) throw new Error('staff accounts were not created')
 
-  const lecturers = new Map<string, number>()
-  for (const [code, name] of LECTURERS) {
-    const created = await db.lecturer.create({ data: { lecturerCode: code, fullName: name } })
-    lecturers.set(code, created.id)
-  }
+  const staff = await db.lecturer.createManyAndReturn({
+    data: LECTURERS.map(([lecturerCode, fullName]) => ({ lecturerCode, fullName })),
+    select: { id: true, lecturerCode: true },
+  })
+  const lecturers = new Map(staff.map(({ lecturerCode, id }) => [lecturerCode, id]))
 
   const students = new Map<string, StudentInfo>()
   for (const seed of STUDENTS) {
