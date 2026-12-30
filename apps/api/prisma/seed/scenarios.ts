@@ -25,7 +25,7 @@ export const DEMO = {
   retakeReregistered: '24520009',
   /** K19 CQUI filler; the only student in the full CS106.P21 class. */
   fullClass: '24520006',
-  /** Retakes IT003 in summer 20263: no debt during preparation. */
+  /** Failed IT003 previously. Summer 20263 starts empty for timetable import. */
   summerRetake: '24520010',
   /** 5.000.000 đ outstanding on 20261 after the deadline, listed in BM7. */
   overdue: '24520011',

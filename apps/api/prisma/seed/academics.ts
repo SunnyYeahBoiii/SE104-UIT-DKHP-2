@@ -8,7 +8,7 @@ import type { Catalog, CourseInfo } from './catalog'
 import { type Db, must, range, toScore, vn, weeksMask } from './lib'
 import type { People } from './people'
 import { DEMO } from './scenarios'
-import { IN_PROGRESS_TERM, OPEN_TERM, SUMMER_TERM, type TermInfo } from './terms'
+import { IN_PROGRESS_TERM, OPEN_TERM, type TermInfo } from './terms'
 
 // HP-01 default rates (A.7): 27.000đ theory, 37.000đ practice. Frozen on each line at registration.
 const THEORY_RATE = 27_000n
@@ -292,25 +292,6 @@ const SECTIONS: SectionSeed[] = [
       parent: course + '.P21',
     },
   ]),
-  // 20263 — summer retake, no fixed tuition.
-  {
-    term: SUMMER_TERM,
-    course: 'IT003',
-    code: 'IT003.P31',
-    system: 'CQUI',
-    capacity: 40,
-    lecturer: 'GV003',
-    meetings: [weekly(2, 1, 5, 'B3.06', 8)],
-    practiceMode: PracticeMode.SELF_SCHEDULED,
-  },
-  {
-    term: SUMMER_TERM,
-    course: 'IT003TH',
-    code: 'IT003.P31.1',
-    system: 'CQUI',
-    capacity: 40,
-    parent: 'IT003.P31',
-  },
 ]
 
 type SectionInfo = { id: number; code: string; course: CourseInfo }
@@ -457,18 +438,6 @@ function registrations(terms: Map<string, TermInfo>): RegistrationSeed[] {
       sectionCode: 'SE121.P21',
       attempt: AttemptType.FIRST,
       registeredAt: at('2027-01-06', 8),
-    },
-    {
-      student: DEMO.summerRetake,
-      sectionCode: 'IT003.P31',
-      attempt: AttemptType.RETAKE,
-      registeredAt: at('2027-06-14', 9),
-    },
-    {
-      student: DEMO.summerRetake,
-      sectionCode: 'IT003.P31.1',
-      attempt: AttemptType.FIRST,
-      registeredAt: at('2027-06-14', 9),
     },
   ]
 }

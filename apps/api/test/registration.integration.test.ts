@@ -327,15 +327,15 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
   })
 
   it('DK-03/DK-19/DK-04/DK-09: each class returns its first failing rule with a way out', async () => {
-    const summerTermId = (await prisma.term.findUniqueOrThrow({ where: { termCode: '20263' } })).id
-    const summer = await section(summerTermId, 'IT003.P31')
+    const previousTerm = await prisma.term.findUniqueOrThrow({ where: { termCode: '20261' } })
+    const otherTerm = await section(previousTerm.id, 'SE104.P11')
     const otherSystem = await section(termId, 'SE104.P23')
     const duplicate = await section(termId, 'SE104.P21.2')
     const full = await section(termId, 'CS106.P21')
     const practice = await section(termId, 'CS106.P21.1')
 
     const results = await service.register(mainUser, key(), {
-      sectionIds: [summer.id, otherSystem.id, duplicate.id, full.id, practice.id],
+      sectionIds: [otherTerm.id, otherSystem.id, duplicate.id, full.id, practice.id],
     })
     const byCode = new Map(results.results.map((result) => [result.code, result]))
     expect(byCode.get('DK-03')?.exit).toBeTruthy()

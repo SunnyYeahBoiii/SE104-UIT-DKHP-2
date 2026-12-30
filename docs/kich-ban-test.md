@@ -26,7 +26,7 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | 24520005 | Dư 500.000 đ chuyển từ kỳ trước |
 | 24520006 | Lớp CS106.P21 đã đầy |
 | 24520009 | Học lại IT002 kèm nhóm TH, dự kiến 118.000 đ |
-| 24520010 | Học lại hè IT003 |
+| 24520010 | Đã trượt IT003, chưa đăng ký học lại kỳ hè |
 | 24520011 | Quá hạn 5.000.000 đ kỳ 20261 |
 | 24520013 | Xem trước khi đổi hệ CQUI → CLC; có lớp không có lịch cố định |
 | 24520014 | K19 CLC, lớp tiếng Anh SE104.P23 |
@@ -121,7 +121,7 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | E09 | Tab Khoá tuyển sinh | Có nút Sửa; không có nút Xóa khóa | |
 | E10 | **Thêm đối tượng**: Mã mới, Tên "Nhóm cảnh báo", Tỉ lệ giảm 30, Độ ưu tiên trùng với nhóm có sẵn (vd 40), **Lưu** | Chỉ **cảnh báo** "Cùng độ ưu tiên…", vẫn lưu được; dòng hiện 30%. Xoá đi được | |
 | E11 | **Thêm khoá**: Mã mới, Năm nhập học 2027 → Lưu; Sửa thành 2028; Xoá | Thêm/sửa/xoá đều được với khoá chưa có sinh viên | |
-| E12 | **Thời khoá biểu và lớp** (`/staff/sections`), kỳ 20263 (Chuẩn bị) | Hai tab "Lớp học phần", "Lịch tổng" | |
+| E12 | **Thời khoá biểu và lớp** (`/staff/sections`), kỳ 20263 (Chuẩn bị). Chọn **Nhập thời khoá biểu**, tải `apps/api/test/fixtures/tkb_hk2_2027.xlsx` lên và xác nhận nhập | Ban đầu có 0 môn mở, 0 lớp, 0 buổi học. Sau khi nhập thành công hiện hai tab "Lớp học phần", "Lịch tổng" | |
 | E13 | Tab Lớp học phần → **Thêm lớp**: Mã lớp, Sĩ số tối đa 25, **Thêm buổi học**, **Lưu lớp học phần** | Lớp mới hiện trong bảng. Sửa được. **Sửa** → **Đóng lớp** → xác nhận: lớp vẫn còn trong bảng, có nhãn "Đã đóng" và không còn nút Sửa | |
 | E14 | Tab **Lịch tổng** | Có ô "Xem lịch tổng theo" (phòng…), cột "Tiết" | |
 | E15 | Đổi ô **Học kỳ** sang 20262 (đang Đăng ký) → tab Lớp học phần | Thông báo "Từ giai đoạn Đăng ký chỉ sửa được sĩ số và điền giảng viên, phòng còn trống"; **Thêm lớp** bị khoá | |
