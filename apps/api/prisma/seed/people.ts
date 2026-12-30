@@ -181,8 +181,8 @@ export async function seedPeople(db: Db, catalog: Catalog): Promise<People> {
     const best = applied.reduce<(typeof applied)[number] | undefined>(
       (top, group) =>
         !top ||
-        group.priority > top.priority ||
-        (group.priority === top.priority && group.discountRate > top.discountRate)
+        group.discountRate > top.discountRate ||
+        (group.discountRate === top.discountRate && group.priority > top.priority)
           ? group
           : top,
       undefined,

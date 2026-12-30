@@ -392,7 +392,7 @@ export class StudentsService {
   }) {
     const groups = student.priorityGroups.map((link) => this.toGroup(link.priorityGroup))
     const applied =
-      [...groups].sort((a, b) => b.priority - a.priority || b.discountRate - a.discountRate)[0] ??
+      [...groups].sort((a, b) => b.discountRate - a.discountRate || b.priority - a.priority)[0] ??
       null
     return {
       dateOfBirth: student.dateOfBirth?.toISOString().slice(0, 10) ?? null,

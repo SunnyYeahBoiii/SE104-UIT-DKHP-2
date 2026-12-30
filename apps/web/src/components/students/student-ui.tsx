@@ -81,7 +81,7 @@ export function StudentForm({
 
   const applied = catalogs.priorityGroups
     .filter((group) => groupIds.includes(group.id))
-    .sort((a, b) => b.priority - a.priority || b.discountRate - a.discountRate)[0]
+    .sort((a, b) => b.discountRate - a.discountRate || b.priority - a.priority)[0]
   const toggle = (id: number) =>
     setGroupIds((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],

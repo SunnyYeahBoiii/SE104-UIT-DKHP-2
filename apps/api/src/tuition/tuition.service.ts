@@ -213,7 +213,7 @@ export class TuitionService {
     private readonly accounts: ReceivingAccountService,
   ) {}
 
-  /** HS-02: only the highest-priority group applies; the rate is frozen on the ledger row at posting. */
+  /** HS-02: the largest discount applies, with priority breaking ties. The rate is frozen on the ledger row at posting. */
   async discountFor(db: Db, studentId: number): Promise<{ rate: number; name: string } | null> {
     const links = await db.studentPriorityGroup.findMany({
       where: { studentId },
