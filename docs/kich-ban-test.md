@@ -11,6 +11,7 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | URL tailnet | https://100.94.178.42:8092 (cert `tls internal`, trình duyệt sẽ cảnh báo, bấm tiếp tục) |
 | Mật khẩu chung | `Dkhp@2026` |
 | Đồng hồ demo | **06/01/2027 10:00 (+07)**. Học kỳ 20262 đang trong khung giờ đăng ký |
+| Lịch đăng ký 20262 | Đăng ký 28/12/2026 08:00 đến 08/01/2027 17:00. Khung giờ: K17–18 28/12–29/12, K19 30/12–06/01, K20 07/01 |
 
 ### Tài khoản
 

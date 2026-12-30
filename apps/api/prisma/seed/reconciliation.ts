@@ -18,7 +18,7 @@ export async function seedReconciliation(db: Db) {
   const residualCount = unmatched ? 1 : 0
   await db.reconciliationRun.create({
     data: {
-      date: new Date(Date.UTC(2027, 0, 5)),
+      date: new Date(Date.UTC(2026, 11, 29)),
       bankCount: 412,
       systemCount: 410,
       backfilledCount: backfilled.length,
