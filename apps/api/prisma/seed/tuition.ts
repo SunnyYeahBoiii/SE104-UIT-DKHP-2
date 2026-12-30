@@ -9,7 +9,7 @@ import type { Catalog } from './catalog'
 import { addHours, type Db, must, percentOf } from './lib'
 import { MOCK_RECEIVING_ACCOUNT as BANK_ACCOUNT } from '../../src/payments/sepay.config'
 import type { People, StudentInfo } from './people'
-import { DEMO, DEMO_NOW } from './scenarios'
+import { DEMO, DEMO_NOW, UNKNOWN_STUDENT_CODE } from './scenarios'
 import { IN_PROGRESS_TERM, OPEN_TERM, type TermInfo } from './terms'
 
 /** A.7 fee table. K20 · CLC is deliberately absent so the missing-schedule warning has a case. */
@@ -260,10 +260,10 @@ export async function seedTuition(
     }
   }
 
-  // TT-07: transfers the worker could not match wait in the finance office's queue. One uses the A.7
-  // sample payment code HP2452000120262; the other has no readable code.
+  // TT-07: transfers the worker could not match. One names a student that does not exist, the other has
+  // no readable code.
   const unmatched: [code: string | null, content: string, amount: bigint][] = [
-    ['HP2452000120262', 'HP2452000120262 nop hoc phi', 1_000_000n],
+    [UNKNOWN_STUDENT_CODE, `${UNKNOWN_STUDENT_CODE} nop hoc phi`, 1_000_000n],
     [null, 'chuyen tien hoc phi cho em', 2_000_000n],
   ]
   for (const [index, [code, content, amount]] of unmatched.entries()) {

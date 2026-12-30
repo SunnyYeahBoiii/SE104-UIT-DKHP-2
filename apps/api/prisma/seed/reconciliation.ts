@@ -1,5 +1,6 @@
 import { ReconciliationDiscrepancyType } from '../../src/generated/prisma/enums'
 import type { Db } from './lib'
+import { UNKNOWN_STUDENT_CODE } from './scenarios'
 
 /** D.6: the sample nightly run (412 bank, 410 stored, 2 backfilled, 1 residual mismatch). */
 export async function seedReconciliation(db: Db) {
@@ -9,7 +10,7 @@ export async function seedReconciliation(db: Db) {
     select: { id: true },
   })
   const unmatched = await db.bankTransaction.findFirst({
-    where: { code: 'HP2452000120262', status: 'UNMATCHED' },
+    where: { code: UNKNOWN_STUDENT_CODE, status: 'UNMATCHED' },
     orderBy: { id: 'asc' },
     select: { id: true, sepayId: true, amount: true },
   })

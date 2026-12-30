@@ -30,8 +30,8 @@ Cột "Mục DFD" ở mục 2 cho biết yêu cầu đã được mô hình hoá
 - **Sinh viên:** tra cứu và đăng ký học phần, xem công nợ, đóng học phí.
 - **Phòng Đào tạo:** hồ sơ và tài khoản sinh viên, đối tượng ưu tiên, khoá tuyển sinh, mốc thời gian của học kỳ,
   khung giờ đăng ký, giới hạn tín chỉ, thời khoá biểu và lớp học phần.
-- **Phòng Tài vụ:** bảng phí và đơn giá, tài khoản nhận học phí, thu tại quầy, gán giao dịch chưa khớp, xem đối
-  soát, báo cáo học phí.
+- **Phòng Tài vụ:** bảng phí và đơn giá, tài khoản nhận học phí, thu tại quầy, xem và bỏ qua giao dịch chưa
+  khớp, xem đối soát, báo cáo học phí.
 
 Ngoài ra có ba tác nhân tự động không phải người:
 
@@ -115,7 +115,7 @@ Ngoài ra có ba tác nhân tự động không phải người:
 | 12 | Điều chỉnh lớp học phần | Phòng Đào tạo | Không có BM riêng | QĐ12 | 17 | Yêu cầu nghiệp vụ (Lưu trữ, kiểm tra) |
 | 13 | Xem danh sách sinh viên của lớp | Phòng Đào tạo | BB01 | QĐ13 | 18 | Yêu cầu nghiệp vụ (Tra cứu, kết xuất) |
 | 14 | Lập phiếu thu tại quầy | Phòng Tài vụ | BM6 | QĐ14 | 19 | Yêu cầu nghiệp vụ (Lưu trữ, tính toán, kết xuất) |
-| 15 | Gán giao dịch chưa khớp | Phòng Tài vụ | BM6 | QĐ15 | 20 | Yêu cầu nghiệp vụ (Lưu trữ) |
+| 15 | Bỏ qua giao dịch chưa khớp | Phòng Tài vụ | Không có | QĐ15 | 20 | Yêu cầu nghiệp vụ (Lưu trữ) |
 | 16 | Lập báo cáo sinh viên chưa đóng học phí | Phòng Tài vụ | BM7 | QĐ16 | 21 | Yêu cầu nghiệp vụ (Kết xuất, tính toán) |
 | 17 | Chuyển giai đoạn học kỳ và ghi nợ học phí cố định | Bộ định thời | Không có | QĐ17 | 22 | Yêu cầu nghiệp vụ tự động (Lưu trữ, tính toán) |
 | 18 | Chốt phiếu đăng ký | Bộ định thời | BM5 | QĐ18 | 23 | Yêu cầu nghiệp vụ tự động (Lưu trữ) |
@@ -134,7 +134,7 @@ Ngoài ra có ba tác nhân tự động không phải người:
 | 3. Nhập chương trình học | BM3, QĐ3 | Thực hiện theo ADR-0025 |
 | 4. Nhập môn học mở trong học kỳ | BM4, QĐ4 | YC10, YC11, YC12 |
 | 5. Lập phiếu đăng ký học phần | BM5, QĐ5 | YC03, YC04, YC05, YC18 |
-| 6. Lập phiếu thu học phí | BM6, QĐ6 | YC07, YC14, YC15, YC20 |
+| 6. Lập phiếu thu học phí | BM6, QĐ6 | YC07, YC14, YC20 |
 | 7. Lập báo cáo sinh viên chưa đóng học phí | BM7, QĐ7 | YC16 |
 
 ## 3. Danh sách biểu mẫu
@@ -589,14 +589,15 @@ Biểu mẫu liên quan: BM6 – Phiếu thu học phí.
 - **QĐ14.4** Bấm lập phiếu nhiều lần với cùng một yêu cầu chỉ tạo một phiếu thu (NFR-04).
 - **QĐ14.5** Phiếu thu không sửa, không xoá, không huỷ được (NFR-10, HP-13). Phiếu in được ngay sau khi lập.
 
-### 5.15. YC15 – Gán giao dịch chưa khớp
+### 5.15. YC15 – Bỏ qua giao dịch chưa khớp
 
-Biểu mẫu liên quan: BM6.
+Biểu mẫu liên quan: Không có biểu mẫu nghiệp vụ.
 
-- **QĐ15.1** Giao dịch có nội dung không đúng mã thanh toán thì vào hàng chờ của Phòng Tài vụ (TT-07).
-- **QĐ15.2** Phòng Tài vụ gán giao dịch cho một sinh viên và một học kỳ, hoặc đánh dấu bỏ qua.
-- **QĐ15.3** Gán giao dịch thì tạo phiếu thu với số tiền thực nhận. Thời điểm đóng là thời điểm giao dịch ngân
-  hàng, không phải lúc gán, để xác định đúng việc đóng trước hay sau hạn.
+- **QĐ15.1** Giao dịch không nhận ra mã thanh toán, hoặc mã không ứng với sinh viên hay học kỳ nào, thì ở trạng
+  thái chưa khớp để Phòng Tài vụ xem (TT-07).
+- **QĐ15.2** Phòng Tài vụ bỏ qua giao dịch chưa khớp và phải ghi lý do. Hệ thống lưu người bỏ qua và thời điểm.
+- **QĐ15.3** Không có thao tác gán giao dịch cho sinh viên. Khoản tiền cần hoàn hoặc chuyển lại được xử lý ngoài
+  hệ thống.
 
 ### 5.16. YC16 – Lập báo cáo sinh viên chưa đóng học phí
 
@@ -650,8 +651,8 @@ Biểu mẫu liên quan: Không có biểu mẫu nghiệp vụ.
 
 Biểu mẫu liên quan: BM6.
 
-- **QĐ20.1** Nội dung chuyển khoản đúng mã thanh toán (QĐ06.4) thì giao dịch tự khớp với sinh viên và học kỳ.
-  Không khớp thì vào hàng chờ của YC15.
+- **QĐ20.1** Nội dung chuyển khoản đúng mã thanh toán (QĐ06.4) thì giao dịch tự khớp với sinh viên và học kỳ,
+  kể cả khi quá hạn đóng hoặc học kỳ chưa ghi nợ. Không khớp thì ở trạng thái chưa khớp của YC15.
 - **QĐ20.2** Ghi có đúng số tiền thực nhận (TT-06):
   - Thiếu thì sinh viên còn nợ, và mã QR kế tiếp hiện phần còn lại.
   - Thừa thì thành số dư có.
@@ -689,7 +690,7 @@ Biểu mẫu liên quan: Không có biểu mẫu nghiệp vụ.
 
 - **QĐ23.1** Khi một thanh toán làm số tiền còn lại của sinh viên trong học kỳ chuyển từ lớn hơn 0 về 0 hoặc thấp
   hơn, hệ thống gửi một email đóng đủ tới email trong hồ sơ sinh viên (TT-10). Áp cho mọi kênh: thu tại quầy
-  (YC14), gán giao dịch (YC15), chuyển khoản (YC20), đối soát ghi bù (YC21).
+  (YC14), chuyển khoản (YC20), đối soát ghi bù (YC21).
 - **QĐ23.2** Thanh toán tiếp theo khi đã đóng đủ không gửi thêm email. Nếu tính lại học phí (QĐ08.7) làm số tiền
   còn lại lớn hơn 0 trở lại, lần đóng đủ sau sẽ gửi email mới.
 - **QĐ23.3** Email ghi học kỳ, số tiền phải đóng và tổng số tiền đã đóng.
@@ -753,7 +754,7 @@ ký hoặc dòng sổ cái lúc ghi (§10). Sơ đồ luồng dữ liệu của 
 | 1   | Hồ sơ và tài khoản sinh viên, đối tượng ưu tiên, khoá tuyển sinh | X    |              |              |
 | 2   | Mốc thời gian học kỳ, khung giờ đăng ký, giới hạn tín chỉ | X           |              |              |
 | 3   | Thời khoá biểu, lớp học phần, danh sách sinh viên của lớp | X           |              |              |
-| 4   | Bảng phí, đơn giá, tài khoản nhận, thu tiền, gán giao dịch, đối soát, BM7 |  | X       |              |
+| 4   | Bảng phí, đơn giá, tài khoản nhận, thu tiền, bỏ qua giao dịch, đối soát, BM7 |  | X       |              |
 | 5   | Đăng ký học phần, xem phiếu đăng ký, công nợ, phiếu thu |               |              | X (của mình) |
 
 Ngoài bảng phân quyền trên:
@@ -796,7 +797,7 @@ Ngoài bảng phân quyền trên:
 | BM3 – Chương trình học                                 | Tham khảo khi lập thời khoá biểu                          |
 | BM4 – Danh sách môn học mở (thời khoá biểu học kỳ)     | YC11                                                       |
 | BM5 – Phiếu đăng ký học phần                           | YC03, YC04, YC05, YC18, YC22                               |
-| BM6 – Phiếu thu học phí                                | YC07, YC14, YC15, YC20                                     |
+| BM6 – Phiếu thu học phí                                | YC07, YC14, YC20                                           |
 | BM7 – Danh sách sinh viên chưa hoàn thành đóng học phí | YC16                                                       |
 | BB01 – Danh sách sinh viên của lớp học phần            | YC13                                                       |
 | BB02 – Thời khoá biểu tuần                             | YC05                                                       |

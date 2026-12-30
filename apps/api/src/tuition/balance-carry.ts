@@ -7,7 +7,7 @@ type NamedTerm = Term & { academicYear?: AcademicYear }
 /**
  * HP-11: a credit balance becomes a DEBIT in `previous` and a CREDIT in `term`. Returns whether money
  * moved. A finalized form still waiting for its price keeps the credit: that term will be charged
- * later, and `carryAfterLateBilling` moves whatever is left.
+ * later, and `carryToOpenedTerms` moves whatever is left.
  */
 export async function carryBalance(
   db: Db,
@@ -53,13 +53,12 @@ export async function carryBalance(
   return true
 }
 
-/** The carry skipped while `term` waited for its price, replayed through the terms opened since. */
-export async function carryAfterLateBilling(
-  db: Db,
-  term: Term,
-  studentIds: number[],
-): Promise<void> {
-  const [billed, ...opened] = await db.term.findMany({
+/**
+ * HP-11 after the fact: `term` was billed or paid late, so its credit is moved through the terms that
+ * have opened since.
+ */
+export async function carryToOpenedTerms(db: Db, term: Term, studentIds: number[]): Promise<void> {
+  const [late, ...opened] = await db.term.findMany({
     where: {
       OR: [
         { id: term.id },
@@ -72,9 +71,9 @@ export async function carryAfterLateBilling(
     orderBy: { registrationStartAt: 'asc' },
     include: { academicYear: true },
   })
-  if (!billed) return
+  if (!late) return
   for (const studentId of studentIds) {
-    let previous = billed
+    let previous = late
     for (const next of opened) {
       if (!(await carryBalance(db, next, previous, studentId))) break
       previous = next

@@ -526,7 +526,7 @@ export class FinanceReportService {
           key: 'unmatched',
           title: 'Giao dịch chưa khớp',
           count: unmatched,
-          detail: 'Cần Phòng Tài vụ gán thủ công.',
+          detail: 'Không có mã thanh toán hợp lệ. Kiểm tra và bỏ qua kèm lý do.',
           href: '/staff/bank',
         },
         {

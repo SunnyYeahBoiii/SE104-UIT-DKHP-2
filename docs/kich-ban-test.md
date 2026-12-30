@@ -146,11 +146,11 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | F07 | Đăng nhập 24520011 → Học phí kỳ 20261 | Số còn nợ giảm đúng số vừa thu; phiếu mới có trong danh sách phiếu thu | |
 | F08 | **Công nợ sinh viên** (`/staff/debts`): "Mã số sinh viên" = 24520013 → **Xem công nợ** | Sổ cái hiện, chú giải đủ 10 loại dòng; heading có 24520013; có số dư có; **không** có nút Sửa/Xoá/Tạo dòng | |
 | F09 | Xem công nợ 24520005 kỳ 20261 | Sổ cái có liên kết `PT-20261-…` và liên kết "Giao dịch" | |
-| F10 | **Giao dịch ngân hàng** (`/staff/bank`) | Badge trên sidebar = số giao dịch chưa khớp; tab Chưa khớp / Tất cả / Bỏ qua lọc đúng | |
-| F11 | Bấm một giao dịch chưa khớp | Mở drawer: JSON gốc, lịch sử thao tác, gợi ý MSSV | |
-| F12 | Chọn gợi ý MSSV, chọn kỳ 20261 | Xem trước số nợ trước/sau; nếu thừa thì hiện số dư có | |
-| F13 | Bấm gán → xác nhận | Sinh phiếu `PT-…`, giao dịch thành đã khớp, badge giảm 1 | |
-| F14 | Giao dịch khác → bỏ qua | Nút bỏ qua khoá tới khi nhập lý do; lưu xong hiện lý do và lịch sử `BANK_TRANSACTION_IGNORED` | |
+| F10 | **Giao dịch ngân hàng** (`/staff/bank`) | Badge trên sidebar = số giao dịch chưa khớp; tab Lịch sử nhận tiền / Chưa khớp / Bỏ qua lọc đúng | |
+| F11 | Bấm một giao dịch chưa khớp | Mở drawer: JSON gốc, lịch sử thao tác; **không** có chỗ gán cho sinh viên | |
+| F12 | Tab Lịch sử nhận tiền → bấm một giao dịch đã khớp | Dòng trong bảng có MSSV · học kỳ và số phiếu `PT-…`; drawer không có ô nhập lý do bỏ qua | |
+| F13 | Giả lập chuyển khoản trên SePay với mã `HP2452001120261` | Khi SePay gửi webhook tới, giao dịch thành đã khớp dù đã quá hạn đóng; công nợ của 24520011 giảm đúng số tiền, thời điểm đóng là thời điểm ngân hàng báo | |
+| F14 | Giao dịch chưa khớp → bỏ qua | Nút bỏ qua khoá tới khi nhập lý do; lưu xong hiện lý do và lịch sử `BANK_TRANSACTION_IGNORED` | |
 | F15 | **Đối soát** (`/staff/reconciliation`) | Heading "Đối soát", ghi chú "Đối soát chạy tự động hằng ngày… xử lý ngoài hệ thống"; bảng lượt chạy có số đếm và trạng thái "Có lệch"; **không** có nút Chạy/Sửa/Xoá/Ghi bù | |
 | F16 | Bấm ngày 05/01/2027 | "Chi tiết đối soát 05/01/2027": danh sách phiếu ghi bù có link `PT-`; mục chênh lệch có "Lệch số tiền" 1.200.000 đ; chỉ đọc | |
 | F17 | **Phiếu thu** (`/staff/receipts`) | Tổng ghi số phiếu. Lọc học kỳ 20261, kênh Chuyển khoản, khoảng ngày 18/08/2026 → tổng số phiếu và số tiền đổi theo bộ lọc. Có dòng "Không có nút huỷ phiếu thu." | |

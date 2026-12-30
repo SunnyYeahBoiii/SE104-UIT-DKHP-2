@@ -379,13 +379,13 @@ function BankSkeleton() {
     <LoadingRegion label="Đang tải giao dịch…" className={PAGE}>
       <PageHeader
         title="Giao dịch ngân hàng"
-        description="Gán giao dịch chuyển khoản chưa khớp cho sinh viên, hoặc bỏ qua kèm lý do."
+        description="Mọi khoản tiền vào mà SePay báo về. Khoản có mã thanh toán hợp lệ được tự ghi vào tài khoản sinh viên."
       />
       <div className="flex gap-2 overflow-x-auto">
-        {['Chưa khớp', 'Tất cả', 'Bỏ qua'].map((label, index) => (
+        {['Lịch sử nhận tiền', 'Chưa khớp', 'Bỏ qua'].map((label, index) => (
           <span key={label} className={`inline-flex items-center gap-2 ${chipClass(index === 0)}`}>
             {label}
-            {index === 0 ? <Skeleton className="h-5 w-6 rounded-full" /> : null}
+            {index === 1 ? <Skeleton className="h-5 w-6 rounded-full" /> : null}
           </span>
         ))}
       </div>
