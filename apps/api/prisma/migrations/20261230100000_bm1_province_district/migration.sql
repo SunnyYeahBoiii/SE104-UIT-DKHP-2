@@ -162,6 +162,8 @@ INSERT INTO "district" ("code", "name", "province_id", "is_remote") VALUES
   ('099', 'Huyện Tuần Giáo', (SELECT id FROM province WHERE code = 'DB'), false),
   ('094', 'Thành phố Điện Biên Phủ', (SELECT id FROM province WHERE code = 'DB'), false),
   ('095', 'Thị Xã Mường Lay', (SELECT id FROM province WHERE code = 'DB'), false),
+  -- Legacy BM1 code: it must exist before the student backfill below.
+  ('DL-EH', 'Huyện Ea H''leo', (SELECT id FROM province WHERE code = 'DL'), false),
   ('647', 'Huyện Buôn Đôn', (SELECT id FROM province WHERE code = 'DL'), false),
   ('657', 'Huyện Cư Kuin', (SELECT id FROM province WHERE code = 'DL'), false),
   ('558', 'Huyện Đồng Xuân', (SELECT id FROM province WHERE code = 'DL'), false),

@@ -246,10 +246,9 @@ describe('staff monitoring (integration: seeded Postgres + Redis)', () => {
       }
       expect(body.stats.clashes).toBeGreaterThan(0)
       expect(body.todos.some((todo) => todo.type === 'SCHEDULE_CLASH')).toBe(true)
-      expect(body.todos.some((todo) => todo.type === 'MISSING_TIMETABLE')).toBe(true)
-      expect(body.todos.find((todo) => todo.type === 'MISSING_TIMETABLE')?.title).toContain(
-        missingTerm.termCode,
-      )
+      // The seed leaves 20263 without a timetable too, so look for this term among the entries.
+      const missing = body.todos.filter((todo) => todo.type === 'MISSING_TIMETABLE')
+      expect(missing.some((todo) => todo.title.includes(missingTerm.termCode))).toBe(true)
     } finally {
       await prisma.meeting.deleteMany({ where: { id: { in: clashes.map((row) => row.id) } } })
       await prisma.term.delete({ where: { id: missingTerm.id } })

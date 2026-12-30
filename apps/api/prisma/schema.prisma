@@ -158,6 +158,7 @@ model Student {
   takenCourses      TakenCourse[]
 
   @@index([cohortId, trainingSystemId])
+  @@index([hometownDistrictId])
   @@map("student")
 }
 
