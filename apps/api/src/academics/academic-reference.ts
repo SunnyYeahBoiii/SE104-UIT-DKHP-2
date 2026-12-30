@@ -77,6 +77,11 @@ export const academicReference = {
       facultyCode: 'MMTTT',
     },
     {
+      code: 'MMATTT',
+      name: 'Mạng máy tính và An toàn thông tin',
+      facultyCode: 'MMTTT',
+    },
+    {
       code: 'CNTT',
       name: 'Công nghệ thông tin',
       facultyCode: 'KHKT',

@@ -1,5 +1,6 @@
 import { CourseType, PrerequisiteType } from '../../src/generated/prisma/enums'
 import type { Db } from './lib'
+import { uitCourses } from './uit-curricula'
 
 /** HS-09: the catalogue is fixed reference data; only CQUI and CLC appear in the A.7 samples. */
 const TRAINING_SYSTEMS: [code: string, name: string][] = [
@@ -97,6 +98,20 @@ const COURSES: CourseSeed[] = [
   ...theoryWithPractice('SE104', 'Nhập môn công nghệ phần mềm'),
   ...theoryWithPractice('SE100', 'Phương pháp phát triển phần mềm hướng đối tượng'),
   ...theoryWithPractice('SE113', 'Kiểm chứng phần mềm'),
+  ...uitCourses.flatMap(([code, name, theory, practice]): CourseSeed[] => [
+    ...(theory ? [{ code, name, type: CourseType.THEORY, periods: theory * 15 }] : []),
+    ...(practice
+      ? [
+          {
+            code: theory ? `${code}TH` : code,
+            name: theory ? `${name} - Thực hành` : name,
+            type: CourseType.PRACTICE,
+            periods: practice * 30,
+            companion: theory ? code : undefined,
+          },
+        ]
+      : []),
+  ]),
 ]
 
 const EQUIVALENCES = [{ name: 'Nhập môn công nghệ phần mềm', courses: ['SE104', 'SE004'] }]

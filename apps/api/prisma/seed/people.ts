@@ -1,6 +1,7 @@
 import { profileCatalog } from '../../src/students/profile-catalog'
 import { Role } from '../../src/generated/prisma/enums'
 import type { Catalog } from './catalog'
+import { curriculumExamples } from './curricula'
 import { addDays, type Db, must } from './lib'
 import { DEMO, DEMO_NOW, DEV_PASSWORD } from './scenarios'
 
@@ -18,6 +19,9 @@ type StudentSeed = {
   name: string
   cohort: string
   system: string
+  major?: string
+  district?: string
+  gender?: 'FEMALE' | 'MALE'
   groups?: string[]
   email?: string
   mustChangePassword?: boolean
@@ -64,6 +68,36 @@ const STUDENTS: StudentSeed[] = [
     mustChangePassword: true,
   },
 ]
+
+// Profiles covering each non-KTPM major and selected CLC programs.
+const curriculumProfiles = [
+  ['KHMT', 'K19', 'CQUI', '24520101', 'Nguyễn Hà My', 'HN-HK', 'FEMALE'],
+  ['TTDPT', 'K20', 'CQUI', '25520102', 'Trần Minh Châu', 'DNG-HC', 'FEMALE'],
+  ['TTNT', 'K20', 'CQUI', '25520103', 'Lê Hoàng Nam', 'HUE-PV', 'MALE'],
+  ['HTTT', 'K19', 'CQUI', '24520104', 'Phạm Ngọc Anh', 'CT-NK', 'FEMALE'],
+  ['TMDT', 'K18', 'CQUI', '23520105', 'Võ Gia Bảo', 'AG-CT', 'MALE'],
+  ['KTMT', 'K19', 'CQUI', '24520106', 'Đặng Quốc Việt', 'DNA-LT', 'MALE'],
+  ['TKVM', 'K20', 'CQUI', '25520107', 'Bùi Phương Thảo', 'KH-CL', 'FEMALE'],
+  ['MMT', 'K18', 'CQUI', '23520108', 'Hoàng Đức Huy', 'NA-ND', 'MALE'],
+  ['ATTT', 'K19', 'CLC', '24520109', 'Đỗ Thanh Tâm', 'TN-BC', 'FEMALE'],
+  ['CNTT', 'K20', 'CQUI', '25520110', 'Ngô Minh Quân', 'LD-DT', 'MALE'],
+  ['KHDL', 'K20', 'CQUI', '25520111', 'Huỳnh Bảo Trân', 'VL-LH', 'FEMALE'],
+  ['KHMT', 'K20', 'CLC', '25520112', 'Vũ Nhật Minh', 'HP-DS', 'MALE'],
+  ['HTTT', 'K20', 'CLC', '25520113', 'Phan Thùy Linh', 'QNI-VC', 'FEMALE'],
+] as const
+
+for (const [major, cohort, system, code, name, district, gender] of curriculumProfiles) {
+  if (
+    !curriculumExamples.some(
+      (plan) =>
+        plan.majorCode === major && plan.cohortCode === cohort && plan.systemCode === system,
+    ) ||
+    !profileCatalog.districts.some(({ code }) => code === district)
+  ) {
+    throw new Error(`Invalid curriculum demo profile: ${code}`)
+  }
+  STUDENTS.push({ major, cohort, system, code, name, district, gender })
+}
 
 export type StudentInfo = {
   id: number
@@ -143,18 +177,19 @@ export async function seedPeople(db: Db, catalog: Catalog): Promise<People> {
     const student = await db.student.create({
       data: {
         dateOfBirth: new Date(`${2000 + Number(seed.code.slice(0, 2)) - 18}-05-15`),
-        gender: [
-          'Trần Thị Mai',
-          'Hoàng Thị Nhi',
-          'Trịnh Bảo Ngọc',
-          'Đặng Thanh Trang',
-          'Bùi Ngọc Linh',
-        ].includes(seed.name)
-          ? 'FEMALE'
-          : 'MALE',
-        hometownDistrictCode:
-          profileCatalog.districts[groups.includes('DTTS_VUNG_SAU') ? 1 : 0]!.code,
-        majorCode: profileCatalog.majors[0]!.code,
+        gender:
+          seed.gender ??
+          ([
+            'Trần Thị Mai',
+            'Hoàng Thị Nhi',
+            'Trịnh Bảo Ngọc',
+            'Đặng Thanh Trang',
+            'Bùi Ngọc Linh',
+          ].includes(seed.name)
+            ? 'FEMALE'
+            : 'MALE'),
+        hometownDistrictCode: seed.district ?? (groups.includes('DTTS_VUNG_SAU') ? 'D02' : 'D01'),
+        majorCode: seed.major ?? profileCatalog.majors[0]!.code,
         studentCode: seed.code,
         userId: user.id,
         fullName: seed.name,
