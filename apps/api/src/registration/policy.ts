@@ -1,4 +1,5 @@
-import { AttemptType, PrerequisiteType } from '../generated/prisma/enums'
+import { PrerequisiteType } from '../academics/course-catalog'
+import { AttemptType } from '../generated/prisma/enums'
 
 /** DK-10: only the rules owned by our slices, in the order the full rule would check them. */
 export const REGISTRATION_RULES = [

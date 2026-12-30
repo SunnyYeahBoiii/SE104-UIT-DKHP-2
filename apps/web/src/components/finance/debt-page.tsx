@@ -5,6 +5,7 @@ import { useState } from 'react'
 
 import { DebtBody } from '@/components/skeletons/staff'
 import { CustomDropdown } from '@/components/dropdown'
+import { ReceiptDialog } from '@/components/receipt/receipt-dialog'
 import { Banner, Button, Card, cellLinkClass, Input, LoadError, PageHeader } from '@/components/ui'
 import { PHASE_LABELS } from '@/lib/registration'
 import { api, ApiError } from '@/lib/auth'
@@ -23,6 +24,7 @@ export function DebtPage() {
   // Set only when the request itself failed, so the retry repeats that same lookup.
   const [failed, setFailed] = useState<{ code: string; term?: string } | null>(null)
   const [loading, setLoading] = useState(false)
+  const [openReceipt, setOpenReceipt] = useState<string | null>(null)
 
   const load = (code: string, term?: string) => {
     setFailed(null)
@@ -250,12 +252,14 @@ export function DebtPage() {
                             </td>
                             <td data-label="Liên quan" className={TD}>
                               {row.receipt ? (
-                                <Link
+                                <button
+                                  type="button"
+                                  aria-haspopup="dialog"
                                   className={cellLinkClass}
-                                  href={`/staff/receipts?receipt=${encodeURIComponent(row.receipt.number)}`}
+                                  onClick={() => setOpenReceipt(row.receipt!.number)}
                                 >
                                   {row.receipt.number}
-                                </Link>
+                                </button>
                               ) : null}
                               {row.receipt?.bankTransactionId ? (
                                 <Link
@@ -280,6 +284,13 @@ export function DebtPage() {
             </>
           ) : null}
         </>
+      ) : null}
+      {openReceipt ? (
+        <ReceiptDialog
+          key={openReceipt}
+          number={openReceipt}
+          onClose={() => setOpenReceipt(null)}
+        />
       ) : null}
     </div>
   )

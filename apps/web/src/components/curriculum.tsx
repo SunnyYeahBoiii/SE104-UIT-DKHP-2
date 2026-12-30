@@ -1,12 +1,12 @@
 'use client'
 
-import { Plus } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { CustomDropdown, SearchableDropdown } from '@/components/dropdown'
 import { api, ApiError } from '@/lib/auth'
-import { notifyApiError, notifySuccess } from '@/lib/notifications'
-import { Banner, Button, Card, Field, fieldClass, LoadError, Modal } from './ui'
+import { isTemporaryError, notifyApiError, notifySuccess } from '@/lib/notifications'
+import { Banner, Button, Card, ConfirmDialog, Field, fieldClass, LoadError, Modal } from './ui'
 
 type Named = { code: string; name: string }
 type Choice = Named & { id: number }
@@ -26,37 +26,32 @@ type References = {
   systems: Choice[]
   courses: Choice[]
 }
-type View = {
-  curricula: Curriculum[] | null
-  terms: { termCode: string }[]
-  references?: References
-}
+type View = { curricula: Curriculum[]; references: References }
 
 const endpoint = '/academics/curricula'
 const cell = 'px-4 py-3 text-left text-sm'
 const NO_FILTERS = { faculty: '', major: '', cohort: '', system: '' }
-const uniqueByCode = <T extends { code: string }>(items: T[]) => [
-  ...new Map(items.map((item) => [item.code, item])).values(),
-]
+const titleOf = (row: Curriculum) =>
+  `${row.major.name} · ${row.cohort.code} · ${row.trainingSystem.code}`
 const errorMessage = (error: unknown, fallback: string) =>
   error instanceof ApiError ? error.message : fallback
 
 export function CurriculumPanel() {
-  const [termCode, setTermCode] = useState('')
-  const [view, setView] = useState<{ termCode: string; data: View } | null>(null)
+  const [data, setData] = useState<View | null>(null)
   const [filters, setFilters] = useState(NO_FILTERS)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
   const [editing, setEditing] = useState<Curriculum | 'new' | null>(null)
   const [detail, setDetail] = useState<Curriculum | null>(null)
+  const [removing, setRemoving] = useState<Curriculum | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
-    const query = termCode ? `?termCode=${encodeURIComponent(termCode)}` : ''
-    void api<View>(endpoint + query, { signal: controller.signal })
-      .then((data) => {
+    void api<View>(endpoint, { signal: controller.signal })
+      .then((result) => {
         if (controller.signal.aborted) return
-        setView({ termCode, data })
+        setData(result)
         setError('')
       })
       .catch((cause: unknown) => {
@@ -64,9 +59,23 @@ export function CurriculumPanel() {
           setError(errorMessage(cause, 'Không tải được chương trình học.'))
       })
     return () => controller.abort()
-  }, [termCode, revision])
+  }, [revision])
 
-  const data = view?.termCode === termCode ? view.data : undefined
+  async function remove(row: Curriculum) {
+    setDeleting(true)
+    try {
+      await api(`${endpoint}/${row.id}`, { method: 'DELETE' })
+      setRemoving(null)
+      notifySuccess(`Đã xoá chương trình ${titleOf(row)}.`)
+      setRevision((value) => value + 1)
+    } catch (cause) {
+      notifyApiError(cause, () => void remove(row), 'Chưa xoá được chương trình học')
+      if (!isTemporaryError(cause)) setRemoving(null)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   const rows = data?.curricula ?? []
   const references = data?.references
   const chosen = Boolean(filters.faculty && filters.major)
@@ -77,12 +86,10 @@ export function CurriculumPanel() {
       (!filters.cohort || row.cohort.code === filters.cohort) &&
       (!filters.system || row.trainingSystem.code === filters.system),
   )
-  const faculties = uniqueByCode(references?.faculties ?? rows.map((row) => row.faculty))
-  const majors = uniqueByCode(
-    references?.majors ?? rows.map((row) => ({ ...row.major, facultyCode: row.faculty.code })),
-  ).filter((major) => major.facultyCode === filters.faculty)
-  const cohorts = uniqueByCode(references?.cohorts ?? rows.map((row) => row.cohort))
-  const systems = uniqueByCode(references?.systems ?? rows.map((row) => row.trainingSystem))
+  const faculties = references?.faculties ?? []
+  const majors = (references?.majors ?? []).filter((major) => major.facultyCode === filters.faculty)
+  const cohorts = references?.cohorts ?? []
+  const systems = references?.systems ?? []
   const facultyName = faculties.find((item) => item.code === filters.faculty)?.name
   const majorName = majors.find((item) => item.code === filters.major)?.name
 
@@ -94,37 +101,16 @@ export function CurriculumPanel() {
       className="space-y-4"
     >
       <Card className="space-y-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-          <div className="md:w-64">
-            <Field label="Phiên bản chương trình">
-              <CustomDropdown
-                value={termCode}
-                onValueChange={(value) => {
-                  setTermCode(value)
-                  setFilters(NO_FILTERS)
-                  setError('')
-                }}
-              >
-                <option value="">Hiện hành</option>
-                {view?.data.terms.map((term) => (
-                  <option key={term.termCode} value={term.termCode}>
-                    {term.termCode}
-                  </option>
-                ))}
-              </CustomDropdown>
-            </Field>
-          </div>
-          {references ? (
-            <Button onClick={() => setEditing('new')}>
-              <Plus size={16} /> Thêm chương trình
-            </Button>
-          ) : null}
+        <div className="flex justify-end">
+          <Button disabled={!references} onClick={() => setEditing('new')}>
+            <Plus size={16} /> Thêm chương trình
+          </Button>
         </div>
-        <div className="grid gap-3 border-t border-line pt-4 md:grid-cols-2 xl:grid-cols-[2fr_2fr_1fr_1fr]">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[2fr_2fr_1fr_1fr]">
           <Field label="Khoa">
             <CustomDropdown
               value={filters.faculty}
-              disabled={!data?.curricula}
+              disabled={!data}
               onValueChange={(faculty) => setFilters({ ...filters, faculty, major: '' })}
             >
               <option value="">Chọn khoa</option>
@@ -183,8 +169,6 @@ export function CurriculumPanel() {
         <LoadError onRetry={() => setRevision((value) => value + 1)}>{error}</LoadError>
       ) : !data ? (
         <Banner>Đang tải chương trình học…</Banner>
-      ) : data.curricula === null ? (
-        <Banner>Chưa có bản BM3 lưu cho kỳ này.</Banner>
       ) : !chosen ? (
         <Card className="py-10 text-center text-sm text-muted">
           {filters.faculty
@@ -231,11 +215,16 @@ export function CurriculumPanel() {
                           <Button variant="secondary" onClick={() => setDetail(row)}>
                             Xem
                           </Button>
-                          {references ? (
-                            <Button variant="secondary" onClick={() => setEditing(row)}>
-                              Sửa
-                            </Button>
-                          ) : null}
+                          <Button variant="secondary" onClick={() => setEditing(row)}>
+                            Sửa
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            aria-label={`Xoá ${titleOf(row)}`}
+                            onClick={() => setRemoving(row)}
+                          >
+                            <Trash2 size={16} /> Xoá
+                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -251,7 +240,7 @@ export function CurriculumPanel() {
       {detail && (
         <Modal
           label="Chi tiết chương trình"
-          title={`${detail.major.name} · ${detail.cohort.code} · ${detail.trainingSystem.code}`}
+          title={titleOf(detail)}
           onClose={() => setDetail(null)}
           wide
         >
@@ -279,6 +268,16 @@ export function CurriculumPanel() {
           </table>
           {!detail.courses.length && <p className="p-4 text-sm text-muted">Chưa có môn học.</p>}
         </Modal>
+      )}
+      {removing && (
+        <ConfirmDialog
+          title="Xoá chương trình học"
+          message={`Xoá chương trình ${titleOf(removing)} cùng ${removing.courses.length} dòng môn? Không khôi phục được sau khi xoá.`}
+          confirmLabel="Xoá chương trình"
+          busy={deleting}
+          onConfirm={() => void remove(removing)}
+          onCancel={() => setRemoving(null)}
+        />
       )}
       {editing && references && (
         <CurriculumForm

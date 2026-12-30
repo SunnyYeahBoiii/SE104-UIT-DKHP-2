@@ -180,8 +180,8 @@ HP-04, HP-06, ADR-0005.
     trong bảng của học kỳ (`student`, `term_priority_group`).
   - Phiếu đăng ký của sinh viên trong học kỳ và các dòng còn hiệu lực: Lớp, Môn học, Số tín chỉ, Lịch học
     (`registration_form`, `enrollment`).
-  - Môn của lớp: Loại môn, Môn LT đi kèm, Nhóm tương đương, Số tín chỉ của môn mở trong học kỳ (`course`,
-    `offered_course`).
+  - Môn của lớp: Loại môn, Môn LT đi kèm, Nhóm tương đương, Số tín chỉ của môn mở trong học kỳ
+    (`term_course_catalog`, `offered_course`).
   - Lớp: Hệ đào tạo, Lịch học, Sĩ số tối đa, Số đã đăng ký, Lớp lý thuyết cha (`course_section`, `meeting`).
   - Điều kiện tiên quyết của môn. Các lần học trước của sinh viên và điểm học phần, tính cả môn tương đương (dữ liệu
     nền).
@@ -722,8 +722,8 @@ Người dùng: Phòng Đào tạo. Yêu cầu: YC11. Biểu mẫu: BM4. Qui đ�
 - **D1:** Học kỳ.
 - **D2:** Tệp Excel thời khoá biểu theo mẫu của trường. Mỗi dòng gồm: Mã môn, Mã lớp, Tố TC, Thực hành, HTGD, Mã
   giảng viên, Thứ, Tiết, Phòng học, Khoá học, Hệ đào tạo, Sĩ số, NBD, NKT, Cách tuần, Ghi chú, Ngôn ngữ.
-- **D3:** Giai đoạn của Học kỳ (`term`). Danh mục môn học kèm Loại môn, Môn LT đi kèm, Tín chỉ mặc định
-  (`course`). Danh sách mã giảng viên, mã phòng, hệ đào tạo (dữ liệu nền).
+- **D3:** Giai đoạn của Học kỳ (`term`). Danh sách môn học của học kỳ kèm Loại môn, Môn LT đi kèm, Tín chỉ mặc định
+  (`term_course_catalog`). Danh sách mã giảng viên, mã phòng, hệ đào tạo (dữ liệu nền).
 - **D4:** Xoá thời khoá biểu cũ của Học kỳ, rồi lưu thời khoá biểu mới: môn mở kèm Số tín chỉ (`offered_course`),
   lớp học phần và nhóm thực hành kèm Hình thức thực hành (`course_section`), buổi học (`meeting`).
 - **D5:** *Không có*
@@ -976,7 +976,7 @@ Người dùng: Bộ định thời. Yêu cầu: YC17. Qui định: QĐ17.1–Q�
 - **D1:** Thời điểm hiện tại.
 - **D2:** *Không có*
 - **D3:**
-  - Các học kỳ chưa ở giai đoạn Đang học: Loại, Giai đoạn, 5 mốc thời gian, tình trạng chốt danh mục môn học, bảng phí
+  - Các học kỳ chưa ở giai đoạn Đang học: Loại, Giai đoạn, 5 mốc thời gian, tình trạng chốt danh sách môn học, bảng phí
     và đối tượng ưu tiên (`term`, `term_course_catalog`).
   - Danh sách sinh viên có hồ sơ: Khoá, Hệ đào tạo, đối tượng ưu tiên có Tỉ lệ giảm cao nhất.
   - Bảng phí của mọi (Khoá, Hệ đào tạo) (`fee_schedule`).
@@ -998,7 +998,7 @@ Người dùng: Bộ định thời. Yêu cầu: YC17. Qui định: QĐ17.1–Q�
   không chuyển ngược. Nếu không có học kỳ nào cần chuyển đến **B9**
 - **B5:** Mở transaction cho từng học kỳ cần chuyển, cập nhật Giai đoạn với điều kiện Giai đoạn hiện tại vẫn là giai
   đoạn cũ. Nếu không cập nhật được dòng nào (lượt chạy khác đã làm) thì bỏ qua học kỳ đó
-  Học kỳ vào Đăng ký còn phải đã chốt danh mục môn học, bảng phí và đối tượng ưu tiên, nếu chưa thì ở lại Chuẩn bị
+  Học kỳ vào Đăng ký còn phải đã chốt danh sách môn học, bảng phí và đối tượng ưu tiên, nếu chưa thì ở lại Chuẩn bị
 - **B6:** Nếu học kỳ vừa vào Đăng ký và là học kỳ chính: với mỗi sinh viên (D3), ghi nợ học phí cố định theo bảng
   phí của (Khoá, Hệ đào tạo) của sinh viên, kèm dòng Giảm trừ = làm tròn xuống (học phí cố định × Tỉ lệ giảm / 100)
 - **B7:** Nếu học kỳ vừa vào Đăng ký: với mỗi sinh viên có số dư có ở học kỳ trước (D3), ghi cặp dòng chuyển số dư
@@ -1188,7 +1188,7 @@ Người dùng: Bộ định thời. Yêu cầu: YC22. Biểu mẫu: BM5. Qui đ
 - **D3:**
   - Các dòng đăng ký Có điều kiện còn hiệu lực: Sinh viên, Môn, Trạng thái, Giai đoạn của học kỳ (`enrollment`,
     `term`).
-  - Điều kiện Tiên quyết và Học trước của môn, tính cả môn tương đương (`prerequisite`, `course_equivalence`).
+  - Điều kiện Tiên quyết và Học trước của môn, tính cả môn tương đương (`term_course_catalog`).
   - Lần học môn điều kiện của sinh viên và điểm học phần (dữ liệu nền).
   - Dòng đi kèm và các dòng sổ cái Phụ thu, Giảm trừ của dòng, như D3 mục 5.
 - **D4:**

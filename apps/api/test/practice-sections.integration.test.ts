@@ -106,23 +106,16 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
     studentIds = students.map((student) => student.id)
 
     const theory = await prisma.course.create({
-      data: { code, name: 'LT thử nghiệm nhóm', type: 'THEORY', totalPeriods: 45, credits: 3 },
+      data: { code, name: 'LT thử nghiệm nhóm' },
     })
     const practice = await prisma.course.create({
-      data: {
-        code: `${code}TH`,
-        name: 'TH thử nghiệm nhóm',
-        type: 'PRACTICE',
-        totalPeriods: 30,
-        credits: 1,
-        companionTheoryCourseId: theory.id,
-      },
+      data: { code: `${code}TH`, name: 'TH thử nghiệm nhóm' },
     })
     theoryCourseId = theory.id
     practiceCourseId = practice.id
     restoreSnapshot = await addCoursesToFixtureSnapshot(prisma, termId, [
-      theoryCourseId,
-      practiceCourseId,
+      theory,
+      { ...practice, type: 'PRACTICE', credits: 1, companionTheoryCourseId: theory.id },
     ])
     theoryOfferedId = (
       await prisma.offeredCourse.create({ data: { termId, courseId: theory.id, credits: 3 } })

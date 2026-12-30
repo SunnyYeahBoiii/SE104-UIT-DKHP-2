@@ -171,15 +171,15 @@ Phòng Đào tạo thêm và sửa môn trong thẻ **Danh sách môn học**. M
 và dùng mã LT thêm `TH`. Môn TH độc lập dùng mã riêng. Phòng Đào tạo nhập tín chỉ mặc định của
 từng môn, hệ thống tính số tiết theo DT-02. Tín chỉ thực tế của từng kỳ lấy từ BM4.
 
-Danh mục gồm nhóm môn tương đương, điều kiện **Tiên quyết** (phải đạt) và **Học trước** (phải có điểm).
-Hệ thống từ chối điều kiện tạo chu kỳ, kể cả chu kỳ qua các môn tương đương. Phòng Đào tạo chốt
-danh mục của kỳ trong giai đoạn Chuẩn bị. Kỳ chưa chốt tiếp tục ở Chuẩn bị khi tới mốc đăng ký.
-Khi có học kỳ đang trong đợt đăng ký, không thêm, sửa được môn học (DT-18).
-Có thể chọn kỳ để xem bản đã chốt. Danh mục và điều kiện của các kỳ đã chốt được giữ theo ADR-0026.
+Mỗi học kỳ có một danh sách riêng, gồm cả môn tương đương, điều kiện **Tiên quyết** (phải đạt) và
+**Học trước** (phải có điểm). Hệ thống từ chối điều kiện tạo chu kỳ, kể cả chu kỳ qua các môn tương đương.
+Phòng Đào tạo chọn học kỳ, sửa danh sách của kỳ đó và chốt trong giai đoạn Chuẩn bị. Kỳ chưa chốt tiếp tục
+ở Chuẩn bị khi tới mốc đăng ký. Chốt kỳ nào chỉ khoá danh sách của kỳ đó, nên kỳ sau vẫn sửa được trong lúc
+kỳ hiện tại đang đăng ký (DT-18, ADR-0039). Danh sách của kỳ đã chốt vẫn chọn xem được.
 
 ### 3.3. BM3 – Chương trình học
 
-Phòng Đào tạo quản lý chương trình theo ngành, khóa tuyển sinh và hệ đào tạo. Mỗi dòng có môn BM2, học kỳ khuyến nghị và ghi chú. Bản BM3 theo kỳ được lưu cùng lúc chốt BM2 và dùng để tra cứu khi lập kế hoạch mở môn.
+Phòng Đào tạo quản lý chương trình theo ngành, khóa tuyển sinh và hệ đào tạo. Mỗi dòng có môn BM2, học kỳ khuyến nghị và ghi chú. Phòng Đào tạo thêm, sửa, xoá chương trình và dùng để tra cứu khi lập kế hoạch mở môn.
 
 ### 3.4. BM4 – Danh sách môn học mở (thời khoá biểu học kỳ)
 
@@ -635,7 +635,7 @@ Biểu mẫu liên quan: Không có biểu mẫu nghiệp vụ.
   4. Đang học.
 
   Không chuyển ngược. Giai đoạn Kết thúc có trong vòng đời nhưng việc chuyển sang nằm ngoài phạm vi. Học kỳ chỉ vào
-  Đăng ký khi đã chốt danh mục môn học (DT-18), bảng phí (HP-01) và đối tượng ưu tiên (HS-02) của
+  Đăng ký khi đã chốt danh sách môn học (DT-18), bảng phí (HP-01) và đối tượng ưu tiên (HS-02) của
   học kỳ đó.
 
 - **QĐ17.2** Học kỳ chính vào giai đoạn Đăng ký thì mỗi sinh viên có hồ sơ được ghi nợ học phí cố định theo bảng

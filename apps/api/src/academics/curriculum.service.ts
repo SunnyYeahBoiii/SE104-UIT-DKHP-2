@@ -54,7 +54,7 @@ const labels = {
   },
 } satisfies Prisma.CurriculumInclude
 
-export async function readCurricula(db: Prisma.TransactionClient) {
+async function readCurricula(db: Prisma.TransactionClient) {
   const rows = await db.curriculum.findMany({ include: labels, orderBy: { id: 'asc' } })
   return rows.map(({ id, majorCode, cohort, trainingSystem, courses }) => {
     const major = academicReference.majors.find((item) => item.code === majorCode)!
@@ -79,19 +79,7 @@ export async function readCurricula(db: Prisma.TransactionClient) {
 export class CurriculumService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(termCode?: string) {
-    const terms = await this.prisma.term.findMany({
-      orderBy: { registrationStartAt: 'desc' },
-      select: { termCode: true },
-    })
-    if (termCode) {
-      const term = await this.prisma.term.findUnique({
-        where: { termCode },
-        select: { catalogSnapshot: { select: { curricula: true } } },
-      })
-      if (!term) fail('TERM_NOT_FOUND', 'Không tìm thấy học kỳ.', 404)
-      return { terms, curricula: term.catalogSnapshot?.curricula ?? null }
-    }
+  async list() {
     const [curricula, cohorts, systems, courses] = await Promise.all([
       readCurricula(this.prisma),
       this.prisma.cohort.findMany({
@@ -107,7 +95,7 @@ export class CurriculumService {
         orderBy: { code: 'asc' },
       }),
     ])
-    return { terms, curricula, references: { ...academicReference, cohorts, systems, courses } }
+    return { curricula, references: { ...academicReference, cohorts, systems, courses } }
   }
 
   async save(id: number | null, body: unknown, actor: Actor) {
@@ -173,6 +161,30 @@ export class CurriculumService {
         },
       })
       return { id: saved.id }
+    })
+  }
+  /** Nothing points at a curriculum: registration and tuition never read BM3, so any one can go. */
+  async remove(id: number, actor: Actor) {
+    if (!positiveInt(id)) fail('CURRICULUM_NOT_FOUND', 'Không tìm thấy chương trình.', 404)
+    return this.prisma.$transaction(async (tx) => {
+      await lockCourseCatalog(tx)
+      const current = await tx.curriculum.findUnique({ where: { id }, include: { courses: true } })
+      if (!current) fail('CURRICULUM_NOT_FOUND', 'Không tìm thấy chương trình.', 404)
+      const { majorCode, cohortId, trainingSystemId, courses } = current
+      await tx.curriculumCourse.deleteMany({ where: { curriculumId: id } })
+      await tx.curriculum.delete({ where: { id } })
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.userId,
+          requestId: actor.requestId,
+          ip: actor.ip,
+          action: 'curriculum.delete',
+          entityType: 'Curriculum',
+          entityId: String(id),
+          payload: { majorCode, cohortId, trainingSystemId, before: courses, after: null },
+        },
+      })
+      return { id }
     })
   }
 }

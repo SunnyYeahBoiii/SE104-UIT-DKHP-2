@@ -1,15 +1,19 @@
 'use client'
 
+import { Popover } from '@base-ui/react/popover'
 import { LockKeyhole, Pencil, Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { CustomDropdown, SearchableDropdown } from '@/components/dropdown'
+import { CustomDropdown, popupClass, SearchableDropdown } from '@/components/dropdown'
 import { api, ApiError } from '@/lib/auth'
 import { isTemporaryError, notifyApiError, notifySuccess } from '@/lib/notifications'
+import { PHASE_LABELS } from '@/lib/registration'
+import { formatVn } from '@/lib/terms'
 import {
   Banner,
   Button,
   Card,
+  ConfirmDialog,
   Field,
   fieldClass,
   Modal,
@@ -37,11 +41,8 @@ type Course = {
   equivalentCourseIds: number[]
   prerequisites: Prerequisite[]
 }
-type Catalog = {
-  courses: Course[]
-  lockedAt: string | null
-  terms: { code: string; phase: string; lockedAt: string | null; registrationStartAt: string }[]
-}
+type Term = { code: string; phase: string; lockedAt: string | null; registrationStartAt: string }
+type Catalog = { courses: Course[]; term: Term | null; terms: Term[] }
 const EMPTY_COURSE: Course = {
   id: 0,
   code: '',
@@ -57,12 +58,6 @@ const COURSE_TYPE = { THEORY: 'LT', PRACTICE: 'TH' }
 const CONDITION = { REQUIRED_PASS: 'Tiên quyết', REQUIRED_ATTEMPT: 'Học trước' }
 const th = 'px-4 py-3 text-left text-xs font-semibold whitespace-nowrap text-muted'
 const td = 'px-4 py-3 align-top text-sm text-ink'
-const formatDate = (value: string) =>
-  new Date(value).toLocaleString('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    dateStyle: 'short',
-    timeStyle: 'short',
-  })
 
 export function CourseCatalogPage() {
   const [tab, setTab] = useState<'bm3' | 'bm2'>('bm2')
@@ -105,20 +100,29 @@ function EquivalentCodes({ codes }: { codes: string[] }) {
   if (!codes.length) return <>—</>
   if (codes.length <= 3) return <>{codes.join(', ')}</>
   return (
-    <details>
-      <summary className="cursor-pointer text-brand-700">
+    <Popover.Root>
+      <Popover.Trigger className="cursor-pointer text-left text-brand-700">
         {codes.slice(0, 3).join(', ')} · +{codes.length - 3}
-      </summary>
-      <span>{codes.slice(3).join(', ')}</span>
-    </details>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner className="z-50 outline-hidden" sideOffset={4} positionMethod="fixed">
+          <Popover.Popup aria-label="Môn tương đương" className={`${popupClass} w-64 p-3 text-sm`}>
+            {codes.join(', ')}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   )
 }
 
 function CourseCatalogPanel() {
   const [page, setPage] = useState(1)
-  const [termCode, setTermCode] = useState('')
-  const [view, setView] = useState<{ termCode: string; catalog: Catalog } | null>(null)
-  const catalog = view?.termCode === termCode ? view.catalog : null
+  // Empty until staff pick a term: the API then answers with the next term to open.
+  const [selectedTerm, setSelectedTerm] = useState('')
+  const [loaded, setLoaded] = useState<Catalog | null>(null)
+  const termCode = selectedTerm || loaded?.term?.code || ''
+  // While another term loads, the list of the previous one must not show under the new name.
+  const catalog = loaded && (loaded.term?.code ?? '') === termCode ? loaded : null
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
@@ -128,19 +132,19 @@ function CourseCatalogPanel() {
 
   useEffect(() => {
     const controller = new AbortController()
-    const search = termCode ? `?termCode=${encodeURIComponent(termCode)}` : ''
+    const search = selectedTerm ? `?termCode=${encodeURIComponent(selectedTerm)}` : ''
     void api<Catalog>(`/academics/course-catalog${search}`, { signal: controller.signal })
       .then((result) => {
         if (controller.signal.aborted) return
-        setView({ termCode, catalog: result })
+        setLoaded(result)
         setError('')
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return
-        setError(cause instanceof ApiError ? cause.message : 'Không tải được danh mục môn học.')
+        setError(cause instanceof ApiError ? cause.message : 'Không tải được danh sách môn học.')
       })
     return () => controller.abort()
-  }, [termCode, reload])
+  }, [selectedTerm, reload])
 
   async function lock() {
     setLocking(true)
@@ -150,16 +154,16 @@ function CourseCatalogPanel() {
       })
       setReload((version) => version + 1)
       setConfirmLock(false)
-      notifySuccess(`Đã chốt danh mục học kỳ ${termCode}.`)
+      notifySuccess(`Đã chốt danh sách môn học kỳ ${termCode}.`)
     } catch (cause) {
-      notifyApiError(cause, () => void lock(), `Chưa chốt được danh mục học kỳ ${termCode}`)
+      notifyApiError(cause, () => void lock(), `Chưa chốt được danh sách môn học kỳ ${termCode}`)
       if (!isTemporaryError(cause)) setConfirmLock(false)
     } finally {
       setLocking(false)
     }
   }
 
-  const term = catalog?.terms.find((row) => row.code === termCode)
+  const term = catalog?.term ?? null
   const courses = catalog?.courses ?? []
   const byId = new Map(courses.map((course) => [course.id, course]))
   const practiceByTheory = new Map(
@@ -171,13 +175,15 @@ function CourseCatalogPanel() {
   )
   const pages = Math.ceil(rows.length / PAGE_SIZE)
   const currentPage = Math.min(page, pages || 1)
-  const canLock = term?.phase === 'PREPARATION' && !term.lockedAt
-  const canEdit = Boolean(catalog && !catalog.lockedAt && !error)
-  // DT-18: courses are read-only while a term is in Đăng ký or Điều chỉnh.
-  const openTerm = catalog?.terms.find((row) => ['REGISTRATION', 'ADJUSTMENT'].includes(row.phase))
-  const lockReason = openTerm
-    ? `Học kỳ ${openTerm.code} đang trong đợt đăng ký học phần.`
-    : undefined
+  // DT-18/ADR-0039: each term has its own list, so only the selected term decides what is locked.
+  const lockReason = !term
+    ? ''
+    : term.lockedAt
+      ? `Đã chốt danh sách môn học kỳ ${term.code} lúc ${formatVn(term.lockedAt)}.`
+      : term.phase !== 'PREPARATION'
+        ? `Học kỳ ${term.code} đã qua giai đoạn chuẩn bị.`
+        : ''
+  const editableTerm = term && !lockReason ? term : null
 
   return (
     <div className="space-y-4 md:space-y-5">
@@ -189,20 +195,24 @@ function CourseCatalogPanel() {
       >
         <Card className="flex flex-wrap items-end gap-3">
           <div className="w-full sm:w-60">
-            <Field label="Danh mục">
+            <Field label="Học kỳ">
               <CustomDropdown
-                aria-label="Danh mục"
+                aria-label="Học kỳ"
                 value={termCode}
                 onValueChange={(value) => {
-                  setTermCode(value)
+                  setSelectedTerm(value)
                   setPage(1)
                   setError('')
                 }}
               >
-                <option value="">Danh mục hiện hành</option>
-                {view?.catalog.terms.map((item) => (
+                {loaded?.terms.length ? null : (
+                  <option value="">
+                    {error ? 'Chưa tải được' : loaded ? 'Chưa có học kỳ' : 'Đang tải…'}
+                  </option>
+                )}
+                {loaded?.terms.map((item) => (
                   <option key={item.code} value={item.code}>
-                    {item.code} – {item.lockedAt ? 'Đã chốt' : 'Chờ chốt'}
+                    {item.code} · {PHASE_LABELS[item.phase]}
                   </option>
                 ))}
               </CustomDropdown>
@@ -223,49 +233,35 @@ function CourseCatalogPanel() {
             </Field>
           </div>
           <div className="flex flex-wrap gap-2 sm:ml-auto">
-            {canLock && (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setConfirmLock(true)
-                }}
-              >
-                <LockKeyhole size={16} /> Chốt danh mục
+            {editableTerm && (
+              <Button variant="secondary" onClick={() => setConfirmLock(true)}>
+                <LockKeyhole size={16} /> Chốt danh sách môn
               </Button>
             )}
-            {canEdit && (
-              <Button
-                title={lockReason}
-                disabled={Boolean(lockReason)}
-                onClick={() => setEditing(EMPTY_COURSE)}
-              >
-                <Plus size={16} /> Thêm môn
-              </Button>
-            )}
+            <Button
+              title={lockReason || undefined}
+              disabled={!editableTerm}
+              onClick={() => setEditing(EMPTY_COURSE)}
+            >
+              <Plus size={16} /> Thêm môn
+            </Button>
           </div>
         </Card>
-        {canEdit && lockReason && (
+        {lockReason && (
           <Banner>
-            <span data-testid="courses-locked">
-              {lockReason} Chỉ thêm, sửa môn học được sau khi đợt đăng ký kết thúc.
-            </span>
+            <span data-testid="courses-locked">{lockReason} Danh sách của kỳ này chỉ để xem.</span>
           </Banner>
         )}
-        {term?.lockedAt && (
-          <Banner>
-            Đã chốt danh mục kỳ {term.code} lúc {formatDate(term.lockedAt)}.
-          </Banner>
-        )}
-        {canLock && (
+        {editableTerm && (
           <Banner tone="warning">
-            Kỳ {term.code} chờ chốt danh mục để mở đăng ký. Mốc đăng ký là{' '}
-            {formatDate(term.registrationStartAt)}.
+            Kỳ {editableTerm.code} chờ chốt danh sách môn học để mở đăng ký. Mốc đăng ký là{' '}
+            {formatVn(editableTerm.registrationStartAt)}.
           </Banner>
         )}
         {error ? (
           <LoadError onRetry={() => setReload((version) => version + 1)}>{error}</LoadError>
         ) : !catalog ? (
-          <Banner>Đang tải danh mục môn học…</Banner>
+          <Banner>Đang tải danh sách môn học…</Banner>
         ) : (
           <Card flush>
             <div className="overflow-x-auto">
@@ -286,7 +282,7 @@ function CourseCatalogPanel() {
                         {label}
                       </th>
                     ))}
-                    {canEdit && (
+                    {editableTerm && (
                       <th scope="col" className={th}>
                         Thao tác
                       </th>
@@ -329,13 +325,11 @@ function CourseCatalogPanel() {
                               '—'
                             )}
                           </td>
-                          {canEdit && (
+                          {editableTerm && (
                             <td className={td}>
                               <Button
                                 variant="ghost"
                                 aria-label={`Sửa ${course.code}`}
-                                title={lockReason}
-                                disabled={Boolean(lockReason)}
                                 onClick={() => setEditing(course)}
                               >
                                 <Pencil size={16} /> Sửa
@@ -381,7 +375,8 @@ function CourseCatalogPanel() {
       {editing && catalog && (
         <CourseForm
           course={editing}
-          catalog={catalog}
+          termCode={termCode}
+          courses={courses}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null)
@@ -389,27 +384,16 @@ function CourseCatalogPanel() {
           }}
         />
       )}
-      {confirmLock && term && (
-        <Modal
-          label="Chốt danh mục"
-          title={`Chốt danh mục kỳ ${term.code}`}
-          onClose={locking ? undefined : () => setConfirmLock(false)}
-          footer={
-            <>
-              <Button variant="secondary" disabled={locking} onClick={() => setConfirmLock(false)}>
-                Quay lại
-              </Button>
-              <Button loading={locking} onClick={() => void lock()}>
-                Xác nhận chốt
-              </Button>
-            </>
-          }
-        >
-          <p className="text-sm text-ink">
-            Kỳ {term.code} sẽ sử dụng danh mục hiện hành. Các chỉnh sửa tiếp theo sẽ áp dụng cho kỳ
-            tương lai chưa chốt.
-          </p>
-        </Modal>
+      {confirmLock && editableTerm && (
+        <ConfirmDialog
+          title={`Chốt danh sách môn học kỳ ${editableTerm.code}`}
+          message={`Sau khi chốt, không thêm, sửa được môn nào của kỳ ${editableTerm.code}. Không thể bỏ chốt. Các kỳ khác không bị ảnh hưởng.`}
+          confirmLabel="Xác nhận chốt"
+          tone="primary"
+          busy={locking}
+          onConfirm={() => void lock()}
+          onCancel={() => setConfirmLock(false)}
+        />
       )}
     </div>
   )
@@ -417,25 +401,27 @@ function CourseCatalogPanel() {
 
 function CourseForm({
   course,
-  catalog,
+  termCode,
+  courses,
   onClose,
   onSaved,
 }: {
   course: Course
-  catalog: Catalog
+  termCode: string
+  courses: Course[]
   onClose: () => void
   onSaved: () => void
 }) {
   const [form, setForm] = useState(course)
-  const byId = new Map(catalog.courses.map((item) => [item.id, item]))
+  const byId = new Map(courses.map((item) => [item.id, item]))
   const [fields, setFields] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const others = catalog.courses.filter((row) => row.id !== course.id)
+  const others = courses.filter((row) => row.id !== course.id)
   const practice = others.find((row) => row.companionTheoryCourseId === course.id)
   const companion = others.find((row) => row.id === form.companionTheoryCourseId)
   const periodsPerCredit = form.type === 'THEORY' ? 15 : 30
-  const title = course.id ? 'Sửa môn học' : 'Thêm môn học'
+  const title = `${course.id ? 'Sửa' : 'Thêm'} môn học kỳ ${termCode}`
   const fieldError = (field: string) =>
     fields[field] ? (
       <span role="alert" className="block text-sm text-danger-700">
@@ -448,7 +434,7 @@ function CourseForm({
     setError('')
     setSaving(true)
     try {
-      const base = '/academics/course-catalog/courses'
+      const base = `/academics/terms/${encodeURIComponent(termCode)}/courses`
       await api(course.id ? `${base}/${course.id}` : base, {
         method: course.id ? 'PUT' : 'POST',
         body: JSON.stringify({
@@ -456,7 +442,9 @@ function CourseForm({
           totalPeriods: undefined, // the server derives it from the credits
         }),
       })
-      notifySuccess(course.id ? 'Đã cập nhật môn học.' : 'Đã thêm môn học.')
+      notifySuccess(
+        `${course.id ? 'Đã cập nhật' : 'Đã thêm'} môn ${form.code} trong kỳ ${termCode}.`,
+      )
       onSaved()
     } catch (cause) {
       if (cause instanceof ApiError && cause.body.fieldErrors) {

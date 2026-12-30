@@ -116,13 +116,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
     k19AdmissionYear = k19.admissionYear
 
     const course = await prisma.course.create({
-      data: {
-        code: `ZZ${suffix}`,
-        name: 'Môn thử nghiệm đăng ký',
-        type: 'THEORY',
-        totalPeriods: 45,
-        credits: 3,
-      },
+      data: { code: `ZZ${suffix}`, name: 'Môn thử nghiệm đăng ký' },
     })
     testCourseId = course.id
     const offered = await prisma.offeredCourse.create({
@@ -175,6 +169,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
       room: 'TEST',
       weeks: weeks ? weeks.reduce((mask, week) => mask | (1 << (week - 1)), 0) : 0b111111111111111,
     })
+    const extraCourses: Parameters<typeof addCoursesToFixtureSnapshot>[2] = []
     // One course per section: DK-04 (same course) must not mask DK-07/DK-08.
     const addSection = async (
       courseCode: string,
@@ -182,15 +177,10 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
       meetings: MeetingSeed[] = [],
     ): Promise<FixtureSection> => {
       const created = await prisma.course.create({
-        data: {
-          code: courseCode,
-          name: `Môn thử nghiệm ${courseCode}`,
-          type: 'THEORY',
-          totalPeriods: credits * 15,
-          credits,
-        },
+        data: { code: courseCode, name: `Môn thử nghiệm ${courseCode}` },
       })
       extraCourseIds.push(created.id)
+      extraCourses.push({ ...created, credits })
       const offering = await prisma.offeredCourse.create({
         data: { termId, courseId: created.id, credits },
       })
@@ -217,10 +207,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
     clashRaceP = await addSection('CCP', 3, [weekly(4, 1, 3)])
     clashRaceQ = await addSection('CCQ', 3, [weekly(4, 1, 3)])
     overCreditSectionId = overCredit.id
-    restoreSnapshot = await addCoursesToFixtureSnapshot(prisma, termId, [
-      testCourseId,
-      ...extraCourseIds,
-    ])
+    restoreSnapshot = await addCoursesToFixtureSnapshot(prisma, termId, [course, ...extraCourses])
 
     const mains = ['24520001', '24520014', '25520010', '23520003']
     for (const studentCode of mains) {

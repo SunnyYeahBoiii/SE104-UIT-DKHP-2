@@ -1,17 +1,17 @@
 import { HttpException, Injectable } from '@nestjs/common'
 
 import { PrismaService } from '../prisma/prisma.service'
-import { CourseType, PrerequisiteType } from '../generated/prisma/enums'
+import type { Prisma } from '../generated/prisma/client'
 import type { Actor } from './academics.service'
 import {
+  CourseType,
   decodeCatalog,
   lockCatalogTerm,
   lockCourseCatalog,
-  lockEditableCourses,
-  readDraftCatalog,
+  PrerequisiteType,
+  sortCourses,
   type CatalogCourse,
 } from './course-catalog'
-import { readCurricula } from './curriculum.service'
 
 function fail(code: string, message: string, status = 400, field?: string): never {
   throw new HttpException(
@@ -135,49 +135,48 @@ export function assertAcyclic(courses: CatalogCourse[], field: string) {
 export class CourseCatalogService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** The list of one term. Without a code: the next term to open, the one staff are preparing. */
   async list(termCode?: string) {
-    return this.prisma.$transaction(
-      async (tx) => {
-        const terms = await tx.term.findMany({
-          orderBy: { registrationStartAt: 'desc' },
-          select: {
-            termCode: true,
-            phase: true,
-            registrationStartAt: true,
-            catalogSnapshot: { select: { lockedAt: true } },
-          },
-        })
-        const term = termCode ? terms.find((row) => row.termCode === termCode) : undefined
-        if (termCode && !term) fail('TERM_NOT_FOUND', 'Không tìm thấy học kỳ.', 404)
-        const locked = term?.catalogSnapshot
-          ? await tx.termCourseCatalog.findFirstOrThrow({ where: { term: { termCode } } })
-          : null
-        return {
-          ...(locked ? decodeCatalog(locked.snapshot) : await readDraftCatalog(tx)),
-          lockedAt: locked?.lockedAt ?? null,
-          terms: terms.map(({ termCode, phase, registrationStartAt, catalogSnapshot }) => ({
-            code: termCode,
-            phase,
-            registrationStartAt,
-            lockedAt: catalogSnapshot?.lockedAt ?? null,
-          })),
-        }
+    const rows = await this.prisma.term.findMany({
+      orderBy: { termCode: 'desc' },
+      select: {
+        id: true,
+        termCode: true,
+        phase: true,
+        registrationStartAt: true,
+        catalogSnapshot: { select: { lockedAt: true } },
       },
-      { isolationLevel: 'RepeatableRead' },
-    )
+    })
+    const selected = termCode
+      ? rows.find((row) => row.termCode === termCode)
+      : (rows.findLast((row) => row.phase === 'PREPARATION') ?? rows[0])
+    if (termCode && !selected) fail('TERM_NOT_FOUND', 'Không tìm thấy học kỳ.', 404)
+    const toTerm = (row: (typeof rows)[number]) => ({
+      code: row.termCode,
+      phase: row.phase,
+      registrationStartAt: row.registrationStartAt,
+      lockedAt: row.catalogSnapshot?.lockedAt ?? null,
+    })
+    const copy = selected
+      ? await this.prisma.termCourseCatalog.findUniqueOrThrow({ where: { termId: selected.id } })
+      : null
+    return {
+      courses: copy ? decodeCatalog(copy.snapshot).courses : [],
+      term: selected ? toTerm(selected) : null,
+      terms: rows.map(toTerm),
+    }
   }
 
-  async save(id: number | null, body: unknown, actor: Actor) {
+  async save(termCode: string, id: number | null, body: unknown, actor: Actor) {
     const { equivalentCourseIds, prerequisites, ...input } = parseCourse(body)
     if (id !== null && !idIsValid(id)) fail('COURSE_NOT_FOUND', 'Không tìm thấy môn học.', 404)
     return this.prisma.$transaction(async (tx) => {
-      await lockEditableCourses(tx)
-      const draft = await readDraftCatalog(tx)
-      const current = draft.courses.find((course) => course.id === id)
+      const { termId, courses } = await this.editableTerm(tx, termCode)
+      const current = courses.find((course) => course.id === id)
       if (id !== null && !current) fail('COURSE_NOT_FOUND', 'Không tìm thấy môn học.', 404)
-      const companion = draft.courses.find((course) => course.id === input.companionTheoryCourseId)
+      const companion = courses.find((course) => course.id === input.companionTheoryCourseId)
       const practice =
-        current && draft.courses.find((course) => course.companionTheoryCourseId === current.id)
+        current && courses.find((course) => course.companionTheoryCourseId === current.id)
       if (input.companionTheoryCourseId !== null) {
         if (!companion || companion.type !== CourseType.THEORY || companion.id === id)
           fail(
@@ -187,7 +186,7 @@ export class CourseCatalogService {
             'companionTheoryCourseId',
           )
         if (
-          draft.courses.some(
+          courses.some(
             (course) => course.companionTheoryCourseId === companion.id && course.id !== id,
           )
         )
@@ -208,7 +207,7 @@ export class CourseCatalogService {
       if (
         input.type === CourseType.PRACTICE &&
         !companion &&
-        draft.courses.some(
+        courses.some(
           (course) =>
             course.id !== id &&
             course.type === CourseType.THEORY &&
@@ -225,7 +224,7 @@ export class CourseCatalogService {
         fail('COURSE_COMPANION_ALREADY_PAIRED', 'Gỡ cặp LT–TH trước khi đổi loại môn.', 409, 'type')
       const practiceCode = practice && current?.code !== input.code ? `${input.code}TH` : null
       if (
-        draft.courses.some(
+        courses.some(
           (course) =>
             (course.id !== id && course.code === input.code) ||
             (practiceCode !== null && course.id !== practice?.id && course.code === practiceCode),
@@ -233,7 +232,7 @@ export class CourseCatalogService {
       )
         fail('COURSE_CODE_EXISTS', 'Mã môn hoặc mã TH đi kèm đã được sử dụng.', 409, 'code')
 
-      const courseIds = new Set(draft.courses.map((course) => course.id))
+      const courseIds = new Set(courses.map((course) => course.id))
       if (prerequisites.some(({ prerequisiteCourseId }) => prerequisiteCourseId === id))
         fail(
           'COURSE_PREREQUISITE_CYCLE',
@@ -246,7 +245,7 @@ export class CourseCatalogService {
       if (equivalentCourseIds.some((target) => target === id || !courseIds.has(target)))
         fail(
           'INVALID_COURSE_EQUIVALENCE',
-          'Chọn môn khác có trong danh mục.',
+          'Chọn môn khác có trong danh sách của kỳ này.',
           400,
           'equivalentCourseIds',
         )
@@ -262,38 +261,23 @@ export class CourseCatalogService {
                 entry.type === prior.type,
             ),
         )
+      const others = courses
+        .filter((course) => course.id !== id)
+        .map((course) =>
+          practiceCode && course.id === practice?.id ? { ...course, code: practiceCode } : course,
+        )
       assertAcyclic(
-        [
-          ...draft.courses
-            .filter((course) => course.id !== id)
-            .map((course) =>
-              practiceCode && course.id === practice?.id
-                ? { ...course, code: practiceCode }
-                : course,
-            ),
-          proposed,
-        ],
+        [...others, proposed],
         conditionsChanged ? 'prerequisites' : 'equivalentCourseIds',
       )
-      const saved =
-        id === null
-          ? await tx.course.create({ data: input })
-          : await tx.course.update({ where: { id }, data: input })
+      const savedId = await this.saveIdentity(tx, courses, current, input)
       if (practice && practiceCode)
-        await tx.course.update({ where: { id: practice.id }, data: { code: practiceCode } })
-      if (id !== null) await tx.courseEquivalence.deleteMany({ where: { courseId: id } })
-      if (equivalentCourseIds.length)
-        await tx.courseEquivalence.createMany({
-          data: equivalentCourseIds.map((equivalentCourseId) => ({
-            courseId: saved.id,
-            equivalentCourseId,
-          })),
-        })
-      if (id !== null) await tx.prerequisite.deleteMany({ where: { courseId: id } })
-      if (prerequisites.length > 0)
-        await tx.prerequisite.createMany({
-          data: prerequisites.map((prerequisite) => ({ courseId: saved.id, ...prerequisite })),
-        })
+        await this.saveIdentity(tx, courses, practice, { code: practiceCode, name: practice.name })
+      const saved = { ...proposed, id: savedId }
+      await tx.termCourseCatalog.update({
+        where: { termId },
+        data: { snapshot: { courses: sortCourses([...others, saved]) } },
+      })
       await tx.auditLog.create({
         data: {
           actorId: actor.userId,
@@ -303,8 +287,9 @@ export class CourseCatalogService {
           entityType: 'Course',
           entityId: String(saved.id),
           payload: {
+            termCode,
             before: current ?? null,
-            after: { ...proposed, id: saved.id },
+            after: saved,
             companionRename:
               practice && practiceCode
                 ? { id: practice.id, before: practice.code, after: practiceCode }
@@ -316,24 +301,79 @@ export class CourseCatalogService {
     })
   }
 
+  /** DT-18: only the term's own state decides, so an open term never blocks preparing the next one. */
+  private async editableTerm(tx: Prisma.TransactionClient, termCode: string) {
+    await lockCourseCatalog(tx)
+    const term = await tx.term.findUnique({
+      where: { termCode },
+      select: { id: true, phase: true, catalogSnapshot: true },
+    })
+    if (!term) fail('TERM_NOT_FOUND', 'Không tìm thấy học kỳ.', 404)
+    const copy = term.catalogSnapshot!
+    if (copy.lockedAt || term.phase !== 'PREPARATION')
+      fail(
+        'COURSES_LOCKED',
+        `Học kỳ ${termCode} đã chốt danh sách môn học nên không sửa được nữa.`,
+        409,
+      )
+    return { termId: term.id, courses: decodeCatalog(copy.snapshot).courses }
+  }
+
+  /**
+   * The `course` row is one course across all terms: sections, results and curricula point at it. A code
+   * that another term already has is therefore the same course, not a new one.
+   */
+  private async saveIdentity(
+    tx: Prisma.TransactionClient,
+    courses: CatalogCourse[],
+    current: CatalogCourse | undefined,
+    { code, name }: { code: string; name: string },
+  ): Promise<number> {
+    // The code in this term can be older than the one in `course`, so an unchanged code is not written.
+    if (current?.code === code) {
+      await tx.course.update({ where: { id: current.id }, data: { name } })
+      return current.id
+    }
+    const owner = await tx.course.findUnique({ where: { code }, select: { id: true } })
+    if (owner && owner.id !== current?.id) {
+      const known = courses.find((course) => course.id === owner.id)
+      if (current || known)
+        fail(
+          'COURSE_CODE_EXISTS',
+          known
+            ? `Mã ${code} đã dùng cho môn ${known.code} ở học kỳ khác.`
+            : `Mã ${code} đã dùng cho một môn khác ở học kỳ khác.`,
+          409,
+          'code',
+        )
+    }
+    const id = current?.id ?? owner?.id
+    const data = { code, name }
+    const saved = id
+      ? await tx.course.update({ where: { id }, data })
+      : await tx.course.create({ data })
+    return saved.id
+  }
+
   async lock(code: string, actor: Actor) {
     return this.prisma.$transaction(async (tx) => {
       await lockCourseCatalog(tx)
       const term = await tx.term.findUnique({ where: { termCode: code }, select: { id: true } })
       if (!term) fail('TERM_NOT_FOUND', 'Không tìm thấy học kỳ.', 404)
       await lockCatalogTerm(tx, term.id)
-      const { phase, catalogSnapshot } = await tx.term.findUniqueOrThrow({
+      const { phase } = await tx.term.findUniqueOrThrow({
         where: { id: term.id },
-        select: { phase: true, catalogSnapshot: { select: { lockedAt: true } } },
+        select: { phase: true },
       })
-      if (catalogSnapshot) return { termCode: code, lockedAt: catalogSnapshot.lockedAt }
+      const copy = await tx.termCourseCatalog.findUniqueOrThrow({ where: { termId: term.id } })
+      if (copy.lockedAt) return { termCode: code, lockedAt: copy.lockedAt }
       if (phase !== 'PREPARATION')
         fail(
           'COURSE_CATALOG_TERM_NOT_PREPARING',
-          'Chỉ chốt danh mục cho học kỳ đang chuẩn bị.',
+          'Chỉ chốt danh sách môn học cho học kỳ đang chuẩn bị.',
           409,
         )
-      const snapshot = await readDraftCatalog(tx)
+      const snapshot = decodeCatalog(copy.snapshot)
       assertAcyclic(snapshot.courses, 'prerequisites')
       const courses = new Map(snapshot.courses.map((course) => [course.id, course]))
       const sections = await tx.courseSection.findMany({
@@ -359,9 +399,8 @@ export class CourseCatalogService {
           `Sửa thời khoá biểu để khớp cặp LT–TH trước khi chốt: ${inconsistent.map((row) => row.code).join(', ')}.`,
           409,
         )
-      const locked = await tx.termCourseCatalog.create({
-        data: { termId: term.id, snapshot, curricula: await readCurricula(tx) },
-      })
+      const lockedAt = new Date()
+      await tx.termCourseCatalog.update({ where: { termId: term.id }, data: { lockedAt } })
       await tx.auditLog.create({
         data: {
           actorId: actor.userId,
@@ -372,11 +411,11 @@ export class CourseCatalogService {
           entityId: code,
           payload: {
             courseCount: snapshot.courses.length,
-            lockedAt: locked.lockedAt.toISOString(),
+            lockedAt: lockedAt.toISOString(),
           },
         },
       })
-      return { termCode: code, lockedAt: locked.lockedAt }
+      return { termCode: code, lockedAt }
     })
   }
 }

@@ -406,7 +406,7 @@ Các module dưới đây gói nhiều quy tắc sau một giao diện hẹp. Ch
 ### Job định kỳ (ADR-0010)
 
 - Chuyển giai đoạn học kỳ theo mốc, chạy mỗi phút: ghi nợ học phí cố định khi học kỳ chính vào Đăng ký, chuyển số dư
-  có từ học kỳ trước, chốt phiếu khi hết Điều chỉnh. Học kỳ chưa chốt danh mục môn, bảng phí hoặc đối tượng ưu tiên
+  có từ học kỳ trước, chốt phiếu khi hết Điều chỉnh. Học kỳ chưa chốt danh sách môn, bảng phí hoặc đối tượng ưu tiên
   thì ở lại Chuẩn bị và ghi log lý do. Mỗi bước dùng UPDATE có điều kiện trên giai đoạn để không chạy
   hai lần.
 - Đối soát SePay hằng ngày.

@@ -138,7 +138,13 @@ export async function seedTerms(db: Db, catalog: Catalog): Promise<Map<string, T
     }
   }
 
-  // The database copies the table of the previous term into each new one, but the first term has none.
+  // The database copies both tables of the previous term into each new one, but the first has none.
+  const snapshot = { courses: [...catalog.courses.values()] }
+  for (const { id, phase, registrationStartAt } of terms.values())
+    await db.termCourseCatalog.update({
+      where: { termId: id },
+      data: { snapshot, lockedAt: phase === TermPhase.PREPARATION ? null : registrationStartAt },
+    })
   await db.termPriorityGroup.createMany({
     data: [...terms.values()].flatMap((term) =>
       [...catalog.priorityGroups.values()].map(({ id, name, discountRate }) => ({

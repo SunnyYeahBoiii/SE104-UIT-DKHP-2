@@ -50,8 +50,8 @@ export class AcademicsController {
   }
 
   @Get('curricula')
-  listCurricula(@Query('termCode') termCode?: string) {
-    return this.curriculum.list(termCode)
+  listCurricula() {
+    return this.curriculum.list()
   }
 
   @Post('curricula')
@@ -64,19 +64,29 @@ export class AcademicsController {
     return this.curriculum.save(Number(id), body, this.actor(req))
   }
 
+  @Delete('curricula/:id')
+  deleteCurriculum(@Param('id') id: string, @Req() req: AuthRequest) {
+    return this.curriculum.remove(Number(id), this.actor(req))
+  }
+
   @Get('course-catalog')
   listCourses(@Query('termCode') termCode?: string) {
     return this.courseCatalog.list(termCode)
   }
 
-  @Post('course-catalog/courses')
-  createCourse(@Body() body: unknown, @Req() req: AuthRequest) {
-    return this.courseCatalog.save(null, body, this.actor(req))
+  @Post('terms/:code/courses')
+  createCourse(@Param('code') code: string, @Body() body: unknown, @Req() req: AuthRequest) {
+    return this.courseCatalog.save(code, null, body, this.actor(req))
   }
 
-  @Put('course-catalog/courses/:id')
-  updateCourse(@Param('id') id: string, @Body() body: unknown, @Req() req: AuthRequest) {
-    return this.courseCatalog.save(Number(id), body, this.actor(req))
+  @Put('terms/:code/courses/:id')
+  updateCourse(
+    @Param('code') code: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuthRequest,
+  ) {
+    return this.courseCatalog.save(code, Number(id), body, this.actor(req))
   }
 
   @Put('terms/:code/course-catalog')

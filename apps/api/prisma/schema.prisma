@@ -205,36 +205,19 @@ model Room {
 
 // ────────────────────────── Courses ──────────────────────────
 
-enum CourseType {
-  THEORY
-  PRACTICE
-}
-
-/// DT-01/DT-02: one type per course; credits = totalPeriods / 15 (THEORY) or / 30 (PRACTICE).
-/// A course with both parts is two courses (ADR-0002): the PRACTICE course points at its companion
-/// THEORY course, and a THEORY course has at most one PRACTICE course (unique). A standalone
-/// PRACTICE course (e.g. CE119) has no companion and no suffix.
+/// What identifies a course across terms. Its type, periods, credits, LT-TH pair, equivalents and
+/// conditions belong to a term: see TermCourseCatalog (ADR-0039). Code and name hold the latest saved
+/// values, for the curricula, which belong to a cohort and not to a term.
 model Course {
-  id                      Int        @id @default(autoincrement())
-  code                    String     @unique
-  name                    String
-  type                    CourseType
-  totalPeriods            Int        @map("total_periods")
-  credits                 Int
-  companionTheoryCourseId Int?       @unique @map("companion_theory_course_id")
-  createdAt               DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt               DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id        Int      @id @default(autoincrement())
+  code      String   @unique
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  companionTheoryCourse Course?            @relation("CompanionTheory", fields: [companionTheoryCourseId], references: [id])
-  practiceCourse        Course?            @relation("CompanionTheory")
-  equivalents           CourseEquivalence[] @relation("EquivalentFrom")
-  equivalentFor         CourseEquivalence[] @relation("EquivalentTo")
-
-  prerequisites  Prerequisite[]  @relation("PrerequisiteOf")
-  requiredBy     Prerequisite[]  @relation("PrerequisiteFor")
-  offeredCourses OfferedCourse[]
-  enrollments    Enrollment[]
-  takenCourses   TakenCourse[]
+  offeredCourses    OfferedCourse[]
+  enrollments       Enrollment[]
+  takenCourses      TakenCourse[]
   curriculumCourses CurriculumCourse[]
 
   @@map("course")
@@ -263,38 +246,6 @@ model CurriculumCourse {
 
   @@id([curriculumId, courseId])
   @@map("curriculum_course")
-}
-
-/// Direct, directed course substitutions. Do not infer transitive equivalence.
-model CourseEquivalence {
-  courseId           Int    @map("course_id")
-  equivalentCourseId Int    @map("equivalent_course_id")
-  course             Course @relation("EquivalentFrom", fields: [courseId], references: [id], onDelete: Cascade)
-  equivalentCourse   Course @relation("EquivalentTo", fields: [equivalentCourseId], references: [id], onDelete: Cascade)
-
-  @@id([courseId, equivalentCourseId])
-  @@index([equivalentCourseId])
-  @@map("course_equivalence")
-}
-
-enum PrerequisiteType {
-  /// The prerequisite course must be passed.
-  REQUIRED_PASS
-  /// The prerequisite course must have been taken and graded, pass or fail.
-  REQUIRED_ATTEMPT
-}
-
-/// DT-05: the graph must be acyclic; the application checks that on insert.
-model Prerequisite {
-  courseId             Int              @map("course_id")
-  prerequisiteCourseId Int              @map("prerequisite_course_id")
-  type                 PrerequisiteType
-  course               Course           @relation("PrerequisiteOf", fields: [courseId], references: [id], onDelete: Cascade)
-  prerequisiteCourse   Course           @relation("PrerequisiteFor", fields: [prerequisiteCourseId], references: [id])
-
-  @@id([courseId, prerequisiteCourseId])
-  @@index([prerequisiteCourseId])
-  @@map("prerequisite")
 }
 
 // ─────────────────────────── Terms & sections ───────────────────────────
@@ -367,13 +318,14 @@ model Term {
   @@map("term")
 }
 
-/// DT-18: immutable BM2 snapshot for a term. The current catalog stays editable for future terms.
+/// DT-18: the course list (BM2) of one term, as CatalogData JSON. It stays editable while the term is in
+/// PREPARATION and lockedAt is null. A database trigger creates the row with the term, from the list of
+/// the term before it.
 model TermCourseCatalog {
-  termId   Int      @id @map("term_id")
-  lockedAt DateTime @default(now()) @map("locked_at") @db.Timestamptz(3)
+  termId   Int       @id @map("term_id")
+  lockedAt DateTime? @map("locked_at") @db.Timestamptz(3)
   snapshot Json
-  curricula Json?
-  term     Term     @relation(fields: [termId], references: [id], onDelete: Cascade)
+  term     Term      @relation(fields: [termId], references: [id], onDelete: Cascade)
 
   @@map("term_course_catalog")
 }
