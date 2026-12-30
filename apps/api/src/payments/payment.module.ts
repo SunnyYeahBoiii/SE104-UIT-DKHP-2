@@ -7,11 +7,16 @@ import { BankTransactionController } from './bank-transaction.controller'
 import { BankTransactionService } from './bank-transaction.service'
 import { CounterController } from './counter.controller'
 import { PaymentService } from './payment.service'
-import { StudentReceiptController } from './receipt.controller'
+import { StaffReceiptController, StudentReceiptController } from './receipt.controller'
 
 @Module({
   imports: [PrismaModule, TuitionModule, RegistrationModule],
-  controllers: [BankTransactionController, CounterController, StudentReceiptController],
+  controllers: [
+    BankTransactionController,
+    CounterController,
+    StaffReceiptController,
+    StudentReceiptController,
+  ],
   providers: [PaymentService, BankTransactionService],
   exports: [PaymentService],
 })

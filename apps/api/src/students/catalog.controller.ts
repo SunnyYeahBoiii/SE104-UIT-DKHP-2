@@ -1,10 +1,22 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Delete, Req } from '@nestjs/common'
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common'
 
 import { Roles } from '../auth/auth.guard'
 import type { AuthRequest } from '../auth/auth.guard'
 import { Role } from '../generated/prisma/enums'
 import { AcademicCatalogService } from './catalog.service'
-import { cohortInput, priorityGroupInput } from './catalog.validation'
+import { cohortInput, priorityGroupInput, priorityRateInput } from './catalog.validation'
 
 @Controller('academic-catalog')
 @Roles(Role.ACADEMIC_OFFICE)
@@ -12,29 +24,52 @@ export class AcademicCatalogController {
   constructor(private readonly catalog: AcademicCatalogService) {}
 
   @Get()
-  list() {
-    return this.catalog.list()
+  list(@Query('termCode') termCode?: string) {
+    return this.catalog.list(termCode)
   }
 
-  @Post('priority-groups')
+  @Post('terms/:termCode/priority-groups')
   @HttpCode(201)
-  createPriorityGroup(@Body() body: unknown, @Req() req: AuthRequest) {
-    return this.catalog.createPriorityGroup(priorityGroupInput(body), this.catalog.actor(req))
-  }
-
-  @Patch('priority-groups/:id')
-  updatePriorityGroup(@Param('id') id: string, @Body() body: unknown, @Req() req: AuthRequest) {
-    return this.catalog.updatePriorityGroup(
-      Number(id),
+  createPriorityGroup(
+    @Param('termCode') termCode: string,
+    @Body() body: unknown,
+    @Req() req: AuthRequest,
+  ) {
+    return this.catalog.createPriorityGroup(
+      termCode,
       priorityGroupInput(body),
       this.catalog.actor(req),
     )
   }
 
-  @Delete('priority-groups/:id')
+  @Put('terms/:termCode/priority-groups/lock')
+  lockPriorityGroups(@Param('termCode') termCode: string, @Req() req: AuthRequest) {
+    return this.catalog.lockPriorityGroups(termCode, this.catalog.actor(req))
+  }
+
+  @Patch('terms/:termCode/priority-groups/:id')
+  updatePriorityGroup(
+    @Param('termCode') termCode: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuthRequest,
+  ) {
+    return this.catalog.updatePriorityGroup(
+      termCode,
+      Number(id),
+      priorityRateInput(body),
+      this.catalog.actor(req),
+    )
+  }
+
+  @Delete('terms/:termCode/priority-groups/:id')
   @HttpCode(200)
-  deletePriorityGroup(@Param('id') id: string, @Req() req: AuthRequest) {
-    return this.catalog.deletePriorityGroup(Number(id), this.catalog.actor(req))
+  deletePriorityGroup(
+    @Param('termCode') termCode: string,
+    @Param('id') id: string,
+    @Req() req: AuthRequest,
+  ) {
+    return this.catalog.deletePriorityGroup(termCode, Number(id), this.catalog.actor(req))
   }
 
   @Post('cohorts')

@@ -31,7 +31,7 @@ Cột "Mục DFD" ở mục 2 cho biết yêu cầu đã được mô hình hoá
 - **Phòng Đào tạo:** hồ sơ và tài khoản sinh viên, đối tượng ưu tiên, khoá tuyển sinh, mốc thời gian của học kỳ,
   khung giờ đăng ký, giới hạn tín chỉ, thời khoá biểu và lớp học phần.
 - **Phòng Tài vụ:** bảng phí và đơn giá, tài khoản nhận học phí, thu tại quầy, xem và bỏ qua giao dịch chưa
-  khớp, xem đối soát, báo cáo học phí.
+  khớp, báo cáo học phí.
 
 Ngoài ra có ba tác nhân tự động không phải người:
 
@@ -121,7 +121,7 @@ Ngoài ra có ba tác nhân tự động không phải người:
 | 18 | Chốt phiếu đăng ký | Bộ định thời | BM5 | QĐ18 | 23 | Yêu cầu nghiệp vụ tự động (Lưu trữ) |
 | 19 | Nhận giao dịch chuyển khoản | SePay | Không có | QĐ19 | 24 | Yêu cầu hệ thống (Lưu trữ, bảo mật) |
 | 20 | Ghi nhận thanh toán chuyển khoản | Hàng đợi | BM6 | QĐ20 | 25 | Yêu cầu nghiệp vụ tự động (Lưu trữ, tính toán) |
-| 21 | Đối soát giao dịch | Bộ định thời, Phòng Tài vụ (xem) | Không có | QĐ21 | 26 | Yêu cầu nghiệp vụ tự động (Lưu trữ, kiểm tra) |
+| 21 | Đối soát giao dịch | Bộ định thời | Không có | QĐ21 | 26 | Yêu cầu nghiệp vụ tự động (Lưu trữ, kiểm tra) |
 | 22 | Xử lý đăng ký có điều kiện khi có điểm | Bộ định thời | BM5 | QĐ22 | 27 | Yêu cầu nghiệp vụ tự động (Lưu trữ, kiểm tra) |
 | 23 | Gửi email đóng đủ học phí | Hàng đợi | Không có | QĐ23 | 28 | Yêu cầu nghiệp vụ tự động (Kết xuất) |
 
@@ -174,6 +174,7 @@ từng môn, hệ thống tính số tiết theo DT-02. Tín chỉ thực tế c
 Danh mục gồm nhóm môn tương đương, điều kiện **Tiên quyết** (phải đạt) và **Học trước** (phải có điểm).
 Hệ thống từ chối điều kiện tạo chu kỳ, kể cả chu kỳ qua các môn tương đương. Phòng Đào tạo chốt
 danh mục của kỳ trong giai đoạn Chuẩn bị. Kỳ chưa chốt tiếp tục ở Chuẩn bị khi tới mốc đăng ký.
+Khi có học kỳ đang trong đợt đăng ký, không thêm, sửa được môn học (DT-18).
 Có thể chọn kỳ để xem bản đã chốt. Danh mục và điều kiện của các kỳ đã chốt được giữ theo ADR-0026.
 
 ### 3.3. BM3 – Chương trình học
@@ -440,8 +441,11 @@ Biểu mẫu liên quan: BM1 – Hồ sơ sinh viên.
   chọn từ danh mục đối tượng ưu tiên (mục 6).
 - **QĐ08.3** Đối tượng ưu tiên (QĐ1 đề, HS-02):
   - Sinh viên có thể thuộc nhiều đối tượng ưu tiên, ví dụ con liệt sĩ, con thương binh, vùng sâu, vùng xa.
-  - Mỗi đối tượng có một tỉ lệ giảm học phí và một độ ưu tiên.
-  - Đối tượng của sinh viên là đối tượng có độ ưu tiên cao nhất.
+  - Mỗi học kỳ có một bảng đối tượng ưu tiên riêng, gồm tên và tỉ lệ giảm của từng đối tượng. Học kỳ mới chép bảng
+    của học kỳ liền trước.
+  - Học phí của một học kỳ giảm theo đối tượng có tỉ lệ cao nhất của sinh viên trong bảng của học kỳ đó, không cộng
+    dồn (ADR-0037).
+  - Bảng chỉ sửa được khi học kỳ của nó đang Chuẩn bị và chưa chốt. Chốt kỳ nào chỉ khoá bảng của kỳ đó (ADR-0038).
 - **QĐ08.4** Mã số sinh viên là duy nhất. Sinh viên có hồ sơ được coi là đang học; không có trạng thái sinh viên
   (HS-11).
 - **QĐ08.5** Lập hồ sơ thì tạo luôn tài khoản Sinh viên trong cùng giao dịch (HS-13):
@@ -630,7 +634,9 @@ Biểu mẫu liên quan: Không có biểu mẫu nghiệp vụ.
   3. Điều chỉnh.
   4. Đang học.
 
-  Không chuyển ngược. Giai đoạn Kết thúc có trong vòng đời nhưng việc chuyển sang nằm ngoài phạm vi.
+  Không chuyển ngược. Giai đoạn Kết thúc có trong vòng đời nhưng việc chuyển sang nằm ngoài phạm vi. Học kỳ chỉ vào
+  Đăng ký khi đã chốt danh mục môn học (DT-18), bảng phí (HP-01) và đối tượng ưu tiên (HS-02) của
+  học kỳ đó.
 
 - **QĐ17.2** Học kỳ chính vào giai đoạn Đăng ký thì mỗi sinh viên có hồ sơ được ghi nợ học phí cố định theo bảng
   phí của khoá và hệ đào tạo, kèm giảm trừ (HP-01, HP-02, HP-06). Học kỳ hè không có học phí cố định.
@@ -674,8 +680,9 @@ Biểu mẫu liên quan: Không có biểu mẫu nghiệp vụ.
 
 - **QĐ21.1** Hằng ngày, hệ thống so danh sách giao dịch trên SePay với các giao dịch đã lưu (TT-08). Giao dịch bị
   sót được tự ghi bổ sung và xử lý như YC20.
-- **QĐ21.2** Các chỗ lệch còn lại, như giao dịch đã lưu nhưng không có trên SePay hoặc lệch số tiền, được liệt kê
-  để Phòng Tài vụ xem. Không có thao tác sửa; sai sót được xử lý ngoài hệ thống (TT-08, HP-13).
+- **QĐ21.2** Các chỗ lệch còn lại, như giao dịch đã lưu nhưng không có trên SePay hoặc lệch số tiền, được lưu
+  theo từng lượt đối soát. Không có trang xem trên giao diện và không có thao tác sửa; sai sót được xử lý ngoài hệ
+  thống (TT-08, HP-13).
 
 ### 5.22. YC22 – Xử lý đăng ký có điều kiện khi có điểm
 
@@ -714,7 +721,7 @@ ký hoặc dòng sổ cái lúc ghi (§10). Sơ đồ luồng dữ liệu của 
 
 | STT | Nghiệp vụ | Tham số cần thay đổi | Miền giá trị cần thay đổi | Người thay đổi |
 | --- | --- | --- | --- | --- |
-| 1 | Lập hồ sơ sinh viên (QĐ1) | Đối tượng ưu tiên | Thêm, bớt, cập nhật tỉ lệ giảm và độ ưu tiên; không xoá đối tượng đang có sinh viên | Phòng Đào tạo |
+| 1 | Lập hồ sơ sinh viên (QĐ1) | Đối tượng ưu tiên | Thêm, bớt, cập nhật tỉ lệ giảm; không xoá đối tượng đang có sinh viên; mỗi học kỳ một bảng, chốt trước khi mở đăng ký (HS-02) | Phòng Đào tạo |
 | 2 | Nhập môn học mở (QĐ4) | Tín chỉ của môn mở | Khác tín chỉ mặc định của môn, kể cả 0, theo từng học kỳ (qua thời khoá biểu) | Phòng Đào tạo |
 | 3 | Lập phiếu đăng ký (QĐ5) | Đơn giá tín chỉ mặc định | Đơn giá LT, TH (mặc định 27.000đ, 37.000đ) | Phòng Tài vụ |
 | 4 | Lập phiếu đăng ký (QĐ5) | Bảng phí | Học phí cố định, đơn giá LT, TH của từng khoá và hệ | Phòng Tài vụ |
@@ -763,7 +770,7 @@ ký hoặc dòng sổ cái lúc ghi (§10). Sơ đồ luồng dữ liệu của 
 | 1   | Hồ sơ và tài khoản sinh viên, đối tượng ưu tiên, khoá tuyển sinh | X    |              |              |
 | 2   | Mốc thời gian học kỳ, khung giờ đăng ký, giới hạn tín chỉ | X           |              |              |
 | 3   | Thời khoá biểu, lớp học phần, danh sách sinh viên của lớp | X           |              |              |
-| 4   | Bảng phí, đơn giá, tài khoản nhận, thu tiền, bỏ qua giao dịch, đối soát, BM7 |  | X       |              |
+| 4   | Bảng phí, đơn giá, tài khoản nhận, thu tiền, bỏ qua giao dịch, BM7 |  | X       |              |
 | 5   | Đăng ký học phần, xem phiếu đăng ký, công nợ, phiếu thu |               |              | X (của mình) |
 
 Ngoài bảng phân quyền trên:

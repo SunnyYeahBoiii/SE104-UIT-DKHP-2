@@ -136,8 +136,8 @@ tính và không hiển thị bảng điểm (ADR-0018).
     còn lại, để biết chính xác mình nợ bao nhiêu.
 38. Là sinh viên, tôi muốn xem từng dòng tạo nên công nợ (học phí cố định, phụ thu, giảm trừ, các dòng đảo, thanh
     toán, số dư chuyển kỳ), để hiểu vì sao có con số đó.
-39. Là sinh viên thuộc đối tượng ưu tiên, tôi muốn được giảm trừ tự động theo tỉ lệ của đối tượng có độ ưu tiên cao
-    nhất của mình, để không phải làm đơn.
+39. Là sinh viên thuộc đối tượng ưu tiên, tôi muốn được giảm trừ tự động theo tỉ lệ cao nhất trong các đối
+    tượng của mình, để không phải làm đơn.
 40. Là sinh viên, tôi muốn thấy hạn đóng học phí, để đóng đúng hạn.
 41. Là sinh viên còn nợ, tôi muốn quét mã VietQR có sẵn số tài khoản, số tiền còn lại và nội dung chuyển khoản, để
     chuyển tiền không cần gõ tay.
@@ -175,8 +175,9 @@ tính và không hiển thị bảng điểm (ADR-0018).
     làm sinh viên mất lớp.
 58. Là Phòng Đào tạo, tôi muốn chỉ xoá được hồ sơ của sinh viên chưa có phiếu đăng ký và chưa có dòng sổ cái, và xoá
     hồ sơ thì xoá luôn tài khoản, để nhập sai mã thì xoá rồi tạo lại mà không làm mất lịch sử tiền.
-59. Là Phòng Đào tạo, tôi muốn thêm, sửa, xoá đối tượng ưu tiên (tỉ lệ giảm, độ ưu tiên), không xoá được đối tượng
-    đang có sinh viên, và sửa tỉ lệ chỉ áp cho khoản nợ phát sinh sau đó, để giữ đúng công nợ cũ.
+59. Là Phòng Đào tạo, tôi muốn chọn học kỳ rồi thêm, sửa, xoá đối tượng ưu tiên (tỉ lệ giảm) của riêng kỳ đó, không
+    xoá được đối tượng đang có sinh viên, để chuẩn bị kỳ sau trong lúc kỳ này đang đăng ký. Tôi chốt bảng của kỳ đang
+    Chuẩn bị; chốt chỉ khoá kỳ đó để học phí dự kiến không đổi giữa đợt, và kỳ chưa chốt thì chưa mở đăng ký.
 60. Là Phòng Đào tạo, tôi muốn thêm, sửa, xoá khoá tuyển sinh, không xoá được khoá đang có sinh viên, bảng phí hoặc
     khung giờ, để hồ sơ và bảng phí không mất tham chiếu.
 
@@ -254,8 +255,8 @@ tính và không hiển thị bảng điểm (ADR-0018).
     học phí, để kẻ xấu không giả được thanh toán.
 95. Là Phòng Tài vụ, tôi muốn giao dịch có mã đúng tự ghi vào tài khoản sinh viên, còn giao dịch sai hoặc thiếu mã
     nằm ở mục chưa khớp để tôi kiểm tra và bỏ qua kèm lý do, để không có khoản tiền nào bị bỏ sót.
-96. Là Phòng Tài vụ, tôi muốn hệ thống đối soát hằng ngày với SePay, tự ghi bù giao dịch webhook bỏ sót và cho tôi xem
-    các chỗ lệch còn lại, để sổ sách luôn khớp ngân hàng.
+96. Là Phòng Tài vụ, tôi muốn hệ thống đối soát hằng ngày với SePay, tự ghi bù giao dịch webhook bỏ sót, để không
+    khoản chuyển khoản nào bị thiếu trong sổ.
 97. Là Phòng Tài vụ, tôi muốn số dư có của học kỳ trước tự chuyển sang học kỳ sau, để sinh viên đóng thừa được trừ
     đúng.
 98. Là Phòng Tài vụ, tôi muốn mọi dòng sổ cái do hệ thống sinh theo quy tắc, ngoài phiếu thu tại quầy, và không có
@@ -396,7 +397,8 @@ Các module dưới đây gói nhiều quy tắc sau một giao diện hẹp. Ch
   3. Trả 200 ngay.
 - Worker ghi nhận thanh toán theo số thực nhận. Phiếu thu lấy thời điểm giao dịch ngân hàng làm thời điểm đóng.
 - Trạng thái giao dịch: chờ xử lý, đã khớp, chưa khớp, bỏ qua.
-- Đối soát hằng ngày gọi API SePay, tự ghi bù giao dịch bỏ sót, lưu các chỗ lệch còn lại để Phòng Tài vụ xem.
+- Đối soát hằng ngày gọi API SePay, tự ghi bù giao dịch bỏ sót, lưu các chỗ lệch còn lại theo từng lượt chạy. Không có trang
+  xem trên giao diện.
 - **Email đóng đủ (TT-10):** mọi nơi ghi thanh toán (webhook, thu tại quầy, đối soát ghi bù) kiểm tra
   số tiền còn lại trong cùng transaction; nếu chuyển từ > 0 về ≤ 0 thì ghi sự kiện vào outbox. Consumer gửi email tới
   địa chỉ trong hồ sơ. Lỗi giữa lúc gửi và lúc lưu trạng thái có thể gửi trùng một email; chấp nhận được.
@@ -404,7 +406,8 @@ Các module dưới đây gói nhiều quy tắc sau một giao diện hẹp. Ch
 ### Job định kỳ (ADR-0010)
 
 - Chuyển giai đoạn học kỳ theo mốc, chạy mỗi phút: ghi nợ học phí cố định khi học kỳ chính vào Đăng ký, chuyển số dư
-  có từ học kỳ trước, chốt phiếu khi hết Điều chỉnh. Mỗi bước dùng UPDATE có điều kiện trên giai đoạn để không chạy
+  có từ học kỳ trước, chốt phiếu khi hết Điều chỉnh. Học kỳ chưa chốt danh mục môn, bảng phí hoặc đối tượng ưu tiên
+  thì ở lại Chuẩn bị và ghi log lý do. Mỗi bước dùng UPDATE có điều kiện trên giai đoạn để không chạy
   hai lần.
 - Đối soát SePay hằng ngày.
 - Xét lại đăng ký có điều kiện hằng ngày: với mỗi dòng có điều kiện mà điểm môn tiên quyết đã có và là Không đạt,
@@ -432,7 +435,7 @@ Các module dưới đây gói nhiều quy tắc sau một giao diện hẹp. Ch
 
   | # | Tham số | Mặc định | Người đổi |
   |---|---|---|---|
-  | 1 | Đối tượng ưu tiên (tỉ lệ giảm, độ ưu tiên) | theo seed | Phòng Đào tạo |
+  | 1 | Đối tượng ưu tiên (tỉ lệ giảm) | theo seed | Phòng Đào tạo |
   | 2 | Tín chỉ của môn mở | theo thời khoá biểu | Phòng Đào tạo |
   | 3 | Đơn giá tín chỉ LT / TH | 27.000đ / 37.000đ | Phòng Tài vụ |
   | 4 | Bảng phí của (khoá, hệ) | theo seed | Phòng Tài vụ |
@@ -544,9 +547,7 @@ Các module dưới đây gói nhiều quy tắc sau một giao diện hẹp. Ch
 
 1. Ngưỡng Đạt chưa được chốt theo học kỳ, nên đổi cấu hình ngưỡng sẽ có hiệu lực hồi tố lên kết quả hiện hành khi xét
    tiên quyết và hình thức học.
-2. Độ ưu tiên của đối tượng ưu tiên chưa có ràng buộc duy nhất, nên "đối tượng cao nhất" có thể không xác định khi hai
-   đối tượng cùng độ ưu tiên.
-3. Sửa hồ sơ ngoài đợt đăng ký "chỉ áp từ học kỳ sau", nhưng học phí cố định của học kỳ đang học đã ghi nợ theo hồ sơ
+2. Sửa hồ sơ ngoài đợt đăng ký "chỉ áp từ học kỳ sau", nhưng học phí cố định của học kỳ đang học đã ghi nợ theo hồ sơ
    cũ; nếu hồ sơ cũ sai thì phần chênh phải xử lý ngoài hệ thống (HP-13).
 
 ### Liên hệ với các ticket đã có

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { cohortInput, priorityGroupInput } from './catalog.validation'
+import { cohortInput, priorityGroupInput, priorityRateInput } from './catalog.validation'
 
 function errorCode(run: () => unknown): string {
   try {
@@ -13,7 +13,7 @@ function errorCode(run: () => unknown): string {
 }
 
 describe('HS-02: priority group input', () => {
-  const valid = { code: 'TEST', name: 'Đối tượng thử', discountRate: 50, priority: 5 }
+  const valid = { code: 'TEST', name: 'Đối tượng thử', discountRate: 50 }
 
   it('accepts the integer boundaries 0 and 100', () => {
     expect(priorityGroupInput({ ...valid, discountRate: 0 })).toEqual({
@@ -31,11 +31,15 @@ describe('HS-02: priority group input', () => {
     }
   })
 
-  it('requires a name and an integer priority', () => {
+  it('requires a name', () => {
     expect(errorCode(() => priorityGroupInput({ ...valid, name: '  ' }))).toBe('INVALID_REQUEST')
-    for (const priority of [1.5, '5', undefined]) {
-      expect(errorCode(() => priorityGroupInput({ ...valid, priority }))).toBe('INVALID_PRIORITY')
-    }
+  })
+
+  it('ADR-0038: an edit takes the name and rate of one term, never the shared code', () => {
+    expect(priorityRateInput(valid)).toEqual({ name: valid.name, discountRate: 50 })
+    expect(errorCode(() => priorityRateInput({ ...valid, discountRate: 101 }))).toBe(
+      'INVALID_DISCOUNT_RATE',
+    )
   })
 })
 

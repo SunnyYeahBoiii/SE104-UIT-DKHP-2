@@ -113,13 +113,13 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | E01 | Mở **Tổng quan** (`/staff`) | Heading "Tổng quan", dòng thời gian học kỳ, thẻ "Lớp đầy"; việc cần làm có "lớp đã đầy". Cảnh báo thiếu giá dành cho Tài vụ | |
 | E02 | **Sinh viên** → **Thêm sinh viên**: điền MSSV mới, Họ tên, Email, Khoá "K20 · 2025", Hệ "CQUI · Chính quy", **Lưu** | Dialog "Mật khẩu ban đầu" hiện **một lần**; nút **Đóng** bị khoá tới khi tick "Tôi đã lưu" | |
 | E03 | Đăng xuất, đăng nhập bằng MSSV vừa tạo + mật khẩu tạm | Bị chuyển sang "Đặt mật khẩu mới" | |
-| E04 | Đăng nhập lại `pdt.hang`, gõ `24520001` ở ô topbar "Tìm sinh viên theo MSSV" + Enter | Mở `/staff/students/24520001`, heading "Nguyễn Minh An"; hồ sơ BM1 và phiếu đăng ký theo học kỳ hiển thị cùng trang | |
+| E04 | Đăng nhập lại `pdt.hang`, vào **Sinh viên** (`/staff/students`), gõ `24520001` ở ô "Tìm MSSV hoặc họ tên" + Enter | Mở `/staff/students/24520001`, heading "Nguyễn Minh An"; hồ sơ BM1 và phiếu đăng ký theo học kỳ hiển thị cùng trang | |
 | E05 | Ở hồ sơ 24520001, kiểm tra thao tác | Có Sửa hồ sơ và Đặt lại mật khẩu; không có nút Xóa | |
 | E06 | Mở hồ sơ sinh viên tạo ở E02 → **Sửa hồ sơ** | MSSV bị khóa; cập nhật được ngày sinh, giới tính, tỉnh/huyện và khoa/ngành | |
-| E07 | **Đối tượng ưu tiên và khoá** (`/staff/groups`) | Hai tab "Đối tượng ưu tiên" và "Khoá tuyển sinh". Dòng "Con liệt sĩ" có 80%, nút **Xoá** bị khoá | |
-| E08 | Bấm **Sửa** Con liệt sĩ | Có ghi chú "Không hồi tố. Chỉ áp cho khoản nợ phát sinh sau khi lưu." | |
+| E07 | **Đối tượng ưu tiên và khoá** (`/staff/groups`) | Hai tab "Đối tượng ưu tiên" và "Khoá tuyển sinh". Tab đầu có ô **Học kỳ**, mặc định 20263. Dòng "Con liệt sĩ" có 80%. Đổi sang 20262: thông báo "Đã chốt đối tượng ưu tiên học kỳ 20262 lúc…"; **Thêm đối tượng**, **Sửa**, **Xoá** đều bị khoá | |
+| E08 | Kỳ 20263 (chưa chốt): bấm **Sửa** Con liệt sĩ, đổi tỉ lệ thành 75, **Lưu**; đổi ô **Học kỳ** sang 20262 | Ô "Mã" bị khoá; form có ghi chú "Không hồi tố. Chỉ áp cho khoản nợ phát sinh sau khi lưu." Kỳ 20263 hiện 75%, kỳ 20262 vẫn 80%. Nút **Xoá** của Con liệt sĩ bị khoá vì đang có sinh viên | |
 | E09 | Tab Khoá tuyển sinh | Có nút Sửa; không có nút Xóa khóa | |
-| E10 | **Thêm đối tượng**: Mã mới, Tên "Nhóm cảnh báo", Tỉ lệ giảm 30, Độ ưu tiên trùng với nhóm có sẵn (vd 40), **Lưu** | Chỉ **cảnh báo** "Cùng độ ưu tiên…", vẫn lưu được; dòng hiện 30%. Xoá đi được | |
+| E10 | Kỳ 20263, **Thêm đối tượng**: Mã mới, Tên "Nhóm thử", Tỉ lệ giảm 30, **Lưu** | Bảng và form không có "Độ ưu tiên". Lưu được; dòng hiện 30%, nằm dưới các đối tượng có tỉ lệ cao hơn, và không có ở kỳ 20262. Xoá đi được | |
 | E11 | **Thêm khoá**: Mã mới, Năm nhập học 2027 → Lưu; Sửa thành 2028; Xoá | Thêm/sửa/xoá đều được với khoá chưa có sinh viên | |
 | E12 | **Thời khoá biểu và lớp** (`/staff/sections`), kỳ 20263 (Chuẩn bị). Chọn **Nhập thời khoá biểu**, tải `apps/api/test/fixtures/tkb_hk2_2027.xlsx` lên và xác nhận nhập | Ban đầu có 0 môn mở, 0 lớp, 0 buổi học. Sau khi nhập thành công hiện hai tab "Lớp học phần", "Lịch tổng" | |
 | E13 | Tab Lớp học phần → **Thêm lớp**: Mã lớp, Sĩ số tối đa 25, **Thêm buổi học**, **Lưu lớp học phần** | Lớp mới hiện trong bảng. Sửa được. **Sửa** → **Đóng lớp** → xác nhận: lớp vẫn còn trong bảng, có nhãn "Đã đóng" và không còn nút Sửa | |
@@ -127,13 +127,15 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | E15 | Đổi ô **Học kỳ** sang 20262 (đang Đăng ký) → tab Lớp học phần | Thông báo "Từ giai đoạn Đăng ký chỉ sửa được sĩ số và điền giảng viên, phòng còn trống"; **Thêm lớp** bị khoá | |
 | E16 | Kỳ 20262, Sửa lớp CE119.P21.1 | "Mã lớp" bị khoá; "Sĩ số tối đa" và "Giảng viên" sửa được; có nút **Đóng lớp**. Đóng một lớp đang có sinh viên thì lớp chuyển sang mục "Đã huỷ" trên phiếu của sinh viên, kèm lý do | |
 | E17 | **Học kỳ và khung giờ** (`/staff/terms`) | Xem được danh sách học kỳ, giai đoạn, khung giờ đăng ký theo nhóm | |
-| E18 | **Theo dõi đăng ký** (`/staff/registration`) | Có chữ "Cập nhật N giây trước", tự cập nhật | |
+| E18 | **Theo dõi đăng ký** (`/staff/registration`) | Có chữ "Cập nhật N giây trước", tự cập nhật. Bấm mã lớp CE119.P21.1 thì mở form **Sửa lớp** như E16; lưu xong bảng hiện sĩ số mới | |
 | E19 | Bấm lọc **Đã đầy** | Có CS106.P21, không có SE104.P21. Lọc theo hệ = CLC thì CS106.P21 biến mất | |
 | E20 | Lọc **Tất cả**, sửa "Sĩ số CS106.P21" = 0 | Lỗi ngay trong ô: "Không được nhỏ hơn 1" | |
 | E21 | Mở `/staff/sections/SE104.P21?term=20262` (BB01) | Có cột "Hình thức học"; dòng 24520001 ghi "Lần đầu". Bấm **Xuất Excel BB01** tải file `.xlsx` | |
 | E22 | Theo dõi đăng ký, Học kỳ = 20261 → tab **Dưới tín chỉ tối thiểu** | Dòng 24520003 có số tín chỉ 3; xuất Excel được | |
 | E23 | Kỳ 20263 (Chuẩn bị) → **Thêm lớp** LT, nhập **Sĩ số tối thiểu của cụm** | Lưu được. Nhập lớn hơn sĩ số tối đa thì báo lỗi. Form nhóm TH không có ô này; kỳ 20262 ô bị khoá | |
 | E24 | Theo dõi đăng ký kỳ 20262, đồng hồ demo 06/01/2027 | Không có tab "Dưới sĩ số tối thiểu" và không có nút huỷ cụm | |
+| E31 | **Chương trình học** (`/staff/curriculum`) → thẻ **Danh sách môn học** | Kỳ 20262 đang Đăng ký nên có thông báo "Học kỳ 20262 đang trong đợt đăng ký học phần…"; **Thêm môn** và mọi nút **Sửa** bị khoá. Thẻ **Chương trình học** vẫn thêm, sửa được | |
+| E32 | **Đối tượng ưu tiên và khoá**, kỳ 20263 → **Chốt đối tượng ưu tiên** → **Xác nhận chốt** | Trước khi chốt có thông báo "Kỳ 20263 chờ chốt đối tượng ưu tiên để mở đăng ký…". Chốt xong hiện "Đã chốt đối tượng ưu tiên học kỳ 20263.", nút chốt và thông báo chờ biến mất, bảng của kỳ 20263 chỉ để xem. Bản chốt không bỏ được, nên làm ca này sau E08 và E10 | |
 
 Các case sau cần đặt `DKHP_REGISTRATION_NOW=2027-01-10T10:00:00+07:00` rồi khởi động lại API (đã hết Đăng ký, chưa tới
 Điều chỉnh). **Huỷ cụm không hoàn tác được**; seed lại DB sau khi test.
@@ -165,9 +167,7 @@ Các case sau cần đặt `DKHP_REGISTRATION_NOW=2027-01-10T10:00:00+07:00` r�
 | F12 | Tab Lịch sử nhận tiền → bấm một giao dịch đã khớp | Dòng trong bảng có MSSV · học kỳ và số phiếu `PT-…`; drawer không có ô nhập lý do bỏ qua | |
 | F13 | Giả lập chuyển khoản trên SePay với mã `HP2452001120261` | Khi SePay gửi webhook tới, giao dịch thành đã khớp dù đã quá hạn đóng; công nợ của 24520011 giảm đúng số tiền, thời điểm đóng là thời điểm ngân hàng báo | |
 | F14 | Giao dịch chưa khớp → bỏ qua | Nút bỏ qua khoá tới khi nhập lý do; lưu xong hiện lý do và lịch sử `BANK_TRANSACTION_IGNORED` | |
-| F15 | **Đối soát** (`/staff/reconciliation`) | Heading "Đối soát", ghi chú "Đối soát chạy tự động hằng ngày… xử lý ngoài hệ thống"; bảng lượt chạy có số đếm và trạng thái "Có lệch"; **không** có nút Chạy/Sửa/Xoá/Ghi bù | |
-| F16 | Bấm ngày 05/01/2027 | "Chi tiết đối soát 05/01/2027": danh sách phiếu ghi bù có link `PT-`; mục chênh lệch có "Lệch số tiền" 1.200.000 đ; chỉ đọc | |
-| F17 | **Phiếu thu** (`/staff/receipts`) | Tổng ghi số phiếu. Lọc học kỳ 20261, kênh Chuyển khoản, khoảng ngày 18/08/2026 → tổng số phiếu và số tiền đổi theo bộ lọc. Có dòng "Không có nút huỷ phiếu thu." | |
+| F17 | **Phiếu thu** (`/staff/receipts`) | Tổng ghi số phiếu. Lọc học kỳ 20261, kênh Chuyển khoản, khoảng ngày 18/08/2026 → tổng số phiếu và số tiền đổi theo bộ lọc. Có dòng "Không có nút huỷ phiếu thu." Bấm vào một dòng thì mở dialog phiếu thu đó, có dấu "BẢN SAO", nút **In (A5)** và **In (80 mm)**; **Esc** đóng dialog, bộ lọc giữ nguyên | |
 | F18 | **Bảng phí và tham số** (`/staff/fees`) | K19 CQUI có giá LT 27.000 đ và TH 37.000 đ. Kỳ 20262 đã khóa, K20 CLC chờ bảng phí | |
 | F19 | **Thêm bảng phí** | Drawer "Bảng phí", đơn giá LT/TH điền sẵn từ mặc định. Đóng không lưu | |
 | F20 | **Lưu đơn giá mặc định** | Hộp xác nhận "Bảng phí đã có không đổi theo." | |

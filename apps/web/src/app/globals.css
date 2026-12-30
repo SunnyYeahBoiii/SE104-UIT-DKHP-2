@@ -507,6 +507,34 @@ html:has(dialog[open]) {
     max-width: none;
   }
 
+  /* A receipt opened in a dialog prints alone: the page behind it takes no space and nothing clips it. */
+  body:has(dialog[open] .receipt-print)
+    :not(:has(.receipt-print), .receipt-print, .receipt-print *) {
+    display: none !important;
+  }
+
+  dialog[open]:has(.receipt-print) {
+    display: block !important;
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    overflow: visible;
+    box-shadow: none;
+  }
+
+  dialog[open]:has(.receipt-print)::backdrop {
+    display: none;
+  }
+
+  dialog[open] :has(> .receipt-print) {
+    padding: 0;
+    overflow: visible;
+  }
+
   .receipt-80 {
     font-size: 9pt !important;
     background: #fff !important;

@@ -384,7 +384,7 @@ export class RegistrationService {
         cohortId: student.cohort.id,
         trainingSystemId: student.trainingSystem.id,
       })
-      const policy = await this.tuition.discountFor(this.prisma, student.id)
+      const policy = await this.tuition.discountFor(this.prisma, student.id, term.id)
       const lines = form.rows.map((row) => ({
         course: { type: row.courseType },
         credits: row.credits,

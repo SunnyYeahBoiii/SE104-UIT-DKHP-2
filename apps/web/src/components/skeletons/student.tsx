@@ -450,6 +450,42 @@ export function TuitionSkeleton() {
   )
 }
 
+/** The BM6 sheet itself, shared by the student page and the finance dialog. */
+export function ReceiptSheetSkeleton() {
+  return (
+    <>
+      <div className="flex flex-col items-center border-b border-line pb-3">
+        <Skeleton className="mb-2 h-11 w-13.5" />
+        <Line size="base" className="w-72" />
+        <div className="mt-2">
+          <Line size="lg" className="w-56" />
+        </div>
+        <Line className="w-44" />
+        <Line size="xs" className="w-36" />
+      </div>
+      <div className="mt-3 space-y-1 text-sm">
+        {['MSSV', 'Họ tên', 'Khoá', 'Hệ đào tạo', 'Học kỳ', 'Kênh thu', 'Ghi chú'].map((label) => (
+          <div key={label} className="flex justify-between gap-4">
+            <span className="text-muted">{label}</span>
+            <Line className="w-32" />
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 flex flex-col items-center border-t-2 border-line pt-3">
+        <p className="text-xs text-muted uppercase">Số tiền thu</p>
+        <Line size="xl" className="w-36" />
+        <div className="mt-1">
+          <Line className="w-64" />
+        </div>
+      </div>
+      <div className="mt-8 flex justify-between text-xs text-muted">
+        <span>Người nộp tiền</span>
+        <span>Người thu tiền</span>
+      </div>
+    </>
+  )
+}
+
 export function ReceiptSkeleton() {
   return (
     <LoadingRegion label="Đang tải phiếu thu" className="mx-auto max-w-3xl space-y-4">
@@ -464,36 +500,7 @@ export function ReceiptSkeleton() {
         ))}
       </div>
       <Card>
-        <div className="flex flex-col items-center border-b border-line pb-3">
-          <Skeleton className="mb-2 h-11 w-13.5" />
-          <Line size="base" className="w-72" />
-          <div className="mt-2">
-            <Line size="lg" className="w-56" />
-          </div>
-          <Line className="w-44" />
-          <Line size="xs" className="w-36" />
-        </div>
-        <div className="mt-3 space-y-1 text-sm">
-          {['MSSV', 'Họ tên', 'Khoá', 'Hệ đào tạo', 'Học kỳ', 'Kênh thu', 'Ghi chú'].map(
-            (label) => (
-              <div key={label} className="flex justify-between gap-4">
-                <span className="text-muted">{label}</span>
-                <Line className="w-32" />
-              </div>
-            ),
-          )}
-        </div>
-        <div className="mt-4 flex flex-col items-center border-t-2 border-line pt-3">
-          <p className="text-xs text-muted uppercase">Số tiền thu</p>
-          <Line size="xl" className="w-36" />
-          <div className="mt-1">
-            <Line className="w-64" />
-          </div>
-        </div>
-        <div className="mt-8 flex justify-between text-xs text-muted">
-          <span>Người nộp tiền</span>
-          <span>Người thu tiền</span>
-        </div>
+        <ReceiptSheetSkeleton />
       </Card>
     </LoadingRegion>
   )

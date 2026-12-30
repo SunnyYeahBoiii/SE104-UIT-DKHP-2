@@ -14,7 +14,7 @@ export const DEMO = {
   discount80: '24520002',
   /** Conditional SE100 and SE113 while SE104 has no result yet (DK-05). */
   pendingPrerequisite: '24520003',
-  /** Two priority groups; only the higher-priority one (70 %) applies (HS-02). */
+  /** Two priority groups; only the larger rate (70 %) applies (HS-02). */
   twoGroups: '24520004',
   /** Overpaid 500.000 đ in 20261; the credit is carried into 20262 (HP-11). */
   overpaid: '24520005',

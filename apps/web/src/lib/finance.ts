@@ -97,7 +97,7 @@ export type FinanceFilters = {
   terms: FinanceTerm[]
   cohorts: { id: number; code: string; admissionYear: number }[]
   trainingSystems: { id: number; code: string; name: string }[]
-  priorityGroups: { id: number; code: string; name: string; discountRate: number }[]
+  priorityGroups: { id: number; code: string; name: string }[]
   collectors: { id: number; fullName: string }[]
 }
 

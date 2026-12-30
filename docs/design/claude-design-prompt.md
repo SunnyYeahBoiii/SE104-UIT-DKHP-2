@@ -271,8 +271,7 @@ khi khác.
   khẩu cho sinh viên" phải tick mới bật nút "Đóng". Không đóng bằng click nền hay phím Esc.
 - **Điều hướng:**
   - App shell sinh viên: header + bottom tab bar 4 mục.
-  - App shell nhân viên: sidebar trái thu gọn được, top bar có bộ chọn học kỳ, chuyển vai trò, tìm kiếm toàn cục
-    theo MSSV và menu tài khoản.
+  - App shell nhân viên: sidebar trái thu gọn được, top bar có chuyển vai trò và menu tài khoản.
   - Breadcrumb, Tabs, SegmentedControl, Stepper (nhập thời khoá biểu).
 - **Chuyên biệt:**
   - **SectionCard:** thẻ lớp học phần gồm mã lớp, giảng viên (hoặc "Chưa phân công"), lịch, phòng, khoảng ngày
@@ -429,7 +428,7 @@ Những màn hình mọi vai trò cùng đi qua:
 Thị Kim Ngân. Một số lớp "Chưa phân công".
 
 **Đối tượng ưu tiên** (Phòng Đào tạo quản lý): Con liệt sĩ 80% · Dân tộc thiểu số vùng sâu 70% · Con thương binh
-50% · Hộ nghèo 50%. Mỗi đối tượng có độ ưu tiên; Con liệt sĩ cao nhất.
+50% · Hộ nghèo 50%. Sinh viên thuộc nhiều đối tượng thì áp dụng tỉ lệ cao nhất.
 
 **Bảng phí** (Phòng Tài vụ quản lý; đơn giá mặc định LT 27.000 đ, TH 37.000 đ)
 
@@ -449,7 +448,7 @@ học kỳ vào Đăng ký)
 | 24520001 | Nguyễn Minh An | Nhân vật chính. Chưa đóng: còn 15.000.000 đ (hiện QR). Email `24520001@gm.uit.edu.vn` |
 | 24520002 | Trần Thị Mai | Con liệt sĩ, giảm 80%: phải đóng 3.000.000 / 15.000.000 đ |
 | 24520003 | Lê Quốc Khoa | Đăng ký có điều kiện SE100 và SE113 (SE104 đang học ở HK1, chưa có điểm) |
-| 24520004 | Hoàng Thị Nhi | Hai đối tượng ưu tiên, chỉ áp dụng Dân tộc thiểu số vùng sâu 70% (độ ưu tiên cao hơn Con thương binh) |
+| 24520004 | Hoàng Thị Nhi | Hai đối tượng ưu tiên, chỉ áp dụng Dân tộc thiểu số vùng sâu 70% (tỉ lệ cao hơn Con thương binh) |
 | 24520005 | Phạm Đức Long | Đóng thừa 500.000 đ ở HK1, số dư có chuyển sang HK2 khi HK2 vào Đăng ký |
 | 24520009 | Võ Gia Huy | Đã Đạt IT002TH, học lại riêng IT002 (LT): phụ thu 3 tín chỉ × 27.000 = 81.000 đ. Đã huỷ IT002.P21 rồi đăng ký IT002.P22 |
 | 24520010 | Trịnh Bảo Ngọc | Học lại IT003 ở học kỳ hè: không có học phí cố định, mọi dòng đều có phụ thu |
@@ -870,7 +869,7 @@ từng học kỳ.
 
 ### C.3 Sơ đồ trang
 
-Sidebar nhóm theo việc. Top bar có bộ chọn học kỳ, ô tìm MSSV toàn cục, chuyển vai trò, menu tài khoản.
+Sidebar nhóm theo việc. Top bar có chuyển vai trò, menu tài khoản.
 
 | Nhóm | Trang | Route dự kiến |
 |---|---|---|
@@ -955,10 +954,11 @@ khẩu ở lần đăng nhập tới." → OneTimeSecretDialog.
 
 Hai tab.
 
-- **Đối tượng ưu tiên:** bảng gồm tên, tỉ lệ giảm, độ ưu tiên, số sinh viên đang thuộc.
+- **Đối tượng ưu tiên:** ô chọn Học kỳ ở đầu trang, mỗi kỳ một bảng gồm tên, tỉ lệ giảm, số sinh viên đang thuộc.
   - Thêm, sửa trong drawer. Sửa tỉ lệ: ghi chú "Không hồi tố. Chỉ áp cho khoản nợ phát sinh sau khi lưu."
   - Xoá bị khoá khi còn sinh viên thuộc đối tượng, tooltip nêu số sinh viên.
-  - Hai đối tượng cùng độ ưu tiên: cảnh báo warning (không chặn).
+  - Nút "Chốt đối tượng ưu tiên" khi kỳ đang chọn ở Chuẩn bị và chưa chốt, có hộp xác nhận. Kỳ đã chốt hoặc đã qua
+    Chuẩn bị thì bảng chỉ đọc kèm thông báo lý do; các kỳ khác không bị ảnh hưởng.
 - **Khoá tuyển sinh:** bảng gồm tên khoá, năm nhập học, số sinh viên, số bảng phí, số khung giờ.
   - Thêm, sửa trong drawer.
   - Xoá bị khoá khi khoá có sinh viên, bảng phí hoặc khung giờ.
@@ -1056,6 +1056,7 @@ giá trị cũ."
 - Bảng lớp tự cập nhật: mã lớp, môn, hệ, giảng viên, `đã đăng ký / sĩ số` kèm thanh đầy.
 - Lọc: Đã đầy, ≥ 90%, < 10 sinh viên, theo môn, theo hệ.
 - Sửa sĩ số trực tiếp trong ô (không nhỏ hơn số đã đăng ký; báo lỗi tại ô nếu nhỏ hơn).
+- Bấm mã lớp để mở form sửa lớp, cùng form và quy tắc theo giai đoạn với màn Thời khoá biểu và lớp.
 - Biểu đồ nhỏ số dòng đăng ký theo phút trong khung giờ hiện tại.
 - Chỉ báo "Cập nhật 3 giây trước".
 - Sau khi chốt phiếu: tab "Dưới tín chỉ tối thiểu" gồm MSSV, họ tên, khoá, tổng tín chỉ, nút "Xuất Excel".
@@ -1156,7 +1157,7 @@ Có hai người dùng chính:
 Sidebar: **Tổng quan · Thu tại quầy · Công nợ sinh viên · Giao dịch ngân hàng · Đối soát · Phiếu thu · Bảng phí
 và tham số · Báo cáo công nợ (BM7)**.
 
-Top bar: bộ chọn học kỳ, ô tìm MSSV toàn cục, chuyển vai trò, menu tài khoản. Mục "Giao dịch ngân hàng" có badge
+Top bar: chuyển vai trò, menu tài khoản. Mục "Giao dịch ngân hàng" có badge
 số giao dịch chưa khớp.
 
 | Trang | Route dự kiến |

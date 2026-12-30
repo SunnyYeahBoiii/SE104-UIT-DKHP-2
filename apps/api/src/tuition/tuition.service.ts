@@ -13,7 +13,8 @@ import {
   type Term,
 } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import { activeLines, bestPolicy, lockedRates, pricedLines, quote } from './credit-pricing'
+import { activeLines, lockedRates, pricedLines, quote } from './credit-pricing'
+import { policyIn, readPriorityTable } from './priority-groups'
 import { recalculationReason, recalculationGroupOf, type ProfileFacts } from './recalculation'
 
 type Db = Prisma.TransactionClient | PrismaService
@@ -213,13 +214,17 @@ export class TuitionService {
     private readonly accounts: ReceivingAccountService,
   ) {}
 
-  /** HS-02: the largest discount applies, with priority breaking ties. The rate is frozen on the ledger row at posting. */
-  async discountFor(db: Db, studentId: number): Promise<{ rate: number; name: string } | null> {
-    const links = await db.studentPriorityGroup.findMany({
-      where: { studentId },
-      include: { priorityGroup: true },
-    })
-    return bestPolicy(links.map((link) => link.priorityGroup))
+  /** HS-02: of the student's groups, the one with the largest rate in the table of this term. */
+  async discountFor(
+    db: Db,
+    studentId: number,
+    termId: number,
+  ): Promise<{ rate: number; name: string } | null> {
+    const links = await db.studentPriorityGroup.findMany({ where: { studentId } })
+    return policyIn(
+      await readPriorityTable(db, termId),
+      links.map((link) => link.priorityGroupId),
+    )
   }
 
   /** HP-05: reversals are new rows; retries never add a second pair. Safe for manual and automatic cancels. */
@@ -315,7 +320,7 @@ export class TuitionService {
       include: {
         cohort: true,
         trainingSystem: true,
-        priorityGroups: { include: { priorityGroup: true } },
+        priorityGroups: true,
       },
     })
     if (!student)
@@ -328,9 +333,6 @@ export class TuitionService {
     const reason = recalculationReason(this.currentFacts(student), facts)
     if (!reason) return base
 
-    const groups = await this.prisma.priorityGroup.findMany({
-      where: { id: { in: draft.priorityGroupIds } },
-    })
     const terms = await this.prisma.term.findMany({
       where: { phase: { in: ['REGISTRATION', 'ADJUSTMENT'] } },
     })
@@ -343,11 +345,12 @@ export class TuitionService {
       const lines = pricedLines(await readTermCatalog(this.prisma, term.id), form.enrollments)
       const before = await lockedRates(this.prisma, term.id, student)
       const after = await lockedRates(this.prisma, term.id, draft)
-      const row = (rates: typeof before, policy: ReturnType<typeof bestPolicy>) => {
+      const priorities = await readPriorityTable(this.prisma, term.id)
+      const row = (rates: typeof before, groupIds: number[]) => {
         const price = quote(
           lines,
           rates ?? { theoryCreditRate: 0n, practiceCreditRate: 0n },
-          policy?.rate ?? 0,
+          policyIn(priorities, groupIds)?.rate ?? 0,
         )
         return {
           theoryAmount: price.theory * Number(rates?.theoryCreditRate ?? 0),
@@ -361,8 +364,11 @@ export class TuitionService {
         termName: termName(term),
         phase: term.phase,
         reason,
-        before: row(before, bestPolicy(student.priorityGroups.map((link) => link.priorityGroup))),
-        after: row(after, bestPolicy(groups)),
+        before: row(
+          before,
+          student.priorityGroups.map((link) => link.priorityGroupId),
+        ),
+        after: row(after, draft.priorityGroupIds),
         waitingBefore: !before,
         waitingAfter: !after,
       })
@@ -402,7 +408,7 @@ export class TuitionService {
         cohort: true,
         trainingSystem: true,
         user: { select: { email: true } },
-        priorityGroups: { include: { priorityGroup: true } },
+        priorityGroups: true,
       },
     })
     if (!student)
@@ -472,12 +478,16 @@ export class TuitionService {
     const open = term.phase === 'REGISTRATION' || term.phase === 'ADJUSTMENT'
     const rates = open ? await lockedRates(this.prisma, term.id, student) : null
     const pending = open ? !rates : Boolean(term.feeLockedAt && form?.finalizedAt && !form.billedAt)
+    const current = policyIn(
+      await readPriorityTable(this.prisma, term.id),
+      student.priorityGroups.map((link) => link.priorityGroupId),
+    )
     const priority = open
-      ? bestPolicy(student.priorityGroups.map((link) => link.priorityGroup))
+      ? current
       : form?.billingDiscountRate
         ? { rate: form.billingDiscountRate, name: form.billingDiscountName ?? '' }
         : !term.feeLockedAt && chosen.bm7.discountAmount > 0
-          ? bestPolicy(student.priorityGroups.map((link) => link.priorityGroup))
+          ? current
           : null
     const price = rates
       ? quote(pricedLines(catalog, form?.enrollments ?? []), rates, priority?.rate ?? 0)

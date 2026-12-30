@@ -38,15 +38,6 @@ export const RECEIPT_COLUMNS: SkeletonColumn[] = [
   { label: 'Người thu', width: 7 },
 ]
 
-export const RECONCILIATION_COLUMNS: SkeletonColumn[] = [
-  { label: 'Ngày', width: 6, cell: 'title', kind: 'link' },
-  { label: 'Giao dịch ngân hàng', width: 2, right: true },
-  { label: 'Giao dịch hệ thống', width: 2, right: true },
-  { label: 'Đã tự ghi bù', width: 2, right: true },
-  { label: 'Lệch còn lại', width: 2, right: true },
-  { label: 'Trạng thái', width: 5, kind: 'pill' },
-]
-
 export const BANK_COLUMNS: SkeletonColumn[] = [
   { label: 'Thời điểm ngân hàng', width: 7 },
   { label: 'Số tiền', width: 6, cell: 'title', right: true },
@@ -108,7 +99,6 @@ export const COHORT_COLUMNS: SkeletonColumn[] = [
 export const GROUP_COLUMNS: SkeletonColumn[] = [
   { label: 'Tên đối tượng', width: 11, cell: 'title' },
   { label: 'Tỉ lệ giảm', width: 3 },
-  { label: 'Độ ưu tiên', width: 2 },
   { label: 'Số sinh viên đang thuộc', width: 2 },
   { label: 'Thao tác', width: 9, cell: 'actions', kind: 'button' },
 ]
@@ -320,57 +310,6 @@ function ReceiptsSkeleton() {
         <TableSkeleton columns={RECEIPT_COLUMNS} rows={10} minWidth="md:min-w-[920px]" />
       </Card>
     </LoadingRegion>
-  )
-}
-
-function ReconciliationSkeleton() {
-  return (
-    <LoadingRegion label="Đang tải danh sách đối soát…" className="space-y-4">
-      <PageHeader title="Đối soát" />
-      <Skeleton className="h-10 w-full rounded-sm md:h-11" />
-      <Card flush>
-        <TableSkeleton columns={RECONCILIATION_COLUMNS} minWidth="md:min-w-[800px]" />
-      </Card>
-    </LoadingRegion>
-  )
-}
-
-export function ReconciliationDetailBody() {
-  return (
-    <LoadingRegion label="Đang tải chi tiết đối soát…" className="space-y-4">
-      <Card>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-          {['Ngân hàng', 'Hệ thống', 'Tự ghi bù', 'Lệch còn lại', 'Trạng thái'].map((label) => (
-            <div key={label} className="rounded-sm border border-line p-3">
-              <p className="text-xs text-muted">{label}</p>
-              <Line size="lg" className="w-12" />
-            </div>
-          ))}
-        </div>
-      </Card>
-      {times(2).map((item) => (
-        <Card key={item}>
-          <div className="mb-3">
-            <Line size="lg" className="w-40" />
-          </div>
-          <div className="space-y-2 rounded-md border border-line p-3">
-            {times(3).map((row) => (
-              <Line key={row} className={row === 2 ? 'w-2/3' : 'w-full'} />
-            ))}
-          </div>
-        </Card>
-      ))}
-    </LoadingRegion>
-  )
-}
-
-function ReconciliationDetailSkeleton() {
-  return (
-    <div className="space-y-4">
-      <PageHeader title="Chi tiết đối soát" actions={<ButtonSkeleton className="w-56" />} />
-      <Skeleton className="h-10 w-full rounded-sm md:h-11" />
-      <ReconciliationDetailBody />
-    </div>
   )
 }
 
@@ -767,8 +706,13 @@ function CatalogSkeleton() {
     <LoadingRegion label="Đang tải danh mục…" className={PAGE}>
       <PageHeader
         title="Đối tượng ưu tiên và khoá"
-        description="Phòng Đào tạo quản lý danh mục dùng để tính học phí và mở đăng ký."
-        actions={<ButtonSkeleton className="w-40" />}
+        description="Đối tượng ưu tiên lưu theo kỳ, khoá tuyển sinh dùng chung."
+        actions={
+          <>
+            <ButtonSkeleton className="w-48" />
+            <ButtonSkeleton className="w-40" />
+          </>
+        }
       />
       <Card flush>
         <div className={`${tabListClass} md:px-2`}>
@@ -922,7 +866,6 @@ const SECTIONS: Record<string, () => ReactNode> = {
   fees: FinanceSettingsSkeleton,
   groups: CatalogSkeleton,
   receipts: ReceiptsSkeleton,
-  reconciliation: ReconciliationSkeleton,
   registration: MonitorSkeleton,
   sections: TimetableSkeleton,
   students: StudentListSkeleton,
@@ -930,7 +873,6 @@ const SECTIONS: Record<string, () => ReactNode> = {
 }
 
 const DETAILS: Record<string, () => ReactNode> = {
-  reconciliation: ReconciliationDetailSkeleton,
   sections: RosterSkeleton,
   students: StudentDetailSkeleton,
   terms: TermsSkeleton,

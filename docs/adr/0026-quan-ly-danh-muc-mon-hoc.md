@@ -19,6 +19,9 @@ Thay đổi danh mục hiện hành áp dụng cho các kỳ tương lai chưa c
 mục tại thời điểm migration làm bản chốt cho các kỳ đã qua Chuẩn bị. Dữ liệu trước thời điểm đó
 được giới hạn ở những giá trị đang có trong hệ thống.
 
+Khi có kỳ đang ở **Đăng ký** hoặc **Điều chỉnh**, API và giao diện không cho thêm, sửa môn học. Đối tượng ưu
+tiên lưu riêng theo kỳ nên chỉ khoá theo từng kỳ ([ADR-0038](./0038-chot-doi-tuong-uu-tien-truoc-dang-ky.md)). Việc chốt danh mục cho kỳ đang Chuẩn bị và việc sửa chương trình học vẫn thực hiện được.
+
 ## Môn tương đương theo danh mục UIT
 
 Một dòng `course_equivalence` có hai khóa ngoại đến `course`. Khi A khai báo B là môn tương đương,

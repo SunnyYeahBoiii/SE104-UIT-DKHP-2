@@ -208,13 +208,23 @@ describe('term phase job (integration: Postgres dkhp_w43, moving fake clock)', (
       expect((await service.advance({ termId })).transitions).toEqual([])
       expect(warn).toHaveBeenCalledTimes(1)
       expect(warn.mock.calls[0]?.[0]).toContain('chưa chốt danh mục môn học BM2')
+      expect(warn.mock.calls[0]?.[0]).toContain('chưa chốt đối tượng ưu tiên')
+
+      // ADR-0038: BM2 and the fees are locked, but the priority groups alone still hold the term back.
+      await prisma.termCourseCatalog.create({
+        data: { termId, snapshot: await readDraftCatalog(prisma) },
+      })
+      expect((await service.advance({ termId })).transitions).toEqual([])
+      expect(warn).toHaveBeenCalledTimes(2)
+      expect(warn.mock.calls[1]?.[0]).toContain('chưa mở được: chưa chốt đối tượng ưu tiên.')
     } finally {
       warn.mockRestore()
     }
     expect(await phase()).toBe('PREPARATION')
     expect(hookCalls).toHaveLength(0)
-    await prisma.termCourseCatalog.create({
-      data: { termId, snapshot: await readDraftCatalog(prisma) },
+    await prisma.term.update({
+      where: { id: termId },
+      data: { priorityGroupsLockedAt: clock.now() },
     })
     const result = await service.advance({ termId })
     expect(result.transitions).toEqual([{ termCode, from: 'PREPARATION', to: 'REGISTRATION' }])

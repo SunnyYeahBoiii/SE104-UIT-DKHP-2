@@ -12,6 +12,7 @@ import {
   Role,
 } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { policyIn, readPriorityTable, readProfileGroups } from '../tuition/priority-groups'
 import { recalculationGroupOf } from '../tuition/recalculation'
 import { bm7FromTotals, ledgerTotals, termName, type Bm7 } from '../tuition/tuition.service'
 
@@ -102,7 +103,7 @@ export type FinanceFilters = {
   terms: FinanceTerm[]
   cohorts: { id: number; code: string; admissionYear: number }[]
   trainingSystems: { id: number; code: string; name: string }[]
-  priorityGroups: { id: number; code: string; name: string; discountRate: number }[]
+  priorityGroups: { id: number; code: string; name: string }[]
   collectors: { id: number; fullName: string }[]
 }
 
@@ -240,7 +241,7 @@ export class FinanceReportService {
       this.prisma.term.findMany({ include: { academicYear: true }, orderBy: { termCode: 'desc' } }),
       this.prisma.cohort.findMany({ orderBy: { admissionYear: 'desc' } }),
       this.prisma.trainingSystem.findMany({ orderBy: { code: 'asc' } }),
-      this.prisma.priorityGroup.findMany({ orderBy: [{ priority: 'desc' }, { code: 'asc' }] }),
+      readProfileGroups(this.prisma),
       this.prisma.user.findMany({
         where: { roles: { has: Role.FINANCE_OFFICE } },
         select: { id: true, fullName: true },
@@ -251,12 +252,7 @@ export class FinanceReportService {
       terms: terms.map((term) => this.termView(term)),
       cohorts: cohorts.map(({ id, code, admissionYear }) => ({ id, code, admissionYear })),
       trainingSystems: trainingSystems.map(({ id, code, name }) => ({ id, code, name })),
-      priorityGroups: priorityGroups.map(({ id, code, name, discountRate }) => ({
-        id,
-        code,
-        name,
-        discountRate,
-      })),
+      priorityGroups: priorityGroups.groups.map(({ id, code, name }) => ({ id, code, name })),
       collectors,
     }
   }
@@ -267,13 +263,7 @@ export class FinanceReportService {
       include: {
         cohort: true,
         trainingSystem: true,
-        priorityGroups: {
-          include: { priorityGroup: true },
-          orderBy: [
-            { priorityGroup: { discountRate: 'desc' } },
-            { priorityGroup: { priority: 'desc' } },
-          ],
-        },
+        priorityGroups: true,
       },
     })
     if (!student) throw this.notFound('sinh viên')
@@ -296,16 +286,18 @@ export class FinanceReportService {
       (termCode ? bm7s.find(({ term }) => term.termCode === termCode) : undefined) ??
       visible.find(({ bm7 }) => bm7.outstandingAmount > 0) ??
       visible[0]
-    const best = student.priorityGroups[0]?.priorityGroup
-
     return {
       student: {
         studentCode,
         fullName: student.fullName,
         cohortCode: student.cohort.code,
         trainingSystemCode: student.trainingSystem.code,
-        priority:
-          best && best.discountRate > 0 ? { name: best.name, rate: best.discountRate } : null,
+        priority: chosen
+          ? policyIn(
+              await readPriorityTable(this.prisma, chosen.term.id),
+              student.priorityGroups.map((link) => link.priorityGroupId),
+            )
+          : null,
       },
       terms: options,
       totalOutstanding: options.reduce((sum, item) => sum + item.outstandingAmount, 0),
@@ -406,13 +398,7 @@ export class FinanceReportService {
       include: {
         cohort: true,
         trainingSystem: true,
-        priorityGroups: {
-          include: { priorityGroup: true },
-          orderBy: [
-            { priorityGroup: { discountRate: 'desc' } },
-            { priorityGroup: { priority: 'desc' } },
-          ],
-        },
+        priorityGroups: true,
       },
       orderBy: { studentCode: 'asc' },
     })
@@ -421,12 +407,12 @@ export class FinanceReportService {
       select: { studentId: true, billingDiscountName: true },
     })
     const frozenNames = new Map(billing.map((f) => [f.studentId, f.billingDiscountName]))
+    const priorities = await readPriorityTable(this.prisma, term.id)
     const figures = await this.bm7ForTerm(term.id)
     const rows: Bm7Row[] = []
     for (const student of students) {
       const bm7 = figures.get(student.id)
       if (!bm7 || bm7.outstandingAmount <= 0) continue
-      const priority = student.priorityGroups[0]?.priorityGroup
       rows.push({
         stt: rows.length + 1,
         studentCode: student.studentCode,
@@ -435,9 +421,10 @@ export class FinanceReportService {
         systemCode: student.trainingSystem.code,
         priorityName: frozenNames.has(student.id)
           ? (frozenNames.get(student.id) ?? null)
-          : priority && priority.discountRate > 0
-            ? priority.name
-            : null,
+          : (policyIn(
+              priorities,
+              student.priorityGroups.map((link) => link.priorityGroupId),
+            )?.name ?? null),
         ...bm7,
       })
     }

@@ -9,6 +9,7 @@ import { Role } from '../generated/prisma/enums'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 
+import { appliedGroup, readProfileGroups, type ProfileGroup } from '../tuition/priority-groups'
 import { TuitionService, type TuitionPreview } from '../tuition/tuition.service'
 
 export type StudentInput = {
@@ -86,7 +87,7 @@ export class StudentsService {
   ) {}
 
   async list(query: StudentQuery) {
-    const [students, cohorts, trainingSystems, priorityGroups, catalogs] = await Promise.all([
+    const [students, cohorts, trainingSystems, priority, catalogs] = await Promise.all([
       this.prisma.student.findMany({
         where: {
           ...(query.q
@@ -107,21 +108,22 @@ export class StudentsService {
           cohort: true,
           trainingSystem: true,
           hometownDistrict: true,
-          priorityGroups: { include: { priorityGroup: true } },
+          priorityGroups: true,
         },
         orderBy: { studentCode: 'asc' },
       }),
       this.prisma.cohort.findMany({ orderBy: { admissionYear: 'desc' } }),
       this.prisma.trainingSystem.findMany({ orderBy: { code: 'asc' } }),
-      this.prisma.priorityGroup.findMany({ orderBy: [{ priority: 'desc' }, { code: 'asc' }] }),
+      readProfileGroups(this.prisma),
       this.profileCatalogData(),
     ])
     return {
       ...catalogs,
-      items: students.map((student) => this.toItem(student)),
+      items: students.map((student) => this.toItem(student, priority.groups)),
       cohorts: cohorts.map(({ id, code, admissionYear }) => ({ id, code, admissionYear })),
       trainingSystems: trainingSystems.map(({ id, code, name }) => ({ id, code, name })),
-      priorityGroups: priorityGroups.map((group) => this.toGroup(group)),
+      priorityGroups: priority.groups,
+      priorityTermCode: priority.termCode,
     }
   }
 
@@ -140,7 +142,7 @@ export class StudentsService {
         cohort: true,
         trainingSystem: true,
         hometownDistrict: true,
-        priorityGroups: { include: { priorityGroup: true } },
+        priorityGroups: true,
         registrationForms: {
           include: {
             term: {
@@ -157,10 +159,10 @@ export class StudentsService {
     if (!student)
       throw new NotFoundException({ code: 'STUDENT_NOT_FOUND', message: 'Không tìm thấy hồ sơ.' })
 
-    const [cohorts, trainingSystems, priorityGroups, profileCatalogData] = await Promise.all([
+    const [cohorts, trainingSystems, priority, profileCatalogData] = await Promise.all([
       this.prisma.cohort.findMany({ orderBy: { admissionYear: 'desc' } }),
       this.prisma.trainingSystem.findMany({ orderBy: { code: 'asc' } }),
-      this.prisma.priorityGroup.findMany({ orderBy: [{ priority: 'desc' }, { code: 'asc' }] }),
+      readProfileGroups(this.prisma),
       this.profileCatalogData(),
     ])
 
@@ -177,10 +179,11 @@ export class StudentsService {
 
     return {
       ...profileCatalogData,
-      item: this.toItem(student),
+      item: this.toItem(student, priority.groups),
       cohorts: cohorts.map(({ id, code, admissionYear }) => ({ id, code, admissionYear })),
       trainingSystems: trainingSystems.map(({ id, code, name }) => ({ id, code, name })),
-      priorityGroups: priorityGroups.map((group) => this.toGroup(group)),
+      priorityGroups: priority.groups,
+      priorityTermCode: priority.termCode,
       registrationForms: student.registrationForms.map((form, index) => ({
         id: form.id,
         term: termLabel(form.term),
@@ -243,13 +246,14 @@ export class StudentsService {
           cohort: true,
           trainingSystem: true,
           hometownDistrict: true,
-          priorityGroups: { include: { priorityGroup: true } },
+          priorityGroups: true,
         },
       })
       await this.writeAudit(tx, 'STUDENT_CREATED', input.studentCode, input, audit)
       return student
     })
-    return { item: this.toItem(created), temporaryPassword: temporary }
+    const { groups } = await readProfileGroups(this.prisma)
+    return { item: this.toItem(created, groups), temporaryPassword: temporary }
   }
 
   /** C.4.3: preview before the officer confirms; reads only, so a rejected edit leaves no trace. */
@@ -305,11 +309,11 @@ export class StudentsService {
         cohort: true,
         trainingSystem: true,
         hometownDistrict: true,
-        priorityGroups: { include: { priorityGroup: true } },
+        priorityGroups: true,
       },
     })
     await this.writeAudit(tx, 'STUDENT_UPDATED', code, input, audit)
-    return { item: this.toItem(updated) }
+    return { item: this.toItem(updated, (await readProfileGroups(tx)).groups) }
   }
 
   async resetPassword(code: string, audit: AuditContext) {
@@ -351,49 +355,26 @@ export class StudentsService {
     }
   }
 
-  private toGroup(group: {
-    id: number
-    code: string
-    name: string
-    discountRate: number
-    priority: number
-  }) {
-    return {
-      id: group.id,
-      code: group.code,
-      name: group.name,
-      discountRate: group.discountRate,
-      priority: group.priority,
-    }
-  }
-
-  private toItem(student: {
-    dateOfBirth: Date | null
-    gender: string | null
-    hometownDistrict: { code: string } | null
-    majorCode: string | null
-    id: number
-    studentCode: string
-    fullName: string
-    email: string | null
-    createdAt: Date
-    updatedAt: Date
-    cohort: { id: number; code: string; admissionYear: number }
-    trainingSystem: { id: number; code: string; name: string }
-    priorityGroups: {
-      priorityGroup: {
-        id: number
-        code: string
-        name: string
-        discountRate: number
-        priority: number
-      }
-    }[]
-  }) {
-    const groups = student.priorityGroups.map((link) => this.toGroup(link.priorityGroup))
-    const applied =
-      [...groups].sort((a, b) => b.discountRate - a.discountRate || b.priority - a.priority)[0] ??
-      null
+  private toItem(
+    student: {
+      dateOfBirth: Date | null
+      gender: string | null
+      hometownDistrict: { code: string } | null
+      majorCode: string | null
+      id: number
+      studentCode: string
+      fullName: string
+      email: string | null
+      createdAt: Date
+      updatedAt: Date
+      cohort: { id: number; code: string; admissionYear: number }
+      trainingSystem: { id: number; code: string; name: string }
+      priorityGroups: { priorityGroupId: number }[]
+    },
+    all: ProfileGroup[],
+  ) {
+    const ids = new Set(student.priorityGroups.map((link) => link.priorityGroupId))
+    const groups = all.filter((group) => ids.has(group.id))
     return {
       dateOfBirth: student.dateOfBirth?.toISOString().slice(0, 10) ?? null,
       gender: student.gender,
@@ -406,7 +387,12 @@ export class StudentsService {
       cohort: student.cohort,
       trainingSystem: student.trainingSystem,
       priorityGroups: groups,
-      appliedPriorityGroup: applied,
+      appliedPriorityGroup:
+        appliedGroup(
+          groups.flatMap(({ discountRate, ...group }) =>
+            discountRate === null ? [] : [{ ...group, discountRate }],
+          ),
+        ) ?? null,
       createdAt: student.createdAt.toISOString(),
       updatedAt: student.updatedAt.toISOString(),
     }

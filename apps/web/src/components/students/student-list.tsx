@@ -23,6 +23,7 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
     cohorts: [],
     trainingSystems: [],
     priorityGroups: [],
+    priorityTermCode: null,
   })
   const [query, setQuery] = useState(initialQuery)
   const [cohortId, setCohortId] = useState('')
@@ -52,6 +53,7 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
         cohorts: data.cohorts,
         trainingSystems: data.trainingSystems,
         priorityGroups: data.priorityGroups,
+        priorityTermCode: data.priorityTermCode,
       })
       setError('')
     } catch (caught) {
@@ -167,7 +169,7 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
             <option value="">Tất cả đối tượng</option>
             {catalogs.priorityGroups.map((group) => (
               <option key={group.id} value={group.id}>
-                {group.name} · {group.discountRate}%
+                {group.name}
               </option>
             ))}
           </CustomDropdown>
@@ -191,7 +193,10 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
                 <th className="p-3">Email</th>
                 <th className="p-3">Khoá</th>
                 <th className="p-3">Hệ đào tạo</th>
-                <th className="p-3">Đối tượng đang áp dụng</th>
+                <th className="p-3">
+                  Đối tượng đang áp dụng
+                  {catalogs.priorityTermCode ? ` (kỳ ${catalogs.priorityTermCode})` : ''}
+                </th>
               </tr>
             </thead>
             <tbody>

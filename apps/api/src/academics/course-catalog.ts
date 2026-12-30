@@ -1,4 +1,7 @@
+import { HttpException } from '@nestjs/common'
+
 import type { Course, Prisma, PrerequisiteType } from '../generated/prisma/client'
+import { TermPhase } from '../generated/prisma/enums'
 
 type Db = Prisma.TransactionClient
 export type CatalogCourse = Pick<
@@ -102,9 +105,33 @@ export async function readTermCatalog(db: Db, termId: number): Promise<CourseCat
   return new CourseCatalog(locked ? decodeCatalog(locked.snapshot) : await readDraftCatalog(db))
 }
 
-/** Catalog writes and timetable mutations share this transaction lock before taking term row locks. */
+/**
+ * Catalog, priority-group and timetable writes share this transaction lock with the opening of a term,
+ * and take it before any term row lock.
+ */
 export async function lockCourseCatalog(tx: Db): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(104, 61)`
+}
+
+/**
+ * DT-18: the course list is read-only while a term is open. The lock taken here is the one a term takes
+ * before it opens, so no edit can slip past the opening.
+ */
+export async function lockEditableCourses(tx: Db): Promise<void> {
+  await lockCourseCatalog(tx)
+  const open = await tx.term.findFirst({
+    where: { phase: { in: [TermPhase.REGISTRATION, TermPhase.ADJUSTMENT] } },
+    select: { termCode: true },
+  })
+  if (open)
+    throw new HttpException(
+      {
+        code: 'COURSES_LOCKED',
+        message: `Học kỳ ${open.termCode} đang trong đợt đăng ký học phần. Chỉ thêm, sửa môn học được sau khi đợt đăng ký kết thúc.`,
+        termCode: open.termCode,
+      },
+      409,
+    )
 }
 
 export async function lockCatalogTerm(tx: Db, termId: number): Promise<void> {

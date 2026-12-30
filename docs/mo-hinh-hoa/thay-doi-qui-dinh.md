@@ -11,7 +11,7 @@
 
 > **Người dùng có thể thay đổi các qui định như sau** (requirements §10: thay đổi không hồi tố):
 >
-> - **QĐ1:** Thêm, bớt, cập nhật các đối tượng ưu tiên cùng tỉ lệ giảm học phí và độ ưu tiên.
+> - **QĐ1:** Thêm, bớt, cập nhật các đối tượng ưu tiên cùng tỉ lệ giảm học phí.
 > - **QĐ4:** Thay đổi số tín chỉ của môn mở trong một học kỳ.
 > - **QĐ5:** Thay đổi đơn giá tín chỉ LT, TH mặc định; thay đổi bảng phí của từng (khoá, hệ đào tạo).
 > - **QĐ6:** Thay đổi hạn đóng học phí của học kỳ.
@@ -49,9 +49,10 @@ Người dùng: Phòng Đào tạo. Qui định: QĐ1, HS-02, HP-06.
 
 **2) Mô tả các luồng dữ liệu:**
 
-- **D1:** Danh sách Đối tượng ưu tiên (Mã đối tượng, Tên đối tượng, Tỉ lệ giảm học phí (%), Độ ưu tiên).
+- **D1:** Học kỳ, Danh sách Đối tượng ưu tiên (Mã đối tượng, Tên đối tượng, Tỉ lệ giảm học phí (%)).
 - **D2:** *Không có*
-- **D3:** Danh sách Đối tượng ưu tiên (Mã đối tượng, Độ ưu tiên) đã có (`priority_group`).
+- **D3:** Danh sách Đối tượng ưu tiên (Mã đối tượng) đã có trong học kỳ (`priority_group`, `term_priority_group`), giai
+  đoạn và thời điểm chốt đối tượng ưu tiên của học kỳ đó (`term`).
 - **D4:** D1, kèm dòng nhật ký kiểm toán.
 - **D5:** D1
 - **D6:** *Không có*
@@ -61,10 +62,9 @@ Người dùng: Phòng Đào tạo. Qui định: QĐ1, HS-02, HP-06.
 - **B1:** Nhận **D1** từ người dùng
 - **B2:** Kết nối cơ sở dữ liệu
 - **B3:** Đọc **D3** từ bộ nhớ phụ
-- **B4:** Kiểm tra các Mã đối tượng (D1) có thuộc danh sách Mã đối tượng (D3) hay không? Nếu có đến **B9**
-- **B5:** Kiểm tra mọi Tỉ lệ giảm học phí (D1) có là số nguyên trong đoạn [0; 100] hay không? Nếu không đến **B9**
-- **B6:** Kiểm tra các Độ ưu tiên (D1) có trùng nhau hoặc thuộc danh sách Độ ưu tiên (D3) hay không? Nếu có đến
-  **B9**
+- **B4:** Kiểm tra Học kỳ (D1) có đang Chuẩn bị và chưa chốt đối tượng ưu tiên (D3) hay không? Nếu không đến **B9**
+- **B5:** Kiểm tra các Mã đối tượng (D1) có thuộc danh sách Mã đối tượng (D3) hay không? Nếu có đến **B9**
+- **B6:** Kiểm tra mọi Tỉ lệ giảm học phí (D1) có là số nguyên trong đoạn [0; 100] hay không? Nếu không đến **B9**
 - **B7:** Lưu **D4** xuống bộ nhớ phụ
 - **B8:** Xuất **D5** ra máy in
 - **B9:** Đóng kết nối cơ sở dữ liệu
@@ -72,7 +72,9 @@ Người dùng: Phòng Đào tạo. Qui định: QĐ1, HS-02, HP-06.
 
 > **Ghi chú:**
 >
-> - B6 bảo đảm "đối tượng có độ ưu tiên cao nhất" luôn là một đối tượng duy nhất.
+> - B4 giữ học phí dự kiến không đổi giữa đợt đăng ký (HS-02). Sửa và xoá đối tượng cũng qua bước này.
+> - Mỗi học kỳ có một bảng riêng. Chốt kỳ nào chỉ khoá bảng của kỳ đó; kỳ chưa chốt thì chưa mở đăng ký (ADR-0038).
+> - Sinh viên thuộc nhiều đối tượng được áp dụng đối tượng có tỉ lệ giảm cao nhất, không cộng dồn (ADR-0037).
 > - Không hồi tố: tỉ lệ giảm được chốt vào dòng giảm trừ lúc khoản nợ phát sinh (HP-06). Khoản nợ cũ chỉ đổi khi
 >   hồ sơ của sinh viên được sửa trong đợt đăng ký: lúc đó học phí của học kỳ đang mở được tính lại theo tỉ lệ
 >   hiện hành (HP-12, mục 10 của [sơ đồ luồng dữ liệu](./so-do-luong-du-lieu.md)).
@@ -319,7 +321,7 @@ Mục 1 mô hình hoá thao tác thêm, giống mẫu. Thao tác sửa và xoá 
 
 | Thao tác | Bước kiểm tra thay cho bước "mã đã có" |
 |---|---|
-| Sửa | Mã (D1) phải thuộc danh sách Mã (D3). Các bước kiểm tra tỉ lệ và độ ưu tiên giữ nguyên. |
+| Sửa | Mã (D1) phải thuộc danh sách Mã (D3). Bước kiểm tra tỉ lệ giữ nguyên. |
 | Xoá | Không còn sinh viên nào thuộc đối tượng. |
 
 Điều kiện xoá đến từ khoá ngoại `ON DELETE RESTRICT`: Postgres sẽ từ chối xoá nếu còn sinh viên trỏ tới. Kiểm tra

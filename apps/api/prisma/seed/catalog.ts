@@ -40,15 +40,10 @@ const ROOM_CODES = new Set([
 ])
 
 const PRIORITY_GROUPS = [
-  { code: 'LIET_SI', name: 'Con liệt sĩ', discountRate: 80, priority: 40 },
-  { code: 'THUONG_BINH', name: 'Con thương binh, bệnh binh', discountRate: 50, priority: 30 },
-  {
-    code: 'DTTS_VUNG_SAU',
-    name: 'Dân tộc thiểu số ở vùng sâu, vùng xa',
-    discountRate: 70,
-    priority: 20,
-  },
-  { code: 'HO_NGHEO', name: 'Thuộc hộ nghèo', discountRate: 50, priority: 10 },
+  { code: 'LIET_SI', name: 'Con liệt sĩ', discountRate: 80 },
+  { code: 'THUONG_BINH', name: 'Con thương binh, bệnh binh', discountRate: 50 },
+  { code: 'DTTS_VUNG_SAU', name: 'Dân tộc thiểu số ở vùng sâu, vùng xa', discountRate: 70 },
+  { code: 'HO_NGHEO', name: 'Thuộc hộ nghèo', discountRate: 50 },
 ]
 
 // The source lists combined courses. BM2 stores LT first and links its TH by FK.
@@ -80,10 +75,13 @@ export type CourseInfo = {
   credits: number
 }
 
+/** Written once per term by `seedTerms`; the seed gives every term the same table. */
+export type PriorityGroupInfo = { id: number; name: string; discountRate: number }
+
 export type Catalog = {
   systems: Map<string, number>
   cohorts: Map<string, { id: number; admissionYear: number }>
-  priorityGroups: Map<string, { id: number; discountRate: number; priority: number }>
+  priorityGroups: Map<string, PriorityGroupInfo>
   courses: Map<string, CourseInfo>
 }
 
@@ -102,10 +100,10 @@ export async function seedCatalog(db: Db): Promise<Catalog> {
 
   await db.room.createMany({ data: Array.from(ROOM_CODES, (code) => ({ code })) })
 
-  const priorityGroups = new Map<string, { id: number; discountRate: number; priority: number }>()
+  const priorityGroups = new Map<string, PriorityGroupInfo>()
   for (const group of PRIORITY_GROUPS) {
-    const created = await db.priorityGroup.create({ data: group })
-    priorityGroups.set(group.code, created)
+    const { id } = await db.priorityGroup.create({ data: { code: group.code } })
+    priorityGroups.set(group.code, { ...group, id })
   }
 
   const courses = new Map<string, CourseInfo>()

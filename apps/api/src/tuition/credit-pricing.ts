@@ -1,19 +1,12 @@
 import { HttpException } from '@nestjs/common'
 import { readTermCatalog, type CourseCatalog } from '../academics/course-catalog'
 import type { Prisma, Term, TermFee } from '../generated/prisma/client'
+import { policyIn, readPriorityTable } from './priority-groups'
 
 type Db = Prisma.TransactionClient
 type Pair = { cohortId: number; trainingSystemId: number }
-type Policy = { priority: number; discountRate: number; name: string }
 type Line = { credits: number; course: { type: string } }
 type Rates = Pick<TermFee, 'theoryCreditRate' | 'practiceCreditRate'>
-
-export function bestPolicy(groups: Policy[]) {
-  const best = [...groups].sort(
-    (a, b) => b.discountRate - a.discountRate || b.priority - a.priority,
-  )[0]
-  return best && best.discountRate > 0 ? { rate: best.discountRate, name: best.name } : null
-}
 
 export function lockedRates(db: Db, termId: number, pair: Pair) {
   return db.termFee.findUnique({
@@ -67,15 +60,19 @@ export async function billFinalized(db: Db, termId: number, now: Date): Promise<
         select: {
           cohortId: true,
           trainingSystemId: true,
-          priorityGroups: { include: { priorityGroup: true } },
+          priorityGroups: { select: { priorityGroupId: true } },
         },
       },
     },
   })
   if (!forms.length) return billed
   const catalog = await readTermCatalog(db, termId)
+  const priorities = await readPriorityTable(db, termId)
   for (const form of forms) {
-    const policy = bestPolicy(form.student.priorityGroups.map((link) => link.priorityGroup))
+    const policy = policyIn(
+      priorities,
+      form.student.priorityGroups.map((link) => link.priorityGroupId),
+    )
     const billingCohortId = form.billingCohortId ?? form.student.cohortId
     const billingSystemId = form.billingSystemId ?? form.student.trainingSystemId
     const billingDiscountRate = form.billingDiscountRate ?? policy?.rate ?? 0

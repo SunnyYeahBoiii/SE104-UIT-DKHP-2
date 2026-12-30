@@ -80,8 +80,10 @@ export function StudentForm({
   }
 
   const applied = catalogs.priorityGroups
-    .filter((group) => groupIds.includes(group.id))
-    .sort((a, b) => b.discountRate - a.discountRate || b.priority - a.priority)[0]
+    .flatMap(({ discountRate, ...group }) =>
+      discountRate !== null && groupIds.includes(group.id) ? [{ ...group, discountRate }] : [],
+    )
+    .sort((a, b) => b.discountRate - a.discountRate || a.id - b.id)[0]
   const toggle = (id: number) =>
     setGroupIds((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
@@ -267,13 +269,16 @@ export function StudentForm({
                 checked={groupIds.includes(group.id)}
                 onChange={() => toggle(group.id)}
               />
-              {group.name} · {group.discountRate}%
+              {group.name} ·{' '}
+              {group.discountRate === null
+                ? `chưa có trong kỳ ${catalogs.priorityTermCode}`
+                : `${group.discountRate}%`}
             </label>
           ))}
         </div>
         {applied ? (
           <p className="rounded-sm bg-brand-50 px-3 py-2 text-sm text-brand-800">
-            Đang áp dụng: {applied.name} ({applied.discountRate}%)
+            Áp dụng trong kỳ {catalogs.priorityTermCode}: {applied.name} ({applied.discountRate}%)
           </p>
         ) : null}
       </fieldset>

@@ -84,16 +84,28 @@ model Cohort {
   @@map("cohort")
 }
 
-/// HS-02: discount rate in percent; when a student is in several groups only the highest `priority` applies.
+/// HS-02: what a student belongs to. Its name and discount rate are set per term in TermPriorityGroup.
 model PriorityGroup {
-  id           Int                    @id @default(autoincrement())
-  code         String                 @unique
-  name         String
-  discountRate Int                    @map("discount_rate")
-  priority     Int
-  students     StudentPriorityGroup[]
+  id       Int                    @id @default(autoincrement())
+  code     String                 @unique
+  terms    TermPriorityGroup[]
+  students StudentPriorityGroup[]
 
   @@map("priority_group")
+}
+
+/// ADR-0038: the priority-group table of one term. A new term copies the term before it (database
+/// trigger). HS-02/ADR-0037: only the largest `discountRate` among a student's groups applies.
+model TermPriorityGroup {
+  termId          Int           @map("term_id")
+  priorityGroupId Int           @map("priority_group_id")
+  name            String
+  discountRate    Int           @map("discount_rate")
+  term            Term          @relation(fields: [termId], references: [id], onDelete: Cascade)
+  priorityGroup   PriorityGroup @relation(fields: [priorityGroupId], references: [id])
+
+  @@id([termId, priorityGroupId])
+  @@map("term_priority_group")
 }
 
 enum Gender {
@@ -321,6 +333,9 @@ model Term {
   /// HK-01: start year of the academic year + 1/2/3, e.g. "20261".
   termCode            String    @unique @map("term_code")
   feeLockedAt         DateTime? @map("fee_locked_at") @db.Timestamptz(3)
+  /// ADR-0038: the term opens only after its own priority groups are locked.
+  priorityGroupsLockedAt DateTime? @map("priority_groups_locked_at") @db.Timestamptz(3)
+  priorityGroups      TermPriorityGroup[]
   fees                TermFee[]
   phase               TermPhase @default(PREPARATION)
   /// Monday of week 1; Meeting.weeks counts from here.

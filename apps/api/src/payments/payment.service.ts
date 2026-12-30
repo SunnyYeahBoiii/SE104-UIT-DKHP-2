@@ -6,6 +6,7 @@ import {
   PaymentChannel,
   type AcademicYear,
   type Cohort,
+  type Prisma,
   type Receipt,
   type Student,
   type Term,
@@ -15,6 +16,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service'
 import { carryToOpenedTerms } from '../tuition/balance-carry'
 import { assertPaymentReady, paymentReady } from '../tuition/credit-pricing'
+import { profileTerm } from '../tuition/priority-groups'
 import { TuitionService, termName, type Bm7 } from '../tuition/tuition.service'
 import { TUITION_SETTLED, type SettledPayload } from './settled-email'
 import { amountInWords } from './money-in-words'
@@ -142,10 +144,12 @@ export class PaymentService {
       orderBy: { startDate: 'asc' },
     })
     const debts: TermDebt[] = []
+    let owedTermId: number | undefined
     for (const term of terms) {
       const bm7 = await this.tuition.bm7(this.prisma, student.id, term.id)
       if (bm7.outstandingAmount <= 0 || !(await paymentReady(this.prisma, term, student.id)))
         continue
+      owedTermId ??= term.id
       debts.push({
         code: term.termCode,
         name: termName(term),
@@ -156,13 +160,16 @@ export class PaymentService {
         phase: term.phase,
       })
     }
+    const priorityTermId = owedTermId ?? (await profileTerm(this.prisma))?.id
     return {
       studentCode: student.studentCode,
       fullName: student.fullName,
       email: student.user.email,
       cohortCode: student.cohort.code,
       trainingSystemCode: student.trainingSystem.code,
-      priority: await this.tuition.discountFor(this.prisma, student.id),
+      priority: priorityTermId
+        ? await this.tuition.discountFor(this.prisma, student.id, priorityTermId)
+        : null,
       debts,
       defaultTermCode: debts[0]?.code ?? null,
     }
@@ -306,10 +313,15 @@ export class PaymentService {
         { code: 'NO_STUDENT_PROFILE', message: 'Không tìm thấy hồ sơ sinh viên.' },
         403,
       )
-    const row = await this.prisma.receipt.findFirst({
-      where: { studentId: student.id, receiptNumber: number },
-      include: this.include(),
-    })
+    return this.findReceipt({ studentId: student.id, receiptNumber: number })
+  }
+
+  receiptByNumber(number: string): Promise<ReceiptDetail> {
+    return this.findReceipt({ receiptNumber: number })
+  }
+
+  private async findReceipt(where: Prisma.ReceiptWhereInput): Promise<ReceiptDetail> {
+    const row = await this.prisma.receipt.findFirst({ where, include: this.include() })
     if (!row)
       throw new HttpException(
         { code: 'RECEIPT_NOT_FOUND', message: 'Không tìm thấy phiếu thu.' },

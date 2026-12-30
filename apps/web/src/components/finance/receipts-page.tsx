@@ -1,8 +1,9 @@
 'use client'
 
-import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
+import { ReceiptDialog } from '@/components/receipt/receipt-dialog'
 import { Line, SkeletonRows } from '@/components/skeletons/primitives'
 import { RECEIPT_COLUMNS } from '@/components/skeletons/staff'
 import { CustomDropdown } from '@/components/dropdown'
@@ -22,7 +23,17 @@ import { money } from '@/lib/tuition'
 const TH = 'px-3 py-2 text-left text-xs font-semibold text-muted'
 const TD = 'px-3 py-2 text-sm text-ink'
 
+/** The open receipt lives in the URL, so the ledger can link to it and a refresh keeps it. */
+function showReceipt(number: string | null) {
+  const params = new URLSearchParams(window.location.search)
+  if (number) params.set('receipt', number)
+  else params.delete('receipt')
+  const query = params.toString()
+  window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`)
+}
+
 export function ReceiptsPage() {
+  const openNumber = useSearchParams().get('receipt')
   const [filters, setFilters] = useState<FinanceFilters>(EMPTY_FILTERS)
   const [termCode, setTermCode] = useState('')
   const [channel, setChannel] = useState('')
@@ -31,15 +42,10 @@ export function ReceiptsPage() {
   const [to, setTo] = useState('')
   const [list, setList] = useState<ReceiptList | null>(null)
   const [error, setError] = useState('')
-  const [highlight, setHighlight] = useState('')
 
   useEffect(() => {
     void api<FinanceFilters>('/finance/filters')
-      .then((data) => {
-        setFilters(data)
-        const receipt = new URLSearchParams(window.location.search).get('receipt')
-        if (receipt) setHighlight(receipt)
-      })
+      .then(setFilters)
       .catch(() => undefined)
   }, [])
 
@@ -188,15 +194,18 @@ export function ReceiptsPage() {
                 <tr
                   key={row.id}
                   data-testid={`receipt-row-${row.receiptNumber}`}
-                  className={`border-t border-line ${highlight === row.receiptNumber ? 'bg-brand-50' : ''}`}
+                  onClick={() => showReceipt(row.receiptNumber)}
+                  className={`cursor-pointer border-t border-line hover:bg-brand-50 ${openNumber === row.receiptNumber ? 'bg-brand-50' : ''}`}
                 >
                   <td data-cell="title" className={`${TD} font-mono`}>
-                    <Link
+                    {/* No handler here: the click bubbles to the row, which gives keyboard users the same path. */}
+                    <button
+                      type="button"
+                      aria-label={`Xem phiếu thu ${row.receiptNumber}`}
                       className={cellLinkClass}
-                      href={`/staff/receipts?receipt=${encodeURIComponent(row.receiptNumber)}`}
                     >
                       {row.receiptNumber}
-                    </Link>
+                    </button>
                   </td>
                   <td data-label="Ngày thu" className={`${TD} tabular whitespace-nowrap`}>
                     {new Intl.DateTimeFormat('vi-VN', {
@@ -235,9 +244,13 @@ export function ReceiptsPage() {
           </table>
         </div>
         <p className="border-t border-line p-4 text-xs text-muted">
-          Mở phiếu để xem như bản in; bản in lại có dấu “Bản sao”. Không có nút huỷ phiếu thu.
+          Bấm vào một dòng để xem phiếu như bản in; bản in lại có dấu “Bản sao”. Không có nút huỷ
+          phiếu thu.
         </p>
       </Card>
+      {openNumber ? (
+        <ReceiptDialog key={openNumber} number={openNumber} onClose={() => showReceipt(null)} />
+      ) : null}
     </div>
   )
 }

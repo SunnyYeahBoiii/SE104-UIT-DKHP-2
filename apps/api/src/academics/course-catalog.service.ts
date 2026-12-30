@@ -7,6 +7,7 @@ import {
   decodeCatalog,
   lockCatalogTerm,
   lockCourseCatalog,
+  lockEditableCourses,
   readDraftCatalog,
   type CatalogCourse,
 } from './course-catalog'
@@ -170,7 +171,7 @@ export class CourseCatalogService {
     const { equivalentCourseIds, prerequisites, ...input } = parseCourse(body)
     if (id !== null && !idIsValid(id)) fail('COURSE_NOT_FOUND', 'Không tìm thấy môn học.', 404)
     return this.prisma.$transaction(async (tx) => {
-      await lockCourseCatalog(tx)
+      await lockEditableCourses(tx)
       const draft = await readDraftCatalog(tx)
       const current = draft.courses.find((course) => course.id === id)
       if (id !== null && !current) fail('COURSE_NOT_FOUND', 'Không tìm thấy môn học.', 404)

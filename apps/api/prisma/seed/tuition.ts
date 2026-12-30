@@ -204,7 +204,13 @@ export async function seedTuition(
   }
 
   const open = must(terms, OPEN_TERM)
-  await db.term.update({ where: { id: open.id }, data: { feeLockedAt: open.registrationStartAt } })
+  await db.term.update({
+    where: { id: open.id },
+    data: {
+      feeLockedAt: open.registrationStartAt,
+      priorityGroupsLockedAt: open.registrationStartAt,
+    },
+  })
   await db.termFee.createMany({
     data: FEES.map(([cohort, system, , theoryCreditRate, practiceCreditRate]) => ({
       termId: open.id,

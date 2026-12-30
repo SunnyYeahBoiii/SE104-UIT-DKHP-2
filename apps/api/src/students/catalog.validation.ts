@@ -1,11 +1,12 @@
 import { HttpException } from '@nestjs/common'
 
-export type PriorityGroupInput = {
-  code: string
+/** What a term decides about a priority group. */
+export type PriorityRateInput = {
   name: string
   discountRate: number
-  priority: number
 }
+
+export type PriorityGroupInput = PriorityRateInput & { code: string }
 
 export type CohortInput = {
   code: string
@@ -23,12 +24,11 @@ function requiredText(body: Record<string, unknown> | null, key: string, label: 
   return value.trim()
 }
 
-/** HS-02: the discount rate is an integer percentage in [0, 100]; priority is an integer rank. */
-export function priorityGroupInput(body: unknown): PriorityGroupInput {
+/** HS-02: the discount rate is an integer percentage in [0, 100]. */
+export function priorityRateInput(body: unknown): PriorityRateInput {
   const value = body as Record<string, unknown> | null
-  const code = requiredText(value, 'code', 'Mã đối tượng')
   const name = requiredText(value, 'name', 'Tên đối tượng')
-  const { discountRate, priority } = value ?? {}
+  const { discountRate } = value ?? {}
 
   if (
     typeof discountRate !== 'number' ||
@@ -37,10 +37,13 @@ export function priorityGroupInput(body: unknown): PriorityGroupInput {
     discountRate > 100
   )
     invalid('INVALID_DISCOUNT_RATE', 'Tỉ lệ giảm phải là số nguyên từ 0 đến 100.', 'discountRate')
-  if (typeof priority !== 'number' || !Number.isInteger(priority))
-    invalid('INVALID_PRIORITY', 'Độ ưu tiên phải là số nguyên.', 'priority')
 
-  return { code, name, discountRate, priority }
+  return { name, discountRate }
+}
+
+export function priorityGroupInput(body: unknown): PriorityGroupInput {
+  const code = requiredText(body as Record<string, unknown> | null, 'code', 'Mã đối tượng')
+  return { code, ...priorityRateInput(body) }
 }
 
 /** HS-15: a cohort is a code plus the year its students were admitted. */
