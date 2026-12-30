@@ -5,6 +5,7 @@
  * `bun run db:seed`; running it twice yields the same rows (TRUNCATE, not incremental inserts).
  */
 import { readDraftCatalog } from '../../src/academics/course-catalog'
+import { assertAcyclic } from '../../src/academics/course-catalog.service'
 import { readCurricula } from '../../src/academics/curriculum.service'
 import { seedAcademics } from './academics'
 import { seedCatalog } from './catalog'
@@ -33,33 +34,44 @@ async function main() {
   if (process.env.NODE_ENV === 'production')
     throw new Error('Refusing to run the dev seed with NODE_ENV=production')
 
-  const db = createClient()
+  const client = createClient()
   const started = performance.now()
   try {
-    await wipe(db)
-    const catalog = await seedCatalog(db)
-    const people = await seedPeople(db, catalog)
-    const terms = await seedTerms(db, catalog)
-    await seedCurricula(db)
-    const snapshot = await readDraftCatalog(db)
-    const curricula = await readCurricula(db)
-    const startedTerms = await db.term.findMany({
-      where: { phase: { not: 'PREPARATION' } },
-      select: { id: true, termCode: true },
-    })
-    await db.termCourseCatalog.createMany({
-      data: startedTerms.map(({ id, termCode }) => ({
-        termId: id,
-        snapshot,
-        ...(termCode === '20262' && { curricula }),
-      })),
-    })
-    await seedAcademics(db, catalog, people, terms)
-    await seedTuition(db, catalog, people, terms)
-    await seedParameters(db, people.finance)
-    await seedReconciliation(db)
-
+    await client.$transaction(
+      async (db) => {
+        await wipe(db)
+        const catalog = await seedCatalog(db)
+        const people = await seedPeople(db, catalog)
+        const terms = await seedTerms(db, catalog)
+        await seedCurricula(db, catalog)
+        const snapshot = await readDraftCatalog(db)
+        assertAcyclic(snapshot.courses, 'prerequisites')
+        const curricula = await readCurricula(db)
+        const startedTerms = await db.term.findMany({
+          where: { phase: { not: 'PREPARATION' } },
+          select: { id: true, termCode: true },
+        })
+        await db.termCourseCatalog.createMany({
+          data: startedTerms.map(({ id, termCode }) => ({
+            termId: id,
+            snapshot,
+            ...(termCode === '20262' && { curricula }),
+          })),
+        })
+        await seedAcademics(db, catalog, people, terms)
+        await seedTuition(db, catalog, people, terms)
+        await seedParameters(db, people.finance)
+        await seedReconciliation(db)
+      },
+      { timeout: 60000 },
+    )
+    const db = client
     const counts = {
+      courses: await db.course.count(),
+      curricula: await db.curriculum.count(),
+      curriculumCourses: await db.curriculumCourse.count(),
+      equivalents: await db.courseEquivalence.count(),
+      prerequisites: await db.prerequisite.count(),
       users: await db.user.count(),
       students: await db.student.count(),
       trainingSystems: await db.trainingSystem.count(),
@@ -84,7 +96,7 @@ async function main() {
         .join(', '),
     )
   } finally {
-    await db.$disconnect()
+    await client.$disconnect()
   }
 }
 

@@ -34,9 +34,8 @@ function parseCourse(body: unknown) {
   const name = typeof input.name === 'string' ? input.name.trim() : ''
   const { type, credits } = input
   const companionTheoryCourseId = input.companionTheoryCourseId ?? null
-  const equivalenceId = input.equivalenceId ?? null
-  const newEquivalenceName =
-    typeof input.newEquivalenceName === 'string' ? input.newEquivalenceName.trim() : ''
+  const equivalentCourseIds =
+    input.equivalentCourseIds === undefined ? [] : input.equivalentCourseIds
   if (!code || /\s/.test(code))
     fail('INVALID_COURSE_CODE', 'Nhập mã môn học không chứa khoảng trắng.', 400, 'code')
   if (!name) fail('INVALID_COURSE_NAME', 'Nhập tên môn học.', 400, 'name')
@@ -55,13 +54,19 @@ function parseCourse(body: unknown) {
       400,
       'companionTheoryCourseId',
     )
-  if (input.newEquivalenceName !== undefined && !newEquivalenceName)
-    fail('INVALID_COURSE_EQUIVALENCE', 'Nhập tên nhóm tương đương.', 400, 'equivalenceId')
   if (
-    (equivalenceId !== null && !idIsValid(equivalenceId)) ||
-    (equivalenceId !== null && newEquivalenceName)
+    !Array.isArray(equivalentCourseIds) ||
+    !equivalentCourseIds.every(idIsValid) ||
+    new Set(equivalentCourseIds).size !== equivalentCourseIds.length ||
+    'equivalenceId' in input ||
+    'newEquivalenceName' in input
   )
-    fail('INVALID_COURSE_EQUIVALENCE', 'Chọn hoặc tạo một nhóm tương đương.', 400, 'equivalenceId')
+    fail(
+      'INVALID_COURSE_EQUIVALENCE',
+      'Chọn mỗi môn tương đương một lần.',
+      400,
+      'equivalentCourseIds',
+    )
   if (!Array.isArray(input.prerequisites))
     fail('INVALID_COURSE_PREREQUISITES', 'Danh sách điều kiện không hợp lệ.', 400, 'prerequisites')
   const seen = new Set<number>()
@@ -88,26 +93,21 @@ function parseCourse(body: unknown) {
     totalPeriods: credits * periodsPerCredit,
     credits,
     companionTheoryCourseId,
-    equivalenceId,
-    newEquivalenceName,
+    equivalentCourseIds,
     prerequisites,
   }
 }
 
-/** Equivalence groups are graph vertices because registration inherits all of their conditions. */
-function assertAcyclic(courses: CatalogCourse[], field: string) {
-  const group = (course: CatalogCourse) =>
-    course.equivalenceId === null ? course.id : -course.equivalenceId
+/** Match prerequisiteConditions: inherit only the explicitly listed courses' conditions. */
+export function assertAcyclic(courses: CatalogCourse[], field: string) {
   const byId = new Map(courses.map((course) => [course.id, course]))
   const graph = new Map<number, Set<number>>()
-  const labels = new Map<number, string>()
   for (const course of courses) {
-    const key = group(course)
-    labels.set(key, labels.has(key) ? `${labels.get(key)} / ${course.code}` : course.code)
-    const edges = graph.get(key) ?? new Set<number>()
-    for (const prerequisite of course.prerequisites)
-      edges.add(group(byId.get(prerequisite.prerequisiteCourseId)!))
-    graph.set(key, edges)
+    const edges = new Set<number>()
+    for (const id of [course.id, ...course.equivalentCourseIds]) {
+      for (const row of byId.get(id)!.prerequisites) edges.add(row.prerequisiteCourseId)
+    }
+    graph.set(course.id, edges)
   }
   const visiting = new Set<number>()
   const visited = new Set<number>()
@@ -117,7 +117,7 @@ function assertAcyclic(courses: CatalogCourse[], field: string) {
       const cycle = [...visiting].slice([...visiting].indexOf(key)).concat(key)
       fail(
         'COURSE_PREREQUISITE_CYCLE',
-        `Điều kiện tạo chu kỳ: ${cycle.map((id) => labels.get(id)).join(' → ')}.`,
+        `Điều kiện tạo chu kỳ: ${cycle.map((id) => byId.get(id)?.code).join(' → ')}.`,
         409,
         field,
       )
@@ -167,7 +167,7 @@ export class CourseCatalogService {
   }
 
   async save(id: number | null, body: unknown, actor: Actor) {
-    const { newEquivalenceName, prerequisites, ...input } = parseCourse(body)
+    const { equivalentCourseIds, prerequisites, ...input } = parseCourse(body)
     if (id !== null && !idIsValid(id)) fail('COURSE_NOT_FOUND', 'Không tìm thấy môn học.', 404)
     return this.prisma.$transaction(async (tx) => {
       await lockCourseCatalog(tx)
@@ -242,22 +242,14 @@ export class CourseCatalogService {
         )
       if (prerequisites.some(({ prerequisiteCourseId }) => !courseIds.has(prerequisiteCourseId)))
         fail('INVALID_COURSE_PREREQUISITES', 'Môn điều kiện không tồn tại.', 400, 'prerequisites')
-      if (
-        input.equivalenceId !== null &&
-        !draft.equivalences.some((group) => group.id === input.equivalenceId)
-      )
-        fail('INVALID_COURSE_EQUIVALENCE', 'Nhóm tương đương không tồn tại.', 400, 'equivalenceId')
-      if (
-        newEquivalenceName &&
-        draft.equivalences.some((group) => group.name === newEquivalenceName)
-      )
-        fail('COURSE_EQUIVALENCE_EXISTS', 'Nhóm tương đương đã tồn tại.', 409, 'equivalenceId')
-
-      const newGroup = newEquivalenceName
-        ? await tx.courseEquivalence.create({ data: { name: newEquivalenceName } })
-        : null
-      const data = { ...input, equivalenceId: newGroup?.id ?? input.equivalenceId }
-      const proposed = { id: id ?? 0, ...data, prerequisites }
+      if (equivalentCourseIds.some((target) => target === id || !courseIds.has(target)))
+        fail(
+          'INVALID_COURSE_EQUIVALENCE',
+          'Chọn môn khác có trong danh mục.',
+          400,
+          'equivalentCourseIds',
+        )
+      const proposed = { id: id ?? 0, ...input, prerequisites, equivalentCourseIds }
       const conditionsChanged =
         !current ||
         current.prerequisites.length !== prerequisites.length ||
@@ -280,14 +272,22 @@ export class CourseCatalogService {
             ),
           proposed,
         ],
-        conditionsChanged ? 'prerequisites' : 'equivalenceId',
+        conditionsChanged ? 'prerequisites' : 'equivalentCourseIds',
       )
       const saved =
         id === null
-          ? await tx.course.create({ data })
-          : await tx.course.update({ where: { id }, data })
+          ? await tx.course.create({ data: input })
+          : await tx.course.update({ where: { id }, data: input })
       if (practice && practiceCode)
         await tx.course.update({ where: { id: practice.id }, data: { code: practiceCode } })
+      if (id !== null) await tx.courseEquivalence.deleteMany({ where: { courseId: id } })
+      if (equivalentCourseIds.length)
+        await tx.courseEquivalence.createMany({
+          data: equivalentCourseIds.map((equivalentCourseId) => ({
+            courseId: saved.id,
+            equivalentCourseId,
+          })),
+        })
       if (id !== null) await tx.prerequisite.deleteMany({ where: { courseId: id } })
       if (prerequisites.length > 0)
         await tx.prerequisite.createMany({

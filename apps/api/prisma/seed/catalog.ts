@@ -1,6 +1,6 @@
 import { CourseType, PrerequisiteType } from '../../src/generated/prisma/enums'
-import type { Db } from './lib'
-import { uitCourses } from './uit-curricula'
+import { type Db, must } from './lib'
+import uit from './uit-courses.json'
 
 /** HS-09: the catalogue is fixed reference data; only CQUI and CLC appear in the A.7 samples. */
 const TRAINING_SYSTEMS: [code: string, name: string][] = [
@@ -49,85 +49,33 @@ const PRIORITY_GROUPS = [
   { code: 'HO_NGHEO', name: 'Thuộc hộ nghèo', discountRate: 50, priority: 10 },
 ]
 
-type CourseSeed = {
-  code: string
-  name: string
-  type: CourseType
-  periods: number
-  companion?: string
+// The source lists combined courses. BM2 stores LT first and links its TH by FK.
+const codes = new Set(uit.courses.map((row) => row.code))
+const PREREQUISITES: [string, string, PrerequisiteType][] = []
+const equivalents: [string, string][] = []
+for (const row of uit.courses) {
+  const { code, theoryCredits, practiceCredits } = row
+  if (
+    !code ||
+    !row.name ||
+    ![theoryCredits, practiceCredits].every((n) => Number.isInteger(n) && n >= 0) ||
+    theoryCredits + practiceCredits < 1 ||
+    theoryCredits + practiceCredits > 10
+  )
+    throw new Error(`Invalid UIT course: ${code}`)
+  // Resolve references against original codes only. Do not invent retired courses.
+  for (const other of row.equivalentCodes) if (codes.has(other)) equivalents.push([code, other])
+  for (const other of row.prerequisiteCodes)
+    if (codes.has(other)) PREREQUISITES.push([code, other, PrerequisiteType.REQUIRED_PASS])
+  for (const other of row.priorCourseCodes)
+    if (codes.has(other)) PREREQUISITES.push([code, other, PrerequisiteType.REQUIRED_ATTEMPT])
 }
-
-const theoryWithPractice = (code: string, name: string): CourseSeed[] => [
-  { code, name, type: CourseType.THEORY, periods: 45 },
-  {
-    code: `${code}TH`,
-    name: `${name} - Thực hành`,
-    type: CourseType.PRACTICE,
-    periods: 30,
-    companion: code,
-  },
-]
-
-/** BM2; a course with both parts is two courses (ADR-0002). CE119 is a standalone practice course. */
-const COURSES: CourseSeed[] = [
-  { code: 'MA003', name: 'Đại số tuyến tính', type: CourseType.THEORY, periods: 45 },
-  { code: 'MA006', name: 'Giải tích', type: CourseType.THEORY, periods: 60 },
-  { code: 'ENG01', name: 'Anh văn 1', type: CourseType.THEORY, periods: 60 },
-  { code: 'SS003', name: 'Tư tưởng Hồ Chí Minh', type: CourseType.THEORY, periods: 30 },
-  { code: 'CS106', name: 'Trí tuệ nhân tạo', type: CourseType.THEORY, periods: 45 },
-  { code: 'SE121', name: 'Đồ án 1', type: CourseType.THEORY, periods: 30 },
-  {
-    code: 'CE119',
-    name: 'Thực hành Kiến trúc máy tính',
-    type: CourseType.PRACTICE,
-    periods: 30,
-  },
-  // Retired code kept for old transcripts; equivalent to SE104 (KQ-04).
-  {
-    code: 'SE004',
-    name: 'Nhập môn công nghệ phần mềm (mã cũ)',
-    type: CourseType.THEORY,
-    periods: 45,
-  },
-  ...theoryWithPractice('IT001', 'Nhập môn lập trình'),
-  ...theoryWithPractice('IT002', 'Lập trình hướng đối tượng'),
-  ...theoryWithPractice('IT003', 'Cấu trúc dữ liệu và giải thuật'),
-  ...theoryWithPractice('IT004', 'Cơ sở dữ liệu'),
-  ...theoryWithPractice('IT005', 'Nhập môn mạng máy tính'),
-  ...theoryWithPractice('IT007', 'Hệ điều hành'),
-  ...theoryWithPractice('SE104', 'Nhập môn công nghệ phần mềm'),
-  ...theoryWithPractice('SE100', 'Phương pháp phát triển phần mềm hướng đối tượng'),
-  ...theoryWithPractice('SE113', 'Kiểm chứng phần mềm'),
-  ...uitCourses.flatMap(([code, name, theory, practice]): CourseSeed[] => [
-    ...(theory ? [{ code, name, type: CourseType.THEORY, periods: theory * 15 }] : []),
-    ...(practice
-      ? [
-          {
-            code: theory ? `${code}TH` : code,
-            name: theory ? `${name} - Thực hành` : name,
-            type: CourseType.PRACTICE,
-            periods: practice * 30,
-            companion: theory ? code : undefined,
-          },
-        ]
-      : []),
-  ]),
-]
-
-const EQUIVALENCES = [{ name: 'Nhập môn công nghệ phần mềm', courses: ['SE104', 'SE004'] }]
-
-const { REQUIRED_PASS, REQUIRED_ATTEMPT } = PrerequisiteType
-const PREREQUISITES: [course: string, prerequisite: string, type: PrerequisiteType][] = [
-  ['SE100', 'SE104', REQUIRED_PASS],
-  ['SE113', 'SE104', REQUIRED_ATTEMPT],
-]
 
 export type CourseInfo = {
   id: number
   code: string
   type: CourseType
   credits: number
-  companion?: string
 }
 
 export type Catalog = {
@@ -135,8 +83,6 @@ export type Catalog = {
   cohorts: Map<string, { id: number; admissionYear: number }>
   priorityGroups: Map<string, { id: number; discountRate: number; priority: number }>
   courses: Map<string, CourseInfo>
-  courseById: Map<number, CourseInfo>
-  prerequisites: Map<string, { prerequisite: string; type: PrerequisiteType }[]>
 }
 
 export async function seedCatalog(db: Db): Promise<Catalog> {
@@ -160,58 +106,44 @@ export async function seedCatalog(db: Db): Promise<Catalog> {
     priorityGroups.set(group.code, created)
   }
 
-  const equivalenceOf = new Map<string, number>()
-  for (const equivalence of EQUIVALENCES) {
-    const created = await db.courseEquivalence.create({ data: { name: equivalence.name } })
-    for (const code of equivalence.courses) equivalenceOf.set(code, created.id)
-  }
-
   const courses = new Map<string, CourseInfo>()
-  // Theory courses come first in COURSES, so every companion already exists when its practice course is created.
-  for (const course of COURSES) {
-    const credits = course.periods / (course.type === CourseType.THEORY ? 15 : 30)
-    const companion = course.companion ? courses.get(course.companion) : undefined
-    if (course.companion && !companion)
-      throw new Error(`Seed course ${course.code}: companion ${course.companion} missing`)
-    const created = await db.course.create({
-      data: {
-        code: course.code,
-        name: course.name,
-        type: course.type,
-        totalPeriods: course.periods,
-        credits,
-        companionTheoryCourseId: companion?.id ?? null,
-        equivalenceId: equivalenceOf.get(course.code) ?? null,
-      },
-    })
-    courses.set(course.code, {
-      id: created.id,
-      code: course.code,
-      type: course.type,
-      credits,
-      companion: course.companion,
-    })
-  }
+  const base = await db.course.createManyAndReturn({
+    data: uit.courses.map(({ code, name, theoryCredits, practiceCredits }) => ({
+      code,
+      name,
+      type: theoryCredits ? CourseType.THEORY : CourseType.PRACTICE,
+      credits: theoryCredits || practiceCredits,
+      totalPeriods: theoryCredits ? theoryCredits * 15 : practiceCredits * 30,
+    })),
+  })
+  for (const course of base) courses.set(course.code, course)
 
-  const prerequisites = new Map<string, { prerequisite: string; type: PrerequisiteType }[]>()
-  await db.prerequisite.createMany({
-    data: PREREQUISITES.map(([course, prerequisite, type]) => {
-      prerequisites.set(course, [...(prerequisites.get(course) ?? []), { prerequisite, type }])
-      const target = courses.get(course)
-      const source = courses.get(prerequisite)
-      if (!target || !source)
-        throw new Error(`Seed prerequisite ${course} <- ${prerequisite}: course missing`)
-      return { courseId: target.id, prerequisiteCourseId: source.id, type }
-    }),
+  const paired = await db.course.createManyAndReturn({
+    data: uit.courses
+      .filter((row) => row.theoryCredits && row.practiceCredits)
+      .map(({ code, name, practiceCredits }) => ({
+        code: code + 'TH',
+        name: name + ' - Thực hành',
+        type: CourseType.PRACTICE,
+        credits: practiceCredits,
+        totalPeriods: practiceCredits * 30,
+        companionTheoryCourseId: must(courses, code).id,
+      })),
+  })
+  for (const course of paired) courses.set(course.code, course)
+  await db.courseEquivalence.createMany({
+    data: equivalents.map(([code, other]) => ({
+      courseId: must(courses, code).id,
+      equivalentCourseId: must(courses, other).id,
+    })),
   })
 
-  const courseById = new Map([...courses.values()].map((c) => [c.id, c]))
-  return {
-    systems,
-    cohorts,
-    priorityGroups,
-    courses,
-    courseById,
-    prerequisites,
-  }
+  await db.prerequisite.createMany({
+    data: PREREQUISITES.map(([course, prerequisite, type]) => ({
+      courseId: must(courses, course).id,
+      prerequisiteCourseId: must(courses, prerequisite).id,
+      type,
+    })),
+  })
+  return { systems, cohorts, priorityGroups, courses }
 }

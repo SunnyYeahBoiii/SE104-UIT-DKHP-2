@@ -61,10 +61,10 @@ test('D.4.6: receipts filter by term/channel/date and carry the filtered total',
   await loginAsFinance(page)
   await page.goto('/staff/receipts')
   await expect(page.getByTestId('receipt-row-PT-20261-00006')).toBeVisible()
-  await expect(page.getByTestId('receipts-total')).toContainText('13 phiếu')
+  await expect(page.getByTestId('receipts-total')).toContainText('24 phiếu')
 
   await choose(page.getByLabel('Lọc theo học kỳ'), '20261')
-  await expect(page.getByTestId('receipts-total')).toContainText('13 phiếu')
+  await expect(page.getByTestId('receipts-total')).toContainText('24 phiếu')
   await choose(page.getByLabel('Lọc theo kênh thu'), 'BANK_TRANSFER')
   await expect(page.getByTestId('receipt-row-PT-20261-00003')).toBeVisible()
   await expect(page.getByTestId('receipt-row-PT-20261-00006')).toBeVisible()
@@ -74,7 +74,7 @@ test('D.4.6: receipts filter by term/channel/date and carry the filtered total',
   await choose(page.getByLabel('Lọc theo kênh thu'), '')
   await page.getByLabel('Từ ngày').fill('2026-08-18')
   await page.getByLabel('Đến ngày').fill('2026-08-18')
-  await expect(page.getByTestId('receipts-total')).toContainText('13 phiếu')
+  await expect(page.getByTestId('receipts-total')).toContainText('24 phiếu')
   await expect(page.getByText('Không có nút huỷ phiếu thu.')).toBeVisible()
 })
 

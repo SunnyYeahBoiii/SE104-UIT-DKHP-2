@@ -44,8 +44,8 @@ describe('prerequisites & conditional registration (integration: dkhp_w48 + Redi
   let closedTermId: number
   let se104Id: number
   let closedSe104SectionId: number
-  let se100SectionId: number
-  let se100PracticeId: number
+  let cs410SectionId: number
+  let cs410PracticeId: number
   let se113SectionId: number
   let se113PracticeId: number
   let cquiId: number
@@ -82,6 +82,15 @@ describe('prerequisites & conditional registration (integration: dkhp_w48 + Redi
     })
     let pastEnrollmentId: number | null = null
     if (score !== undefined) {
+      // CS410 requires passing IT003. SE113 only requires a graded SE104.
+      await prisma.takenCourse.create({
+        data: {
+          studentId: student.id,
+          termId: closedTermId,
+          courseScore: score,
+          courseId: (await prisma.course.findUniqueOrThrow({ where: { code: 'IT003' } })).id,
+        },
+      })
       const form = await prisma.registrationForm.create({
         data: {
           studentId: student.id,
@@ -111,10 +120,16 @@ describe('prerequisites & conditional registration (integration: dkhp_w48 + Redi
   }
 
   const setScore = (student: (typeof students)[number], score: string) =>
-    prisma.enrollment.update({
-      where: { id: student.pastEnrollmentId! },
-      data: { courseScore: score },
-    })
+    prisma.$transaction([
+      prisma.takenCourse.updateMany({
+        where: { studentId: student.studentId, termId: closedTermId },
+        data: { courseScore: score },
+      }),
+      prisma.enrollment.update({
+        where: { id: student.pastEnrollmentId! },
+        data: { courseScore: score },
+      }),
+    ])
 
   beforeAll(async () => {
     prisma = new PrismaService()
@@ -138,8 +153,8 @@ describe('prerequisites & conditional registration (integration: dkhp_w48 + Redi
       prisma.courseSection.findFirstOrThrow({
         where: { code, offeredCourse: { termId: openTermId } },
       })
-    se100SectionId = (await sectionCode('SE100.P21')).id
-    se100PracticeId = (await sectionCode('SE100.P21.1')).id
+    cs410SectionId = (await sectionCode('CS410.P21')).id
+    cs410PracticeId = (await sectionCode('CS410.P21.1')).id
     se113SectionId = (await sectionCode('SE113.P21')).id
     se113PracticeId = (await sectionCode('SE113.P21.1')).id
     closedSe104SectionId = (
@@ -147,7 +162,7 @@ describe('prerequisites & conditional registration (integration: dkhp_w48 + Redi
         where: { code: 'SE104.P11', offeredCourse: { termId: closedTermId } },
       })
     ).id
-    touchedSections.push(se100SectionId, se100PracticeId, se113SectionId, se113PracticeId)
+    touchedSections.push(cs410SectionId, cs410PracticeId, se113SectionId, se113PracticeId)
   })
 
   afterAll(async () => {
@@ -190,10 +205,10 @@ describe('prerequisites & conditional registration (integration: dkhp_w48 + Redi
   it('DK-05: a missing prerequisite is rejected at its DK-10 position with the right reason', async () => {
     const student = await makeStudent('thiếu', undefined)
     const missingPass = await service.register(student.userId, key(), {
-      sectionIds: [se100SectionId, se100PracticeId],
+      sectionIds: [cs410SectionId, cs410PracticeId],
     })
     expect(missingPass.results[0]?.code).toBe('DK-05')
-    expect(missingPass.results[0]?.message).toContain('Cần Đạt SE104')
+    expect(missingPass.results[0]?.message).toContain('Cần Đạt IT003')
     expect(missingPass.results[0]?.exit).toBe('Liên hệ Phòng Đào tạo')
     const missingAttempt = await service.register(student.userId, key(), {
       sectionIds: [se113SectionId, se113PracticeId],
@@ -201,9 +216,9 @@ describe('prerequisites & conditional registration (integration: dkhp_w48 + Redi
     expect(missingAttempt.results[0]?.message).toContain('Cần học trước SE104')
     expect(missingAttempt.results[0]?.ok).toBe(false)
     const view = await service.overview(student.userId, {})
-    expect(view.sections.find((s) => s.id === se100SectionId)?.prerequisite).toEqual({
+    expect(view.sections.find((s) => s.id === cs410SectionId)?.prerequisite).toEqual({
       state: 'MISSING',
-      message: 'Cần Đạt SE104',
+      message: 'Cần Đạt IT003',
     })
     expect(view.sections.find((s) => s.id === se113SectionId)?.prerequisite).toEqual({
       state: 'MISSING',
@@ -214,7 +229,7 @@ describe('prerequisites & conditional registration (integration: dkhp_w48 + Redi
   it('KQ-02/DK-05: a passed prerequisite is accepted as a normal line', async () => {
     const student = await makeStudent('đạt', '8.0')
     const result = await service.register(student.userId, key(), {
-      sectionIds: [se100SectionId, se100PracticeId],
+      sectionIds: [cs410SectionId, cs410PracticeId],
     })
     expect(result.results[0]?.ok).toBe(true)
     const row = await prisma.enrollment.findUniqueOrThrow({
@@ -222,7 +237,7 @@ describe('prerequisites & conditional registration (integration: dkhp_w48 + Redi
     })
     expect(row.pendingPrerequisite).toBe(false)
     const view = await service.overview(student.userId, {})
-    expect(view.sections.find((s) => s.id === se100SectionId)?.prerequisite).toEqual({
+    expect(view.sections.find((s) => s.id === cs410SectionId)?.prerequisite).toEqual({
       state: 'OK',
       message: null,
     })
@@ -231,14 +246,14 @@ describe('prerequisites & conditional registration (integration: dkhp_w48 + Redi
   it('DK-05: no grade yet is accepted conditionally and surfaced on the card and the form', async () => {
     const student = await makeStudent('chưa có điểm', null)
     const result = await service.register(student.userId, key(), {
-      sectionIds: [se100SectionId, se100PracticeId],
+      sectionIds: [cs410SectionId, cs410PracticeId],
     })
     expect(result.results.map((item) => item.ok)).toEqual([true, true])
     expect(result.form.rows.filter((row) => row.pendingPrerequisite)).toHaveLength(1)
     const view = await service.overview(student.userId, {})
-    expect(view.sections.find((s) => s.id === se100SectionId)?.prerequisite).toEqual({
+    expect(view.sections.find((s) => s.id === cs410SectionId)?.prerequisite).toEqual({
       state: 'CONDITIONAL',
-      message: 'Đăng ký có điều kiện: SE104 đang học, chưa có điểm',
+      message: 'Đăng ký có điều kiện: IT003 đang học, chưa có điểm',
     })
 
     const untouched = await review.review()
@@ -278,12 +293,12 @@ describe('prerequisites & conditional registration (integration: dkhp_w48 + Redi
   it('DK-06: a failed prerequisite auto-cancels both ways, reverses fees and is safe to re-run', async () => {
     const student = await makeStudent('trượt', null)
     const result = await service.register(student.userId, key(), {
-      sectionIds: [se100SectionId, se100PracticeId],
+      sectionIds: [cs410SectionId, cs410PracticeId],
     })
     expect(result.results.map((item) => item.ok)).toEqual([true, true])
     const [theory, practice] = result.form.rows
     const before = await prisma.courseSection.findMany({
-      where: { id: { in: [se100SectionId, se100PracticeId] } },
+      where: { id: { in: [cs410SectionId, cs410PracticeId] } },
     })
 
     const surcharge = await prisma.ledgerEntry.create({
@@ -317,7 +332,7 @@ describe('prerequisites & conditional registration (integration: dkhp_w48 + Redi
     for (const row of [theory!, practice!]) {
       const fresh = await prisma.enrollment.findUniqueOrThrow({ where: { id: row.id } })
       expect(fresh.status).toBe('CANCELLED')
-      expect(fresh.cancellationReason).toBe('Tự huỷ: SE104 Không đạt')
+      expect(fresh.cancellationReason).toBe('Tự huỷ: IT003 Không đạt')
     }
     for (const section of before) {
       const fresh = await prisma.courseSection.findUniqueOrThrow({ where: { id: section.id } })
@@ -350,7 +365,7 @@ describe('prerequisites & conditional registration (integration: dkhp_w48 + Redi
   it('DK-06: a finalized form keeps the conditional line even when the grade is a fail', async () => {
     const student = await makeStudent('đã chốt', null)
     const result = await service.register(student.userId, key(), {
-      sectionIds: [se100SectionId, se100PracticeId],
+      sectionIds: [cs410SectionId, cs410PracticeId],
     })
     const row = await prisma.enrollment.findUniqueOrThrow({
       where: { id: result.results[0]!.enrollmentId! },

@@ -9,8 +9,8 @@ Môn học được giữ để bảo toàn lớp mở, lượt đăng ký và k
 Giao diện và API áp dụng quy định về xóa danh mục của [ADR-0033](./0033-khong-xoa-du-lieu-danh-muc-va-ho-so.md).
 
 Phòng Đào tạo chọn kỳ ở thẻ **Danh sách môn học** và chốt danh mục trong giai đoạn **Chuẩn bị**.
-Mỗi kỳ giữ một bản chốt chỉ đọc gồm mã, tên, loại, số tiết, tín chỉ mặc định, cặp LT–TH, nhóm tương
-đương và các điều kiện đăng ký. Nếu tới mốc đăng ký khi kỳ chưa chốt, worker giữ kỳ ở **Chuẩn bị**.
+Mỗi kỳ giữ một bản chốt chỉ đọc gồm mã, tên, loại, số tiết, tín chỉ mặc định, cặp LT–TH, các mã môn
+tương đương và các điều kiện đăng ký. Nếu tới mốc đăng ký khi kỳ chưa chốt, worker giữ kỳ ở **Chuẩn bị**.
 Sau khi chốt, worker tiếp tục ở lần chạy kế tiếp theo lịch đã cấu hình, kể cả khi một mốc đã qua.
 
 BM4, kiểm tra đăng ký, rà soát điều kiện và màn hình lịch sử đọc thuộc tính môn từ bản chốt của kỳ.
@@ -18,3 +18,25 @@ Tín chỉ thực tế tiếp tục lấy từ môn mở BM4, còn tín chỉ v�
 Thay đổi danh mục hiện hành áp dụng cho các kỳ tương lai chưa chốt. Khi nâng cấp, hệ thống lấy danh
 mục tại thời điểm migration làm bản chốt cho các kỳ đã qua Chuẩn bị. Dữ liệu trước thời điểm đó
 được giới hạn ở những giá trị đang có trong hệ thống.
+
+## Môn tương đương theo danh mục UIT
+
+Một dòng `course_equivalence` có hai khóa ngoại đến `course`. Khi A khai báo B là môn tương đương,
+hệ thống xét kết quả của B cho A và xét cả điều kiện đăng ký của B khi đăng ký A. Hệ thống chỉ
+tra cứu các mã được khai báo trực tiếp. Chiều B → A phải được khai báo riêng. Riêng khi xét trùng
+trên cùng phiếu, chỉ cần một trong hai chiều để từ chối cặp A và B bất kể thứ tự chọn.
+
+Khi nâng cấp, mỗi nhóm cũ được chuyển thành các cặp có đủ hai chiều. Các bản chốt cũ vẫn giữ
+nguyên JSON và được đọc theo quy tắc nhóm cũ. Chỉnh sửa môn chỉ thay đổi các liên kết đi từ môn đó.
+
+## Dữ liệu mẫu
+
+[Danh mục dùng cho seed](../../apps/api/prisma/seed/uit-courses.json) lưu các trường BM2 từ
+[Portal UIT](https://portal.uit.edu.vn/danh-muc-mon-hoc?mo=1) ngày 30/12/2026. Có 679 mã còn mở
+lớp với tổng tín chỉ từ 1 đến 10. Trong đó 389 môn được tách thành LT và TH. Môn chỉ có TH
+giữ mã gốc. Điều kiện và môn tương đương gắn vào mã gốc. Các mã đích ngoài danh sách được
+giữ trong tệp nguồn để đối chiếu và bỏ qua khi tạo khóa ngoại.
+
+Lệnh `bun run db:seed` tạo lại toàn bộ dữ liệu dev trong một giao dịch, bao gồm bản chốt của
+các học kỳ mẫu. Chỉ dùng lệnh này trên cơ sở dữ liệu có thể thay thế toàn bộ. Migration riêng
+giữ lại dữ liệu hiện hữu và không tự nạp danh mục UIT.

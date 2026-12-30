@@ -98,12 +98,12 @@ test('sinh viên: đăng nhập → đăng ký 2 lớp → thấy phiếu → hu
   await expect(page.getByTestId('permission-message')).toContainText(
     'Bạn đang trong khung giờ đăng ký',
   )
-  await expect(page.getByTestId('section-SE121.P21')).toBeVisible()
+  await expect(page.getByTestId('section-SS003.P21')).toBeVisible()
   await expect(page.getByTestId('section-CE119.P21.1')).toBeVisible()
 
   const estimate = page.getByTestId('registration-tuition')
   await expect(estimate).toContainText('118.000 đ')
-  await choose(page, 'SE121.P21').click()
+  await choose(page, 'SS003.P21').click()
   await choose(page, 'CE119.P21.1').click()
   const confirm = submit(page, 2)
   await expect(confirm).toBeVisible()
@@ -114,20 +114,20 @@ test('sinh viên: đăng nhập → đăng ký 2 lớp → thấy phiếu → hu
   await confirm.click()
 
   await expect(estimate).toContainText('209.000 đ')
-  await expect(page.getByTestId('active-SE121.P21')).toBeVisible()
+  await expect(page.getByTestId('active-SS003.P21')).toBeVisible()
   await expect(page.getByTestId('active-CE119.P21.1')).toBeVisible()
   await expect(page.getByText('Đã đăng ký 2 lớp.', { exact: true })).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Kết quả đăng ký học phần' })).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Huỷ lớp SE121.P21' }).click()
+  await page.getByRole('button', { name: 'Huỷ lớp SS003.P21' }).click()
   const dialog = page.getByRole('dialog', { name: 'Huỷ lớp' })
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: 'Xác nhận huỷ' }).click()
 
-  await expect(page.getByTestId('active-SE121.P21')).toHaveCount(0)
+  await expect(page.getByTestId('active-SS003.P21')).toHaveCount(0)
   await expect(estimate).toContainText('155.000 đ')
   await page.getByTestId('cancelled-list').locator('summary').click()
-  await expect(page.getByTestId('cancelled-SE121.P21')).toBeVisible()
+  await expect(page.getByTestId('cancelled-SS003.P21')).toBeVisible()
   await expect(page.getByTestId('active-CE119.P21.1')).toBeVisible()
 })
 
@@ -137,7 +137,7 @@ test('sinh viên: lọc Không trùng lịch và in phiếu BM5', async ({ page 
   await noClash.click()
   await expect(noClash).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('section-SE104.P21')).toBeVisible()
-  await expect(page.getByTestId('section-SE121.P21')).toBeVisible()
+  await expect(page.getByTestId('section-SS003.P21')).toBeVisible()
 
   await page.getByTestId('print-bm5').click()
   const form = page.getByTestId('bm5-form')
@@ -222,7 +222,7 @@ test('sinh viên: phải tự chọn nhóm TH duy nhất và chỉ chọn cặp 
 test('sinh viên: đăng ký một phần hiện kết quả từng lớp và giữ lớp thành công', async ({
   page,
 }) => {
-  const success = section(31, 'SE121.P21')
+  const success = section(31, 'SS003.P21')
   const failure = section(32, 'CE119.P21.1', { courseType: 'PRACTICE' })
   const data = overview([success, failure])
   const message = 'Lớp CE119.P21.1 vừa đầy. Chọn lớp khác của môn này còn chỗ.'

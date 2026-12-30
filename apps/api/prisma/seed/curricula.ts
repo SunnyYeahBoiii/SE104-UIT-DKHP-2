@@ -1,5 +1,5 @@
-import type { Db } from './lib'
-
+import type { Catalog } from './catalog'
+import { type Db, must } from './lib'
 import { uitSemesterPlans } from './uit-curricula'
 
 const programPlans = [
@@ -59,21 +59,18 @@ export const curriculumExamples = programPlans.map(
 )
 
 /** Demo BM3 programs for exercising filtering, editing and preservation by term. */
-export async function seedCurricula(db: Db) {
+export async function seedCurricula(db: Db, catalog: Catalog) {
   for (const example of curriculumExamples) {
-    const [cohort, system] = await Promise.all([
-      db.cohort.findUniqueOrThrow({ where: { code: example.cohortCode } }),
-      db.trainingSystem.findUniqueOrThrow({ where: { code: example.systemCode } }),
-    ])
-    const key = { majorCode: example.majorCode, cohortId: cohort.id, trainingSystemId: system.id }
-    if (await db.curriculum.findUnique({ where: { majorCode_cohortId_trainingSystemId: key } }))
-      continue
-    const courses = await Promise.all(
-      example.courses.map(async ({ code, semester, note }) => {
-        const course = await db.course.findUniqueOrThrow({ where: { code }, select: { id: true } })
-        return { courseId: course.id, semester, note }
-      }),
-    )
+    const key = {
+      majorCode: example.majorCode,
+      cohortId: must(catalog.cohorts, example.cohortCode).id,
+      trainingSystemId: must(catalog.systems, example.systemCode),
+    }
+    const courses = example.courses.map(({ code, semester, note }) => ({
+      courseId: must(catalog.courses, code).id,
+      semester,
+      note,
+    }))
     await db.curriculum.create({ data: { ...key, courses: { create: courses } } })
   }
 }

@@ -209,13 +209,13 @@ model Course {
   totalPeriods            Int        @map("total_periods")
   credits                 Int
   companionTheoryCourseId Int?       @unique @map("companion_theory_course_id")
-  equivalenceId           Int?       @map("equivalence_id")
   createdAt               DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt               DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   companionTheoryCourse Course?            @relation("CompanionTheory", fields: [companionTheoryCourseId], references: [id])
   practiceCourse        Course?            @relation("CompanionTheory")
-  equivalence           CourseEquivalence? @relation(fields: [equivalenceId], references: [id])
+  equivalents           CourseEquivalence[] @relation("EquivalentFrom")
+  equivalentFor         CourseEquivalence[] @relation("EquivalentTo")
 
   prerequisites  Prerequisite[]  @relation("PrerequisiteOf")
   requiredBy     Prerequisite[]  @relation("PrerequisiteFor")
@@ -224,7 +224,6 @@ model Course {
   takenCourses   TakenCourse[]
   curriculumCourses CurriculumCourse[]
 
-  @@index([equivalenceId])
   @@map("course")
 }
 
@@ -253,12 +252,15 @@ model CurriculumCourse {
   @@map("curriculum_course")
 }
 
-/// DT-04: courses in one group count as a single course for attempt type and prerequisites (KQ-04).
+/// Direct, directed course substitutions. Do not infer transitive equivalence.
 model CourseEquivalence {
-  id      Int      @id @default(autoincrement())
-  name    String
-  courses Course[]
+  courseId           Int    @map("course_id")
+  equivalentCourseId Int    @map("equivalent_course_id")
+  course             Course @relation("EquivalentFrom", fields: [courseId], references: [id], onDelete: Cascade)
+  equivalentCourse   Course @relation("EquivalentTo", fields: [equivalentCourseId], references: [id], onDelete: Cascade)
 
+  @@id([courseId, equivalentCourseId])
+  @@index([equivalentCourseId])
   @@map("course_equivalence")
 }
 

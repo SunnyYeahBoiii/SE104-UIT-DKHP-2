@@ -180,13 +180,13 @@ describe('staff monitoring (integration: seeded Postgres + Redis)', () => {
       rows: { studentCode: string; credits: number; minCredits: number }[]
     }
     expect(body.rows).toHaveLength(1)
-    expect(body.rows[0]).toMatchObject({ studentCode: '24520003', credits: 3, minCredits: 14 })
+    expect(body.rows[0]).toMatchObject({ studentCode: '24520003', credits: 4, minCredits: 14 })
 
     const download = await request('GET', '/monitor/20261/under-credits/export')
     expect(download.status).toBe(200)
     const [headers, ...data] = await rowsOf(await download.arrayBuffer())
     expect(headers).toEqual([...UNDER_CREDIT_HEADERS])
-    expect(data[0]).toEqual(['1', '24520003', 'Lê Quốc Khoa', 'K19', '3'])
+    expect(data[0]).toEqual(['1', '24520003', 'Lê Quốc Khoa', 'K19', '4'])
   })
 
   it('collects the academic office todo list from the seed', async () => {
@@ -198,10 +198,10 @@ describe('staff monitoring (integration: seeded Postgres + Redis)', () => {
       todos: { type: string; title: string; count: number }[]
     }
     expect(body.focusTerm).toMatchObject({ code: '20262', phase: 'REGISTRATION' })
-    expect(body.stats.fullSections).toBe(1)
+    expect(body.stats.fullSections).toBe(2)
     expect(body.stats.underCredits).toBe(1)
     expect(body.todos.some((todo) => todo.type === 'MISSING_FEE_SCHEDULE')).toBe(false)
-    expect(body.todos.find((todo) => todo.type === 'FULL_SECTION')?.count).toBe(1)
+    expect(body.todos.find((todo) => todo.type === 'FULL_SECTION')?.count).toBe(2)
   })
 
   it('detects a preparation term without a timetable and a room clash', async () => {

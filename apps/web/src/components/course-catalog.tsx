@@ -1,6 +1,6 @@
 'use client'
 
-import { LockKeyhole, Pencil, Plus } from 'lucide-react'
+import { LockKeyhole, Pencil, Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { CustomDropdown, SearchableDropdown } from '@/components/dropdown'
@@ -34,12 +34,11 @@ type Course = {
   totalPeriods: number
   credits: number
   companionTheoryCourseId: number | null
-  equivalenceId: number | null
+  equivalentCourseIds: number[]
   prerequisites: Prerequisite[]
 }
 type Catalog = {
   courses: Course[]
-  equivalences: { id: number; name: string }[]
   lockedAt: string | null
   terms: { code: string; phase: string; lockedAt: string | null; registrationStartAt: string }[]
 }
@@ -51,7 +50,7 @@ const EMPTY_COURSE: Course = {
   totalPeriods: 0,
   credits: 0,
   companionTheoryCourseId: null,
-  equivalenceId: null,
+  equivalentCourseIds: [],
   prerequisites: [],
 }
 const COURSE_TYPE = { THEORY: 'LT', PRACTICE: 'TH' }
@@ -100,7 +99,23 @@ export function CourseCatalogPage() {
   )
 }
 
+const PAGE_SIZE = 50
+
+function EquivalentCodes({ codes }: { codes: string[] }) {
+  if (!codes.length) return <>—</>
+  if (codes.length <= 3) return <>{codes.join(', ')}</>
+  return (
+    <details>
+      <summary className="cursor-pointer text-brand-700">
+        {codes.slice(0, 3).join(', ')} · +{codes.length - 3}
+      </summary>
+      <span>{codes.slice(3).join(', ')}</span>
+    </details>
+  )
+}
+
 function CourseCatalogPanel() {
+  const [page, setPage] = useState(1)
   const [termCode, setTermCode] = useState('')
   const [view, setView] = useState<{ termCode: string; catalog: Catalog } | null>(null)
   const catalog = view?.termCode === termCode ? view.catalog : null
@@ -150,11 +165,12 @@ function CourseCatalogPanel() {
   const practiceByTheory = new Map(
     courses.map((course) => [course.companionTheoryCourseId, course]),
   )
-  const groups = new Map(catalog?.equivalences.map((group) => [group.id, group.name]))
   const needle = query.trim().toLocaleLowerCase('vi')
   const rows = courses.filter((course) =>
     `${course.code} ${course.name}`.toLocaleLowerCase('vi').includes(needle),
   )
+  const pages = Math.ceil(rows.length / PAGE_SIZE)
+  const currentPage = Math.min(page, pages || 1)
   const canLock = term?.phase === 'PREPARATION' && !term.lockedAt
   const canEdit = Boolean(catalog && !catalog.lockedAt && !error)
 
@@ -174,6 +190,7 @@ function CourseCatalogPanel() {
                 value={termCode}
                 onValueChange={(value) => {
                   setTermCode(value)
+                  setPage(1)
                   setError('')
                 }}
               >
@@ -192,7 +209,10 @@ function CourseCatalogPanel() {
                 className={fieldClass}
                 type="search"
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => {
+                  setQuery(event.target.value)
+                  setPage(1)
+                }}
                 placeholder="Nhập mã hoặc tên môn"
               />
             </Field>
@@ -258,52 +278,85 @@ function CourseCatalogPanel() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {rows.map((course) => {
-                    const companion =
-                      byId.get(course.companionTheoryCourseId ?? 0) ??
-                      practiceByTheory.get(course.id)
-                    return (
-                      <tr key={course.id}>
-                        <td className={`${td} font-semibold whitespace-nowrap`}>{course.code}</td>
-                        <td className={`${td} min-w-44`}>{course.name}</td>
-                        <td className={td}>{COURSE_TYPE[course.type]}</td>
-                        <td className={td}>{course.totalPeriods}</td>
-                        <td className={td}>{course.credits}</td>
-                        <td className={`${td} whitespace-nowrap`}>{companion?.code ?? '—'}</td>
-                        <td className={td}>{groups.get(course.equivalenceId ?? 0) ?? '—'}</td>
-                        <td className={`${td} min-w-40`}>
-                          {course.prerequisites.length > 0 ? (
-                            <ul className="space-y-1">
-                              {course.prerequisites.map((row) => (
-                                <li key={row.prerequisiteCourseId}>
-                                  {byId.get(row.prerequisiteCourseId)?.code} · {CONDITION[row.type]}
-                                </li>
-                              ))}
-                            </ul>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                        {canEdit && (
+                  {rows
+                    .slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+                    .map((course) => {
+                      const companion =
+                        byId.get(course.companionTheoryCourseId ?? 0) ??
+                        practiceByTheory.get(course.id)
+                      return (
+                        <tr key={course.id}>
+                          <td className={`${td} font-semibold whitespace-nowrap`}>{course.code}</td>
+                          <td className={`${td} min-w-44`}>{course.name}</td>
+                          <td className={td}>{COURSE_TYPE[course.type]}</td>
+                          <td className={td}>{course.totalPeriods}</td>
+                          <td className={td}>{course.credits}</td>
+                          <td className={`${td} whitespace-nowrap`}>{companion?.code ?? '—'}</td>
                           <td className={td}>
-                            <Button
-                              variant="ghost"
-                              aria-label={`Sửa ${course.code}`}
-                              onClick={() => setEditing(course)}
-                            >
-                              <Pencil size={16} /> Sửa
-                            </Button>
+                            <EquivalentCodes
+                              codes={course.equivalentCourseIds
+                                .map((id) => byId.get(id)!.code)
+                                .sort()}
+                            />
                           </td>
-                        )}
-                      </tr>
-                    )
-                  })}
+                          <td className={`${td} min-w-40`}>
+                            {course.prerequisites.length > 0 ? (
+                              <ul className="space-y-1">
+                                {course.prerequisites.map((row) => (
+                                  <li key={row.prerequisiteCourseId}>
+                                    {byId.get(row.prerequisiteCourseId)?.code} ·{' '}
+                                    {CONDITION[row.type]}
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          {canEdit && (
+                            <td className={td}>
+                              <Button
+                                variant="ghost"
+                                aria-label={`Sửa ${course.code}`}
+                                onClick={() => setEditing(course)}
+                              >
+                                <Pencil size={16} /> Sửa
+                              </Button>
+                            </td>
+                          )}
+                        </tr>
+                      )
+                    })}
                 </tbody>
               </table>
               {rows.length === 0 && (
                 <p className="p-5 text-sm text-muted">Không tìm thấy môn học.</p>
               )}
             </div>
+            {pages > 1 && (
+              <nav
+                aria-label="Phân trang môn học"
+                className="flex flex-wrap items-center justify-end gap-3 border-t border-line p-3 text-sm"
+              >
+                <span className="mr-auto text-muted">
+                  {rows.length} môn · Trang {currentPage}/{pages}
+                </span>
+                <Button
+                  variant="secondary"
+                  disabled={currentPage === 1}
+                  onClick={() => setPage(currentPage - 1)}
+                >
+                  Trang trước
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={currentPage === pages}
+                  onClick={() => setPage(currentPage + 1)}
+                >
+                  Trang sau
+                </Button>
+              </nav>
+            )}
           </Card>
         )}
       </div>
@@ -356,8 +409,7 @@ function CourseForm({
   onSaved: () => void
 }) {
   const [form, setForm] = useState(course)
-  const [group, setGroup] = useState(String(course.equivalenceId ?? ''))
-  const [groupName, setGroupName] = useState('')
+  const byId = new Map(catalog.courses.map((item) => [item.id, item]))
   const [fields, setFields] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -384,8 +436,6 @@ function CourseForm({
         body: JSON.stringify({
           ...form,
           totalPeriods: undefined, // the server derives it from the credits
-          equivalenceId: group && group !== 'new' ? Number(group) : null,
-          newEquivalenceName: group === 'new' ? groupName : undefined,
         }),
       })
       notifySuccess(course.id ? 'Đã cập nhật môn học.' : 'Đã thêm môn học.')
@@ -516,28 +566,57 @@ function CourseForm({
         ) : (
           practice && <p className="text-sm text-muted">Môn TH đi kèm · {practice.code}</p>
         )}
-        <Field label="Nhóm tương đương">
-          <CustomDropdown value={group} onValueChange={(value) => setGroup(value)}>
-            <option value="">Không có</option>
-            {catalog.equivalences.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.name}
-              </option>
-            ))}
-            <option value="new">Tạo nhóm tương đương</option>
-          </CustomDropdown>
-          {fieldError('equivalenceId')}
-        </Field>
-        {group === 'new' && (
-          <Field label="Tên nhóm mới">
-            <input
-              className={fieldClass}
-              required
-              value={groupName}
-              onChange={(event) => setGroupName(event.target.value)}
-            />
-          </Field>
-        )}
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium text-ink">Môn tương đương</legend>
+          <SearchableDropdown
+            key={form.equivalentCourseIds.join(',')}
+            aria-label="Thêm môn tương đương"
+            value=""
+            onValueChange={(value) => {
+              const id = Number(value)
+              if (id && !form.equivalentCourseIds.includes(id))
+                setForm({ ...form, equivalentCourseIds: [...form.equivalentCourseIds, id] })
+            }}
+          >
+            <option value="">Tìm theo mã hoặc tên môn</option>
+            {others
+              .filter((row) => !form.equivalentCourseIds.includes(row.id))
+              .map((row) => (
+                <option key={row.id} value={row.id}>
+                  {row.code} · {row.name}
+                </option>
+              ))}
+          </SearchableDropdown>
+          <div className="flex flex-wrap gap-2">
+            {form.equivalentCourseIds.map((id) => {
+              const other = byId.get(id)!
+              return (
+                <button
+                  type="button"
+                  key={id}
+                  aria-label={`Bỏ môn tương đương ${other.code}`}
+                  title={other.name}
+                  className="flex items-center gap-2 rounded-md border border-line px-2 py-1 text-sm font-medium hover:text-danger-700"
+                  onClick={() =>
+                    setForm({
+                      ...form,
+                      equivalentCourseIds: form.equivalentCourseIds.filter(
+                        (target) => target !== id,
+                      ),
+                    })
+                  }
+                >
+                  {other.code}
+                  <X size={14} aria-hidden="true" />
+                </button>
+              )
+            })}
+          </div>
+          <p className="text-xs text-muted">
+            Chỉ áp dụng cho môn đang chỉnh sửa. Chiều ngược lại được khai báo riêng.
+          </p>
+          {fieldError('equivalentCourseIds')}
+        </fieldset>
         <fieldset className="space-y-2">
           <legend className="mb-2 text-sm font-medium text-ink">Điều kiện đăng ký</legend>
           {fieldError('prerequisites')}
