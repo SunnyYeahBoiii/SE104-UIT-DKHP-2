@@ -7,7 +7,7 @@ import {
 import type { Catalog, CourseInfo } from './catalog'
 import { type Db, must, range, toScore, vn, weeksMask } from './lib'
 import type { People } from './people'
-import { DEMO } from './scenarios'
+import { DEMO, LAST_ACTIVITY } from './scenarios'
 import { IN_PROGRESS_TERM, OPEN_TERM, type TermInfo } from './terms'
 
 // HP-01 default rates (A.7): 27.000đ theory, 37.000đ practice. Frozen on each line at registration.
@@ -314,7 +314,7 @@ type RegistrationSeed = {
 
 const at = (date: string, hour: number) => vn(date, `${String(hour).padStart(2, '0')}:00`)
 
-/** A.7 registrations. K18's window was 05/01; K19 registered on 06/01, the current day. */
+/** A.7 registrations. K18 registered on 28/12 and K19 on 30/12, the first day of each window. */
 function registrations(terms: Map<string, TermInfo>): RegistrationSeed[] {
   const inProgress = must(terms, IN_PROGRESS_TERM)
   return [
@@ -338,111 +338,111 @@ function registrations(terms: Map<string, TermInfo>): RegistrationSeed[] {
       student: DEMO.student,
       sectionCode: 'SE104.P21',
       attempt: AttemptType.FIRST,
-      registeredAt: at('2027-01-06', 8),
+      registeredAt: at('2026-12-30', 8),
     },
     {
       student: DEMO.student,
       sectionCode: 'SE104.P21.1',
       attempt: AttemptType.FIRST,
-      registeredAt: at('2027-01-06', 8),
+      registeredAt: at('2026-12-30', 8),
     },
     {
       student: DEMO.pendingPrerequisite,
       sectionCode: 'SE100.P21',
       attempt: AttemptType.FIRST,
-      registeredAt: at('2027-01-06', 9),
+      registeredAt: at('2026-12-30', 9),
       pendingPrerequisite: true,
     },
     {
       student: DEMO.pendingPrerequisite,
       sectionCode: 'SE100.P21.1',
       attempt: AttemptType.FIRST,
-      registeredAt: at('2027-01-06', 9),
+      registeredAt: at('2026-12-30', 9),
       pendingPrerequisite: true,
     },
     {
       student: DEMO.pendingPrerequisite,
       sectionCode: 'SE113.P21',
       attempt: AttemptType.FIRST,
-      registeredAt: at('2027-01-06', 9),
+      registeredAt: at('2026-12-30', 9),
       pendingPrerequisite: true,
     },
     {
       student: DEMO.pendingPrerequisite,
       sectionCode: 'SE113.P21.1',
       attempt: AttemptType.FIRST,
-      registeredAt: at('2027-01-06', 9),
+      registeredAt: at('2026-12-30', 9),
       pendingPrerequisite: true,
     },
     {
       student: DEMO.improvement,
       sectionCode: 'SE113.P21',
       attempt: AttemptType.IMPROVEMENT,
-      registeredAt: at('2027-01-05', 9),
+      registeredAt: at('2026-12-28', 9),
     },
     {
       student: DEMO.improvement,
       sectionCode: 'SE113.P21.1',
       attempt: AttemptType.FIRST,
-      registeredAt: at('2027-01-05', 9),
+      registeredAt: at('2026-12-28', 9),
     },
     {
       student: DEMO.retakeReregistered,
       sectionCode: 'IT002.P21',
       attempt: AttemptType.RETAKE,
-      registeredAt: at('2027-01-06', 8),
+      registeredAt: at('2026-12-30', 8),
       status: EnrollmentStatus.CANCELLED,
-      cancelledAt: at('2027-01-06', 9),
+      cancelledAt: at('2026-12-30', 9),
     },
     {
       student: DEMO.retakeReregistered,
       sectionCode: 'IT002.P21.1',
       attempt: AttemptType.IMPROVEMENT,
-      registeredAt: at('2027-01-06', 8),
+      registeredAt: at('2026-12-30', 8),
       status: EnrollmentStatus.CANCELLED,
-      cancelledAt: at('2027-01-06', 9),
+      cancelledAt: at('2026-12-30', 9),
     },
     {
       student: DEMO.retakeReregistered,
       sectionCode: 'IT002.P22',
       attempt: AttemptType.RETAKE,
-      registeredAt: at('2027-01-06', 10),
+      registeredAt: at('2026-12-30', 10),
     },
     {
       student: DEMO.retakeReregistered,
       sectionCode: 'IT002.P22.1',
       attempt: AttemptType.IMPROVEMENT,
-      registeredAt: at('2027-01-06', 10),
+      registeredAt: at('2026-12-30', 10),
     },
     {
       student: DEMO.fullClass,
       sectionCode: 'CS106.P21',
       attempt: AttemptType.FIRST,
-      registeredAt: at('2027-01-06', 8),
+      registeredAt: at('2026-12-30', 8),
     },
     {
       student: DEMO.fullClass,
       sectionCode: 'CS106.P21.1',
       attempt: AttemptType.FIRST,
-      registeredAt: at('2027-01-06', 8),
+      registeredAt: at('2026-12-30', 8),
     },
     {
       student: DEMO.clcStudent,
       sectionCode: 'SE104.P23',
       attempt: AttemptType.FIRST,
-      registeredAt: at('2027-01-06', 8),
+      registeredAt: at('2026-12-30', 8),
     },
     {
       student: DEMO.clcStudent,
       sectionCode: 'SE104.P23.1',
       attempt: AttemptType.FIRST,
-      registeredAt: at('2027-01-06', 8),
+      registeredAt: at('2026-12-30', 8),
     },
     {
       student: DEMO.recalculated,
       sectionCode: 'SE121.P21',
       attempt: AttemptType.FIRST,
-      registeredAt: at('2027-01-06', 8),
+      registeredAt: at('2026-12-30', 8),
     },
   ]
 }
@@ -503,6 +503,10 @@ export async function seedAcademics(
     const seed = SECTIONS.find((s) => s.code === reg.sectionCode)
     if (!seed) throw new Error(`Seed registration: section ${reg.sectionCode} missing`)
     const termCode = seed.term
+    if (reg.registeredAt < must(terms, termCode).registrationStartAt)
+      throw new Error(`Seed registration: ${reg.sectionCode} is dated before ${termCode} opens`)
+    if ((reg.cancelledAt ?? reg.registeredAt) > LAST_ACTIVITY)
+      throw new Error(`Seed registration: ${reg.sectionCode} is dated after LAST_ACTIVITY`)
     const student = must(people.students, reg.student)
     const key = formKey(reg.student, termCode)
     let formId = forms.get(key)

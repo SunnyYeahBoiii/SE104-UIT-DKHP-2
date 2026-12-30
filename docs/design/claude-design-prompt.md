@@ -386,14 +386,14 @@ Những màn hình mọi vai trò cùng đi qua:
 
   | Mốc | Thời điểm |
   |---|---|
-  | Bắt đầu Đăng ký | 05/01/2027 08:00 |
+  | Bắt đầu Đăng ký | 28/12/2026 08:00 |
   | Kết thúc Đăng ký | 08/01/2027 17:00 |
   | Bắt đầu Điều chỉnh | 18/01/2027 08:00 |
   | Kết thúc Điều chỉnh | 22/01/2027 17:00 |
   | Hạn đóng học phí | 28/02/2027 17:00 |
 
-- Khung giờ đăng ký: Khoá 17–18 ngày 05/01 (đã qua), **Khoá 19 ngày 06/01 08:00–17:00 (đang mở)**, Khoá 20 ngày
-  07/01 (sắp mở).
+- Khung giờ đăng ký: Khoá 17–18 từ 28/12 08:00 đến 29/12 17:00 (đã qua), **Khoá 19 từ 30/12 08:00 đến 06/01 17:00
+  (đang mở)**, Khoá 20 ngày 07/01 (sắp mở).
 - "Bây giờ" trong mọi khung mẫu: **06/01/2027**, trừ khi khung ghi khác.
 - Học kỳ hè 2026–2027 (`20263`) đang ở Chuẩn bị.
 - Giới hạn tín chỉ: học kỳ chính 14–24, học kỳ hè tối đa 12.
@@ -1356,6 +1356,6 @@ Ba thẻ trên một trang, thao tác lưu đều có xác nhận và CSRF.
 Dùng mục A.7. Bổ sung:
 
 - Hai giao dịch chưa khớp như hành trình H2 (`24520007` thiếu mã học kỳ; 200.000 đ "ung ho quy").
-- Lần đối soát đêm 05/01/2027: ngân hàng 412, hệ thống 410, tự ghi bù 2, lệch còn lại 1.
+- Lần đối soát đêm 29/12/2026: ngân hàng 412, hệ thống 410, tự ghi bù 2, lệch còn lại 1.
 - Phiếu thu tại quầy `PT-20262-00045` (10.000.000 đ, người thu Ngô Thị Lan).
 - BM7 của `20261`: 37 sinh viên còn nợ, có `24520011` còn 5.000.000 đ.

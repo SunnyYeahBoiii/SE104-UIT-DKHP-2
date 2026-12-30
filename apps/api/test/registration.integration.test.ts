@@ -38,9 +38,10 @@ class FakeClock extends RegistrationClock {
   }
 }
 
-class EarlyClock extends RegistrationClock {
+/** 06/01/2027 18:00: the K19 slot has closed and the K20 slot opens the next morning. */
+class BetweenSlotsClock extends RegistrationClock {
   override now(): Date {
-    return new Date('2027-01-06T00:00:00.000Z')
+    return new Date('2027-01-06T11:00:00.000Z')
   }
 }
 
@@ -62,7 +63,7 @@ const vn = (date: string, time: string) => new Date(`${date}T${time}:00+07:00`)
 describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06/01/2027 10:00)', () => {
   let prisma: PrismaService
   let service: RegistrationService
-  let early: RegistrationService
+  let betweenSlots: RegistrationService
   let idempotency: RegistrationIdempotency
   let redis: Redis
   let termId: number
@@ -108,7 +109,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
     redis = new Redis('redis://localhost:6379/14', { maxRetriesPerRequest: 1 })
     const tuition = new TuitionService(prisma, new ReceivingAccountService())
     service = new RegistrationService(prisma, new FakeClock(), idempotency, tuition)
-    early = new RegistrationService(prisma, new EarlyClock(), idempotency, tuition)
+    betweenSlots = new RegistrationService(prisma, new BetweenSlotsClock(), idempotency, tuition)
     termId = (await prisma.term.findUniqueOrThrow({ where: { termCode: '20262' } })).id
     cquiId = (await prisma.trainingSystem.findUniqueOrThrow({ where: { code: 'CQUI' } })).id
     const k19 = await prisma.cohort.findUniqueOrThrow({ where: { code: 'K19' } })
@@ -285,14 +286,14 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
   })
 
   it('DK-02: outside the cohort slot the list is still readable with a countdown, but a write is refused', async () => {
-    const view = await early.overview(k20User, {})
+    const view = await betweenSlots.overview(k20User, {})
     expect(view.sections.length).toBeGreaterThan(0)
     expect(view.permission.state).toBe('BEFORE_SLOT')
     expect(view.permission.countdownTo).toBe(vn('2027-01-07', '08:00').toISOString())
-    const denied = await early.register(k20User, key(), { sectionIds: [batchSectionId] })
+    const denied = await betweenSlots.register(k20User, key(), { sectionIds: [batchSectionId] })
     expect(denied.results[0]?.code).toBe('DK-02')
     expect(denied.results[0]?.exit).toBeTruthy()
-    const pastSlot = await early.overview(k18User, {})
+    const pastSlot = await betweenSlots.overview(k18User, {})
     expect(pastSlot.permission.state).toBe('OUTSIDE_SLOT')
     expect(pastSlot.sections.length).toBeGreaterThan(0)
     const k19 = await service.overview(mainUser, {})
@@ -423,7 +424,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
         status: 'REGISTERED',
       },
     })
-    const outOfWindow = await failureOf(early.cancel(mainUser, key(), mainEnrollment.id))
+    const outOfWindow = await failureOf(betweenSlots.cancel(mainUser, key(), mainEnrollment.id))
     expect(outOfWindow.response?.code).toBe('OUTSIDE_REGISTRATION_WINDOW')
   })
 

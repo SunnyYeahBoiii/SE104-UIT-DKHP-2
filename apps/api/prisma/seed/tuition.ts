@@ -9,7 +9,7 @@ import type { Catalog } from './catalog'
 import { addHours, type Db, must, percentOf } from './lib'
 import { MOCK_RECEIVING_ACCOUNT as BANK_ACCOUNT } from '../../src/payments/sepay.config'
 import type { People, StudentInfo } from './people'
-import { DEMO, DEMO_NOW, UNKNOWN_STUDENT_CODE } from './scenarios'
+import { DEMO, LAST_ACTIVITY, UNKNOWN_STUDENT_CODE } from './scenarios'
 import { IN_PROGRESS_TERM, OPEN_TERM, type TermInfo } from './terms'
 
 /** A.7 fee table. K20 · CLC is deliberately absent so the missing-schedule warning has a case. */
@@ -273,7 +273,8 @@ export async function seedTuition(
     [null, 'chuyen tien hoc phi cho em', 2_000_000n],
   ]
   for (const [index, [code, content, amount]] of unmatched.entries()) {
-    const transactionDate = addHours(DEMO_NOW, -(index + 1))
+    // The day before LAST_ACTIVITY: the sample reconciliation run of that day lists one of them.
+    const transactionDate = addHours(LAST_ACTIVITY, -(24 + index + 1))
     await db.bankTransaction.create({
       data: {
         sepayId: 31_990_000n + BigInt(index),
