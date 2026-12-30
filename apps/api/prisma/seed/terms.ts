@@ -138,6 +138,18 @@ export async function seedTerms(db: Db, catalog: Catalog): Promise<Map<string, T
     }
   }
 
+  // The database copies the table of the previous term into each new one, but the first term has none.
+  await db.termPriorityGroup.createMany({
+    data: [...terms.values()].flatMap((term) =>
+      [...catalog.priorityGroups.values()].map(({ id, name, discountRate }) => ({
+        termId: term.id,
+        priorityGroupId: id,
+        name,
+        discountRate,
+      })),
+    ),
+  })
+
   // A.7: K17-K18 already had their window on 05/01, K19 is open on 06/01, K20 opens on 07/01.
   const open = must(terms, OPEN_TERM)
   const slots: [name: string, cohorts: string[], startAt: Date, endAt: Date][] = [

@@ -79,6 +79,7 @@ export class TermPhaseService {
                 ...(next === 'REGISTRATION' && {
                   catalogSnapshot: { isNot: null },
                   feeLockedAt: { not: null },
+                  priorityGroupsLockedAt: { not: null },
                   registrationStartAt: term.registrationStartAt,
                 }),
               },
@@ -110,13 +111,19 @@ export class TermPhaseService {
   private async reportBlocked(term: Term): Promise<void> {
     const current = await this.prisma.term.findUnique({
       where: { id: term.id },
-      select: { phase: true, feeLockedAt: true, catalogSnapshot: { select: { termId: true } } },
+      select: {
+        phase: true,
+        feeLockedAt: true,
+        priorityGroupsLockedAt: true,
+        catalogSnapshot: { select: { termId: true } },
+      },
     })
     // Another worker may have opened it between our read and the conditional update.
     if (current?.phase !== 'PREPARATION') return
     const missing = [
       ...(current.catalogSnapshot ? [] : ['chưa chốt danh mục môn học BM2']),
       ...(current.feeLockedAt ? [] : ['chưa khóa bảng phí']),
+      ...(current.priorityGroupsLockedAt ? [] : ['chưa chốt đối tượng ưu tiên']),
     ]
     const reason = missing.join(', ') || 'một học kỳ khác còn đang mở hoặc mốc đăng ký vừa thay đổi'
     const key = `${term.id}:${reason}`

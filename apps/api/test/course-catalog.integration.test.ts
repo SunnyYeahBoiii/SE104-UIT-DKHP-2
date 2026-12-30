@@ -11,6 +11,7 @@ import type { AddressInfo } from 'node:net'
 import uit from '../prisma/seed/uit-courses.json'
 import { decodeCatalog, readTermCatalog, type CatalogData } from '../src/academics/course-catalog'
 import { AppModule } from '../src/app.module'
+import { TermPhase } from '../src/generated/prisma/enums'
 import { PrismaService } from '../src/prisma/prisma.service'
 import { prerequisiteCheck } from '../src/registration/prerequisites'
 import { TimetableService } from '../src/timetable/timetable.service'
@@ -37,6 +38,7 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
   const termIds: number[] = []
   const curriculumIds: number[] = []
   let yearId: number | undefined
+  let parked: { id: number; phase: TermPhase }[] = []
 
   async function login(username: string) {
     const response = await fetch(`${base}/auth/login`, {
@@ -86,11 +88,20 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
     const { port } = (app.getHttpServer() as { address(): AddressInfo }).address()
     base = `http://127.0.0.1:${port}/api`
     db = app.get(PrismaService)
+    // DT-18: courses are read-only while a term is open, so park the seeded open term.
+    parked = await db.term.findMany({
+      where: { phase: { in: [TermPhase.REGISTRATION, TermPhase.ADJUSTMENT] } },
+      select: { id: true, phase: true },
+    })
+    for (const open of parked)
+      await db.term.update({ where: { id: open.id }, data: { phase: TermPhase.CLOSED } })
     staff = await login('pdt.hang')
   })
 
   afterAll(async () => {
     if (!db) return
+    for (const open of parked)
+      await db.term.update({ where: { id: open.id }, data: { phase: open.phase } })
     await db.courseSection.deleteMany({ where: { offeredCourse: { termId: { in: termIds } } } })
     await db.offeredCourse.deleteMany({ where: { termId: { in: termIds } } })
     await db.term.deleteMany({ where: { id: { in: termIds } } })
@@ -203,6 +214,33 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
       credits: 3,
       totalPeriods: 45,
     })
+  })
+
+  it('DT-18: blocks adding and editing courses in Đăng ký and Điều chỉnh, not the catalog lock', async () => {
+    const input = draft(`Q${suffix}OPEN`)
+    const id = await create(input)
+    const term = await db.term.findUniqueOrThrow({ where: { termCode: '20262' } })
+    try {
+      for (const phase of [TermPhase.REGISTRATION, TermPhase.ADJUSTMENT]) {
+        await db.term.update({ where: { id: term.id }, data: { phase } })
+        for (const response of [
+          await send(`${CATALOG}/courses`, 'POST', { ...input, code: `${input.code}2` }),
+          await edit(id, { ...input, name: 'Tên bị chặn' }),
+        ]) {
+          expect(response.status).toBe(409)
+          const error = (await response.json()) as ApiError
+          expect(error.code).toBe('COURSES_LOCKED')
+          expect(error.message).toContain('Học kỳ 20262 đang trong đợt đăng ký học phần.')
+        }
+        // The open term keeps its own snapshot; locking again stays harmless.
+        expect((await lock('20262')).status).toBe(200)
+      }
+      expect(await db.course.findUnique({ where: { id } })).toMatchObject({ name: input.name })
+      expect(await db.course.count({ where: { code: `${input.code}2` } })).toBe(0)
+    } finally {
+      await db.term.update({ where: { id: term.id }, data: { phase: term.phase } })
+    }
+    expect((await edit(id, { ...input, name: 'Tên mới' })).status).toBe(200)
   })
 
   it('rejects direct, indirect and equivalence-induced prerequisite cycles', async () => {

@@ -78,6 +78,39 @@ test('D.4.6: receipts filter by term/channel/date and carry the filtered total',
   await expect(page.getByText('Không có nút huỷ phiếu thu.')).toBeVisible()
 })
 
+test('D.4.6: a receipt row opens that receipt in a dialog as a copy', async ({ page }) => {
+  await loginAsFinance(page)
+  await page.goto('/staff/receipts')
+  const dialog = page.getByTestId('receipt-dialog')
+
+  // Anywhere on the row opens it, not only the number.
+  await page.getByTestId('receipt-row-PT-20261-00003').getByText('Chuyển khoản').click()
+  await expect(dialog.getByTestId('bm6-number')).toContainText('PT-20261-00003')
+  await expect(dialog.getByTestId('bm6-copy')).toHaveText('BẢN SAO')
+  await expect(dialog.getByTestId('bm6-words')).toContainText('đồng')
+  await expect(page).toHaveURL(/\?receipt=PT-20261-00003$/)
+
+  // One sheet: neither the list behind nor the dialog frame adds pages.
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.getByTestId('receipts-table')).toBeHidden()
+  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
+  expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(1)
+  await page.emulateMedia({ media: 'screen' })
+
+  await page.getByTestId('receipt-dialog-close').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page).toHaveURL(/\/staff\/receipts$/)
+
+  await page.getByRole('button', { name: 'Xem phiếu thu PT-20261-00006' }).press('Enter')
+  await expect(dialog.getByTestId('bm6-number')).toContainText('PT-20261-00006')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+
+  // The ledger links here with the receipt in the URL.
+  await page.goto('/staff/receipts?receipt=PT-20261-00013')
+  await expect(dialog.getByTestId('bm6-number')).toContainText('PT-20261-00013')
+})
+
 test('D.4.8/D.5: BM7 lists debtors, totals, exports xlsx and previews A4 landscape print', async ({
   page,
 }) => {

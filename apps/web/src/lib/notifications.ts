@@ -116,6 +116,7 @@ const TERM_CODES = [
   'PHASE_LOCKED',
   'CREDITS_LOCKED',
   'COURSE_CATALOG_TERM_NOT_PREPARING',
+  'PRIORITY_GROUPS_TERM_NOT_PREPARING',
 ]
 
 export function problemLink(error: ApiError, pathname: string): Problem['link'] {

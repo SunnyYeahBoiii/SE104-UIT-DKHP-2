@@ -21,3 +21,16 @@ export class StudentReceiptController {
     return this.payments.receiptFor(req.auth!.user.id, number)
   }
 }
+
+/** D.4.6: the finance office opens any receipt from the receipt list, not only its own shift. */
+@Controller('finance/receipts')
+@Roles(Role.FINANCE_OFFICE)
+@UseGuards(CsrfGuard)
+export class StaffReceiptController {
+  constructor(private readonly payments: PaymentService) {}
+
+  @Get(':number')
+  detail(@Param('number') number: string) {
+    return this.payments.receiptByNumber(number)
+  }
+}

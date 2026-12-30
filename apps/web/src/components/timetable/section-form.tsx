@@ -20,7 +20,6 @@ const TH = 'px-3 py-2 text-left text-xs font-semibold tracking-wide text-muted u
 const TD = 'px-3 py-2 text-sm text-ink'
 
 type Props = {
-  open: boolean
   title: string
   draft: SectionDraft
   options: EditorOptions
@@ -39,7 +38,6 @@ type Props = {
 }
 
 export function SectionForm({
-  open,
   title,
   draft,
   options,
@@ -55,7 +53,6 @@ export function SectionForm({
   onSave,
   onCloseSection,
 }: Props) {
-  if (!open) return null
   const set = <K extends keyof SectionDraft>(key: K, value: SectionDraft[K]) =>
     onChange({ ...draft, [key]: value })
   const setMeeting = (index: number, value: MeetingDraft) =>

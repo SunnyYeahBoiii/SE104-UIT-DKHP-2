@@ -176,8 +176,8 @@ HP-04, HP-06, ADR-0005.
   - Kết quả đã lưu của Khoá chống lặp (Redis).
   - Học kỳ đang mở đăng ký: Loại (chính hoặc hè), Giai đoạn, Tín chỉ tối đa. Khung giờ đăng ký của khoá sinh viên
     (`term`, `registration_slot`).
-  - Hồ sơ sinh viên: Khoá, Hệ đào tạo, đối tượng ưu tiên có độ ưu tiên cao nhất và Tỉ lệ giảm của đối tượng đó
-    (`student`, `priority_group`).
+  - Hồ sơ sinh viên: Khoá, Hệ đào tạo, đối tượng ưu tiên có tỉ lệ giảm cao nhất và Tỉ lệ giảm của đối tượng đó
+    trong bảng của học kỳ (`student`, `term_priority_group`).
   - Phiếu đăng ký của sinh viên trong học kỳ và các dòng còn hiệu lực: Lớp, Môn học, Số tín chỉ, Lịch học
     (`registration_form`, `enrollment`).
   - Môn của lớp: Loại môn, Môn LT đi kèm, Nhóm tương đương, Số tín chỉ của môn mở trong học kỳ (`course`,
@@ -473,7 +473,7 @@ Người dùng: Phòng Đào tạo. Yêu cầu: YC08. Biểu mẫu: BM1. Qui đ�
 - **D2:** *Không có*
 - **D3:**
   - Hồ sơ hiện tại của sinh viên: Khoá, Hệ đào tạo, các đối tượng ưu tiên (`student`, `student_priority_group`).
-  - Danh sách khoá, hệ đào tạo, đối tượng ưu tiên kèm Tỉ lệ giảm và Độ ưu tiên.
+  - Danh sách khoá, hệ đào tạo, đối tượng ưu tiên kèm Tỉ lệ giảm.
   - Học kỳ đang ở giai đoạn Đăng ký hoặc Điều chỉnh, nếu có, kèm Loại học kỳ (`term`).
   - Nếu có học kỳ đó: các dòng sổ cái ghi nợ và giảm trừ còn hiệu lực của sinh viên trong học kỳ
     (`ledger_entry`), các dòng đăng ký còn hiệu lực kèm Số tín chỉ và Loại môn (`enrollment`), bảng phí của (Khoá,
@@ -499,7 +499,7 @@ Người dùng: Phòng Đào tạo. Yêu cầu: YC08. Biểu mẫu: BM1. Qui đ�
 - **B8:** Ghi lại theo hồ sơ mới:
   - Học kỳ chính: ghi nợ học phí cố định theo bảng phí của (Khoá, Hệ đào tạo) mới.
   - Với mỗi dòng đăng ký còn hiệu lực: chép Đơn giá mới vào dòng, rồi ghi nợ Phụ thu như B15 mục 4.
-  - Mỗi khoản ghi nợ vừa ghi kèm một dòng Giảm trừ theo Tỉ lệ giảm của đối tượng có Độ ưu tiên cao nhất mới.
+  - Mỗi khoản ghi nợ vừa ghi kèm một dòng Giảm trừ theo Tỉ lệ giảm cao nhất trong các đối tượng mới.
 - **B9:** Lưu các dòng sổ cái của B7–B8 xuống bộ nhớ phụ
 - **B10:** Kết thúc transaction
 - **B11:** Đóng kết nối cơ sở dữ liệu
@@ -976,8 +976,9 @@ Người dùng: Bộ định thời. Yêu cầu: YC17. Qui định: QĐ17.1–Q�
 - **D1:** Thời điểm hiện tại.
 - **D2:** *Không có*
 - **D3:**
-  - Các học kỳ chưa ở giai đoạn Đang học: Loại, Giai đoạn, 5 mốc thời gian (`term`).
-  - Danh sách sinh viên có hồ sơ: Khoá, Hệ đào tạo, đối tượng ưu tiên có Độ ưu tiên cao nhất kèm Tỉ lệ giảm.
+  - Các học kỳ chưa ở giai đoạn Đang học: Loại, Giai đoạn, 5 mốc thời gian, tình trạng chốt danh mục môn học, bảng phí
+    và đối tượng ưu tiên (`term`, `term_course_catalog`).
+  - Danh sách sinh viên có hồ sơ: Khoá, Hệ đào tạo, đối tượng ưu tiên có Tỉ lệ giảm cao nhất.
   - Bảng phí của mọi (Khoá, Hệ đào tạo) (`fee_schedule`).
   - Số dư có ở học kỳ trước của từng sinh viên (`ledger_entry`).
 - **D4:**
@@ -997,6 +998,7 @@ Người dùng: Bộ định thời. Yêu cầu: YC17. Qui định: QĐ17.1–Q�
   không chuyển ngược. Nếu không có học kỳ nào cần chuyển đến **B9**
 - **B5:** Mở transaction cho từng học kỳ cần chuyển, cập nhật Giai đoạn với điều kiện Giai đoạn hiện tại vẫn là giai
   đoạn cũ. Nếu không cập nhật được dòng nào (lượt chạy khác đã làm) thì bỏ qua học kỳ đó
+  Học kỳ vào Đăng ký còn phải đã chốt danh mục môn học, bảng phí và đối tượng ưu tiên, nếu chưa thì ở lại Chuẩn bị
 - **B6:** Nếu học kỳ vừa vào Đăng ký và là học kỳ chính: với mỗi sinh viên (D3), ghi nợ học phí cố định theo bảng
   phí của (Khoá, Hệ đào tạo) của sinh viên, kèm dòng Giảm trừ = làm tròn xuống (học phí cố định × Tỉ lệ giảm / 100)
 - **B7:** Nếu học kỳ vừa vào Đăng ký: với mỗi sinh viên có số dư có ở học kỳ trước (D3), ghi cặp dòng chuyển số dư

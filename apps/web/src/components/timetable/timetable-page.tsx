@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 
 import { ScheduleGrid } from '@/components/timetable/schedule-grid'
-import { SectionForm } from '@/components/timetable/section-form'
+import { SectionEditor } from '@/components/timetable/section-editor'
 import { Line } from '@/components/skeletons/primitives'
 import { TimetableBody } from '@/components/skeletons/staff'
 import { CustomDropdown } from '@/components/dropdown'
@@ -14,7 +14,6 @@ import {
   Button,
   Card,
   cellLinkClass,
-  ConfirmDialog,
   LoadError,
   Modal,
   PageHeader,
@@ -22,27 +21,19 @@ import {
   tabListClass,
 } from '@/components/ui'
 import { api } from '@/lib/auth'
-import {
-  isTemporaryError,
-  notifyApiError,
-  notifySuccess,
-  refreshAfterWrite,
-} from '@/lib/notifications'
+import { notifyApiError, notifySuccess, refreshAfterWrite } from '@/lib/notifications'
 import {
   cohortLabel,
   fileToBase64,
   MODE_LABELS,
   PHASE_LABELS,
   reportCsv,
-  draftFromSection,
-  emptyDraft,
   type EditorResponse,
   type EditorSection,
   type ImportIssue,
   type ImportResult,
   type OverviewResponse,
   type PreviewResponse,
-  type SectionDraft,
   type TermOption,
 } from '@/lib/timetable'
 
@@ -108,18 +99,12 @@ export function TimetablePage() {
   const [attempt, setAttempt] = useState(0)
   const [importError, setImportError] = useState('')
   const [issuesOpen, setIssuesOpen] = useState(false)
-  const [formError, setFormError] = useState('')
   const [noTerm, setNoTerm] = useState(false)
   const [tab, setTab] = useState<'sections' | 'schedule'>('sections')
   const [filters, setFilters] = useState({ system: '', course: '', cohort: '', warning: false })
   const [editor, setEditor] = useState<EditorResponse | null>(null)
-  const [draft, setDraft] = useState<SectionDraft | null>(null)
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const [isNew, setIsNew] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [closeConfirm, setCloseConfirm] = useState(false)
-  const [editingId, setEditingId] = useState<number | null>(null)
-  const [originalCode, setOriginalCode] = useState('')
+  /** The open class drawer; a null section adds a new class. */
+  const [editing, setEditing] = useState<{ section: EditorSection | null } | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -263,117 +248,8 @@ export function TimetablePage() {
     URL.revokeObjectURL(url)
   }
 
-  const editSections = editor?.sections ?? []
-
-  const openSection = (section: EditorSection) => {
-    setDraft(draftFromSection(section))
-    setEditingId(section.id)
-    setOriginalCode(section.code)
-    setIsNew(false)
-    setCloseConfirm(false)
-    setFormError('')
-    setDrawerOpen(true)
-  }
-
-  const openNewSection = () => {
-    if (!editor) return
-    setDraft(emptyDraft(editor.options))
-    setEditingId(null)
-    setOriginalCode('')
-    setIsNew(true)
-    setCloseConfirm(false)
-    setFormError('')
-    setDrawerOpen(true)
-  }
-
-  const changeDraft = (next: SectionDraft) => {
-    setDraft(next)
-    if (next.code !== originalCode) {
-      setEditingId(null)
-      setIsNew(true)
-    }
-  }
-
-  const saveSection = async () => {
-    if (!draft) return
-    const creating = isNew || editingId === null
-    setSaving(true)
-    setFormError('')
-    try {
-      if (creating)
-        await api(`/timetable/${code}/sections`, { method: 'POST', body: JSON.stringify(draft) })
-      else
-        await api(`/timetable/${code}/sections/${editingId}`, {
-          method: 'PATCH',
-          body: JSON.stringify(draft),
-        })
-      setDrawerOpen(false)
-      setDraft(null)
-      notifySuccess(`${creating ? 'Đã thêm' : 'Đã lưu'} lớp ${draft.code}.`)
-      await refreshAfterWrite(refreshEditor)
-    } catch (cause) {
-      setFormError(
-        notifyApiError(
-          cause,
-          () => void saveSection(),
-          `Chưa ${creating ? 'thêm' : 'lưu'} được lớp ${draft.code}`,
-          true,
-        ),
-      )
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const closeSection = async () => {
-    if (!draft || editingId === null) return
-    setSaving(true)
-    setFormError('')
-    try {
-      const { students } = await api<{ closed: string[]; students: number }>(
-        `/timetable/${code}/sections/${editingId}/close`,
-        { method: 'POST' },
-      )
-      setCloseConfirm(false)
-      setDrawerOpen(false)
-      setDraft(null)
-      notifySuccess(
-        students > 0
-          ? `Đã đóng lớp ${originalCode} và xoá lớp khỏi danh sách đăng ký của ${students} sinh viên.`
-          : `Đã đóng lớp ${originalCode}.`,
-      )
-      await refreshAfterWrite(refreshEditor)
-    } catch (cause) {
-      notifyApiError(cause, () => void closeSection(), `Chưa đóng được lớp ${originalCode}`)
-      if (!isTemporaryError(cause)) setCloseConfirm(false)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const sections = editSections
+  const sections = editor?.sections ?? []
   const openSections = sections.filter((section) => !section.closedAt)
-  // Closing an LT class closes its practice groups; closing one group closes only that group.
-  const closingGroups = openSections.filter((section) => section.parentCode === originalCode)
-  const closing = openSections.find((section) => section.code === originalCode)
-  const enrolled = [...(closing ? [closing] : []), ...closingGroups].filter(
-    (section) => section.enrolledCount > 0,
-  )
-  const closeMessage = [
-    `Đóng lớp ${originalCode} ở học kỳ ${code}? Sinh viên sẽ không đăng ký được lớp này nữa.`,
-    closingGroups.length
-      ? `Các nhóm thực hành cũng bị đóng: ${closingGroups.map((section) => section.code).join(', ')}.`
-      : '',
-    enrolled.length
-      ? `Lớp sẽ bị xoá khỏi danh sách đăng ký học phần của các sinh viên đang đăng ký: ${enrolled.map((section) => `${section.code} (${section.enrolledCount})`).join(', ')}.`
-      : 'Chưa có sinh viên nào đăng ký.',
-    enrolled.length && closing?.parentCode
-      ? `Các sinh viên này cũng mất lớp lý thuyết ${closing.parentCode}, vì phải đăng ký lý thuyết cùng thực hành.`
-      : '',
-    'Không thể hoàn tác.',
-  ]
-    .filter(Boolean)
-    .join(' ')
   const systems = [...new Set(sections.map((section) => section.systemCode))].sort()
   const courses = [...new Set(sections.map((section) => section.courseCode))].sort()
   const cohorts = [
@@ -717,7 +593,7 @@ export function TimetablePage() {
                 </label>
                 <Button
                   className="max-md:col-span-2 md:justify-self-end"
-                  onClick={openNewSection}
+                  onClick={() => setEditing({ section: null })}
                   disabled={!editor?.term.canEdit}
                   title={editor?.term.canEdit ? undefined : lockReason}
                 >
@@ -803,7 +679,7 @@ export function TimetablePage() {
                         <td data-cell="actions" className={TD}>
                           <div className="flex items-center gap-4 whitespace-nowrap">
                             {section.closedAt ? null : (
-                              <Button variant="link" onClick={() => openSection(section)}>
+                              <Button variant="link" onClick={() => setEditing({ section })}>
                                 Sửa
                               </Button>
                             )}
@@ -839,43 +715,12 @@ export function TimetablePage() {
         </Card>
       ) : null}
 
-      {draft ? (
-        <SectionForm
-          open={drawerOpen}
-          title={isNew ? 'Thêm lớp học phần' : `Sửa lớp ${draft.code}`}
-          draft={draft}
-          options={
-            editor?.options ?? { offerings: [], lecturers: [], rooms: [], systems: [], cohorts: [] }
-          }
-          sections={sections}
-          termStart={editor?.term.startDate ?? ''}
-          canEdit={editor?.term.canEdit ?? false}
-          lockReason={editor?.term.reason ?? null}
-          warnings={
-            sections
-              .find((section) => section.code === draft.code)
-              ?.meetings.flatMap((meeting) => meeting.warnings) ?? []
-          }
-          busy={saving}
-          error={formError}
-          onClose={() => {
-            setDrawerOpen(false)
-            setCloseConfirm(false)
-          }}
-          onChange={changeDraft}
-          onSave={() => void saveSection()}
-          onCloseSection={!isNew && editor?.term.canClose ? () => setCloseConfirm(true) : undefined}
-        />
-      ) : null}
-
-      {closeConfirm && draft ? (
-        <ConfirmDialog
-          title="Đóng lớp học phần"
-          message={closeMessage}
-          confirmLabel="Đóng lớp"
-          busy={saving}
-          onConfirm={() => void closeSection()}
-          onCancel={() => setCloseConfirm(false)}
+      {editor && editing ? (
+        <SectionEditor
+          editor={editor}
+          section={editing.section}
+          onClose={() => setEditing(null)}
+          onChanged={refreshEditor}
         />
       ) : null}
 

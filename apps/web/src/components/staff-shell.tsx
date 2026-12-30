@@ -14,8 +14,6 @@ import {
   Menu,
   MonitorCheck,
   ReceiptText,
-  Scale,
-  Search,
   Settings2,
   Table2,
   Users,
@@ -26,7 +24,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { Line, times } from '@/components/skeletons/primitives'
 import { CustomDropdown } from '@/components/dropdown'
 import { Skeleton } from '@/components/ui'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import { api, ROLE_LABELS, type AuthUser, type Role } from '@/lib/auth'
 import { notifyApiError } from '@/lib/notifications'
@@ -62,7 +60,6 @@ const NAV: Record<'ACADEMIC_OFFICE' | 'FINANCE_OFFICE', NavItem[]> = {
     { href: '/staff/counter', label: 'Thu tại quầy', short: 'Thu quầy', icon: Banknote },
     { href: '/staff/debts', label: 'Công nợ sinh viên', short: 'Công nợ', icon: WalletCards },
     { href: '/staff/bank', label: 'Giao dịch ngân hàng', short: 'Ngân hàng', icon: Landmark },
-    { href: '/staff/reconciliation', label: 'Đối soát', short: 'Đối soát', icon: Scale },
     { href: '/staff/receipts', label: 'Phiếu thu', short: 'Phiếu thu', icon: ReceiptText },
     { href: '/staff/fees', label: 'Bảng phí và tham số', short: 'Bảng phí', icon: Settings2 },
     { href: '/staff/bm7', label: 'Báo cáo công nợ', short: 'Báo cáo', icon: FileBarChart2 },
@@ -78,8 +75,6 @@ export function StaffShell({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [failed, setFailed] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
-  const [query, setQuery] = useState('')
-  const [term, setTerm] = useState('20262')
   const [unmatched, setUnmatched] = useState(0)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -120,33 +115,6 @@ export function StaffShell({ children }: { children: ReactNode }) {
   }
 
   const current = items.find(({ href }) => isActive(pathname, href))
-  const search = (event: FormEvent) => {
-    event.preventDefault()
-    const code = query.trim()
-    setMenuOpen(false)
-    router.push(
-      /^\d{8}$/.test(code)
-        ? `/staff/students/${code}`
-        : `/staff/students?q=${encodeURIComponent(code)}`,
-    )
-  }
-
-  const searchForm = (
-    <form
-      className="flex min-w-0 flex-1 items-center gap-2 rounded-sm border border-line px-3 outline-offset-2 outline-brand-500 has-[input:focus-visible]:outline-3 lg:max-w-md"
-      action="/staff/students"
-      onSubmit={search}
-    >
-      <Search size={18} aria-hidden="true" className="shrink-0 text-muted" />
-      <input
-        aria-label="Tìm sinh viên theo MSSV"
-        placeholder="Tìm MSSV hoặc họ tên"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        className="h-11 w-full min-w-0 border-none bg-transparent text-base text-ink placeholder:text-muted focus-visible:outline-none md:text-sm"
-      />
-    </form>
-  )
 
   const roleSwitch =
     user?.roles && user.roles.length > 1 ? (
@@ -206,12 +174,11 @@ export function StaffShell({ children }: { children: ReactNode }) {
           }
         >
           <div className="space-y-4">
-            <div className="flex">{searchForm}</div>
             {roleSwitch}
             <nav aria-label="Menu nhân viên">
               <ul className="space-y-1" aria-busy={navLoading}>
                 {navLoading
-                  ? times(8).map((item) => (
+                  ? times(7).map((item) => (
                       <li
                         key={item}
                         aria-hidden="true"
@@ -278,7 +245,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
         >
           <ul className="space-y-1" aria-busy={navLoading}>
             {navLoading
-              ? times(8).map((item) => (
+              ? times(7).map((item) => (
                   <li
                     key={item}
                     aria-hidden="true"
@@ -328,13 +295,6 @@ export function StaffShell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <SessionWatcher />
         <header className="hidden h-16 shrink-0 items-center gap-3 border-b border-line bg-surface px-6 md:flex xl:gap-4 xl:px-8">
-          <div className="hidden w-56 shrink-0 xl:block">
-            <CustomDropdown aria-label="Chọn học kỳ" value={term} onValueChange={setTerm}>
-              <option value="20262">HK2 2026-2027 · 20262</option>
-              <option value="20261">HK1 2026-2027 · 20261</option>
-            </CustomDropdown>
-          </div>
-          {searchForm}
           {roleSwitch}
           <div className="ml-auto flex shrink-0 items-center gap-1">
             <div className="mr-2 hidden text-right lg:block">

@@ -119,8 +119,8 @@ describe('finance reports (integration: Postgres dkhp_w57, seeded data)', () => 
     expect(narrowed.rows.length).toBeLessThan(all.rows.length)
     expect(narrowed.rows.every((row) => row.studentCode.startsWith('23520'))).toBe(true)
 
-    const priority = await prisma.priorityGroup.findFirstOrThrow({
-      where: { discountRate: 80 },
+    const priority = await prisma.priorityGroup.findUniqueOrThrow({
+      where: { code: 'LIET_SI' },
     })
     const discount = (await json(
       `/finance/bm7?termCode=20261&priorityGroupId=${priority.id}`,
@@ -197,6 +197,40 @@ describe('finance reports (integration: Postgres dkhp_w57, seeded data)', () => 
       items: unknown[]
     }
     expect(day.items).toHaveLength(24)
+  })
+
+  it('D.4.6: the finance office opens any receipt by its number; other roles cannot', async () => {
+    const list = (await json('/finance/receipts')) as {
+      items: { receiptNumber: string; studentCode: string; amount: number; channel: string }[]
+    }
+    for (const channel of ['COUNTER', 'BANK_TRANSFER']) {
+      const row = list.items.find((item) => item.channel === channel)!
+      const receipt = await json(`/finance/receipts/${row.receiptNumber}`)
+      expect(receipt).toMatchObject({
+        number: row.receiptNumber,
+        studentCode: row.studentCode,
+        amount: row.amount,
+        channel,
+      })
+      expect(receipt.amountInWords).toContain('đồng')
+    }
+
+    const missing = await send('/finance/receipts/PT-20261-99999')
+    expect(missing.status).toBe(404)
+    expect(((await missing.json()) as { code: string }).code).toBe('RECEIPT_NOT_FOUND')
+
+    for (const username of ['24520005', 'pdt.hang']) {
+      const login = await fetch(`${baseUrl}/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username, password: PASSWORD }),
+      })
+      expect(login.status).toBe(200)
+      const denied = await fetch(`${baseUrl}/finance/receipts/${list.items[0]!.receiptNumber}`, {
+        headers: { cookie: (login.headers.get('set-cookie') ?? '').split(';')[0]! },
+      })
+      expect(denied.status).toBe(403)
+    }
   })
 
   it('D.4.1: overview stats, daily collections and todos match the ledger and receipts', async () => {

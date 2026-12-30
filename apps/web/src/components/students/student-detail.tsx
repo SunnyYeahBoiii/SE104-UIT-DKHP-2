@@ -125,6 +125,7 @@ export function StudentDetail({ code }: { code: string }) {
     cohorts: data.cohorts,
     trainingSystems: data.trainingSystems,
     priorityGroups: data.priorityGroups,
+    priorityTermCode: data.priorityTermCode,
   }
 
   return (
@@ -216,7 +217,7 @@ export function StudentDetail({ code }: { code: string }) {
                 : student.priorityGroups.map((group) => group.name).join(', ')}
               {student.appliedPriorityGroup ? (
                 <span className="mt-1 block text-brand-700">
-                  Đang áp dụng: {student.appliedPriorityGroup.name} (
+                  Áp dụng trong kỳ {data.priorityTermCode}: {student.appliedPriorityGroup.name} (
                   {student.appliedPriorityGroup.discountRate}%)
                 </span>
               ) : null}

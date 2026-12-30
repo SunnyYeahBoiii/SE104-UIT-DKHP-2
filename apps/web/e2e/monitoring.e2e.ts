@@ -46,6 +46,33 @@ test('the monitoring table polls, filters and reports a too-small capacity in th
   await expect(page.locator('td [role="alert"]')).toContainText('Không được nhỏ hơn 1')
 })
 
+test('LHP-02: a class code opens the class drawer under the rules of the term phase', async ({
+  page,
+}) => {
+  await loginAsStaff(page)
+  await page.goto('/staff/registration')
+  const code = 'CE119.P21.1'
+  const capacity = page.getByLabel(`Sĩ số ${code}`)
+  await expect(capacity).toBeVisible()
+  const before = Number(await capacity.inputValue())
+
+  const save = async (value: number) => {
+    await page.getByRole('button', { name: `Sửa lớp ${code}` }).click()
+    const dialog = page.getByRole('dialog', { name: `Sửa lớp ${code}` })
+    // The seed keeps 20262 in Đăng ký: only the capacity and what is still empty can change.
+    await expect(dialog).toContainText('Từ giai đoạn Đăng ký chỉ sửa được sĩ số')
+    await expect(dialog.getByLabel('Mã lớp')).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: 'Đóng lớp' })).toBeVisible()
+    await dialog.getByLabel('Sĩ số tối đa').fill(String(value))
+    await dialog.getByRole('button', { name: 'Lưu lớp học phần' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByText(`Đã lưu lớp ${code}.`).first()).toBeVisible()
+    await expect(capacity).toHaveValue(String(value))
+  }
+  await save(before + 1)
+  await save(before)
+})
+
 test('the student list shows the roster and exports an .xlsx file', async ({ page }) => {
   await loginAsStaff(page)
   await page.goto('/staff/sections/SE104.P21?term=20262')

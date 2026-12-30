@@ -108,7 +108,7 @@ export type StudentInfo = {
   userId: number
   cohort: string
   system: string
-  /** HS-02: rate of the highest-priority group, 0 when none. */
+  /** HS-02: the largest rate among the student's groups, 0 when none. */
   discountRate: number
   groups: string[]
 }
@@ -181,15 +181,6 @@ export async function seedPeople(db: Db, catalog: Catalog): Promise<People> {
     })
     const groups = seed.groups ?? []
     const applied = groups.map((code) => must(catalog.priorityGroups, code))
-    const best = applied.reduce<(typeof applied)[number] | undefined>(
-      (top, group) =>
-        !top ||
-        group.discountRate > top.discountRate ||
-        (group.discountRate === top.discountRate && group.priority > top.priority)
-          ? group
-          : top,
-      undefined,
-    )
     const student = await db.student.create({
       data: {
         dateOfBirth: new Date(`${2000 + Number(seed.code.slice(0, 2)) - 18}-05-15`),
@@ -226,7 +217,7 @@ export async function seedPeople(db: Db, catalog: Catalog): Promise<People> {
       userId: user.id,
       cohort: seed.cohort,
       system: seed.system,
-      discountRate: best?.discountRate ?? 0,
+      discountRate: Math.max(0, ...applied.map((group) => group.discountRate)),
       groups,
     })
   }

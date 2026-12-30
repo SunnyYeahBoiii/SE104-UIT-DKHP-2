@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common'
 
+import { Clock } from '../academics/clock'
 import { AuthModule } from '../auth/auth.module'
 import { TuitionModule } from '../tuition/tuition.module'
 import { AcademicCatalogController } from './catalog.controller'
@@ -11,6 +12,6 @@ import { StudentsService } from './students.service'
 @Module({
   imports: [AuthModule, TuitionModule],
   controllers: [AcademicCatalogController, StudentsController],
-  providers: [AcademicCatalogService, StudentsService],
+  providers: [AcademicCatalogService, Clock, StudentsService],
 })
 export class StudentsModule {}

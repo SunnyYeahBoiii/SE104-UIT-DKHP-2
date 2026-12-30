@@ -63,11 +63,14 @@ Danh sách môn học sắp theo học kỳ đề xuất, xác định bởi b�
 Cặp tỉnh và huyện ghi trong hồ sơ sinh viên theo BM1. Tỉnh/huyện và khoa/ngành dùng danh mục mẫu tĩnh tại `apps/api/src/students/profile-catalog.ts`, dùng chung cho seed và API. Hồ sơ lưu mã huyện và mã ngành. Thông tin huyện thuộc vùng sâu, vùng xa giúp Phòng Đào tạo đối chiếu khi xét diện ưu tiên.
 
 **Đối tượng ưu tiên** (`PriorityGroup`):
-Diện chính sách có độ ưu tiên và tỉ lệ giảm học phí riêng. Hồ sơ lưu tất cả các diện do Phòng Đào tạo chọn cho sinh viên, kể cả những diện chưa được áp dụng.
+Diện chính sách có tỉ lệ giảm học phí riêng. Hồ sơ lưu tất cả các diện do Phòng Đào tạo chọn cho sinh viên, kể cả những diện chưa được áp dụng. Mỗi học kỳ có bảng tên và tỉ lệ giảm riêng; danh sách sinh viên thuộc diện dùng chung cho mọi học kỳ.
 _Tránh_: diện miễn giảm, loại sinh viên
 
+**Chốt đối tượng ưu tiên**:
+Việc Phòng Đào tạo xác nhận bảng đối tượng ưu tiên của một học kỳ đang Chuẩn bị. Từ đó bảng của học kỳ ấy chỉ để xem, bảng của học kỳ khác không bị ảnh hưởng. Học kỳ chưa chốt thì chưa mở đăng ký.
+
 **Đối tượng ưu tiên được áp dụng**:
-Diện duy nhất được chọn để giảm học phí trong số các diện có độ ưu tiên cao nhất của sinh viên. Nếu nhiều diện cùng có độ ưu tiên cao nhất, hệ thống chọn diện có tỉ lệ giảm lớn nhất trong nhóm đó và không cộng dồn các tỉ lệ.
+Diện duy nhất được chọn để giảm học phí: diện có tỉ lệ giảm lớn nhất trong bảng của học kỳ, xét trong số các diện của sinh viên (ADR-0037). Các tỉ lệ không cộng dồn.
 
 **Tỉ lệ giảm** (`discountRate`):
 Phần trăm học phí được giảm theo đối tượng ưu tiên.
@@ -87,7 +90,7 @@ chỉ, danh mục môn học, chương trình học, thời khoá biểu và l�
 _Tránh_: PĐT (chỉ dùng khi viết tắt trong văn bản)
 
 **Phòng Tài vụ** (vai trò `FINANCE_OFFICE`):
-Bộ phận quản lý bảng phí, thu tiền tại quầy, xem và bỏ qua giao dịch chưa khớp, xem đối soát và báo cáo công nợ (BM7).
+Bộ phận quản lý bảng phí, thu tiền tại quầy, xem và bỏ qua giao dịch chưa khớp, báo cáo công nợ (BM7).
 Hạn đóng học phí do Phòng Đào tạo đặt, cùng các mốc thời gian khác của học kỳ.
 _Tránh_: phòng kế toán, PTV (chỉ dùng khi viết tắt trong văn bản)
 
@@ -159,6 +162,11 @@ _Tránh_: lịch học kỳ, deadline (khi nói chung)
 **Đợt đăng ký** (`registration period`):
 Hai giai đoạn Đăng ký và Điều chỉnh gộp lại, là khoảng thời gian sinh viên được đăng ký và huỷ lớp.
 _Tránh_: đợt ĐKHP, cổng đăng ký
+
+**Học kỳ đang xem** (`viewed term`):
+Học kỳ mà một nhân viên chọn để các trang của mình hiện dữ liệu theo học kỳ đó. Mỗi người chọn riêng; việc chọn
+không đổi giai đoạn của học kỳ nào và không ảnh hưởng nhân viên khác hay sinh viên.
+_Tránh_: kỳ hiện tại (dễ nhầm với học kỳ đang trong đợt đăng ký hoặc đang học)
 
 **Khung giờ đăng ký** (`RegistrationSlot`):
 Khoảng thời gian trong giai đoạn Đăng ký, chỉ dành cho một tập khoá tuyển sinh.
@@ -410,7 +418,8 @@ Giao dịch ngân hàng không xác định được sinh viên và học kỳ. 
 
 **Đối soát** (`Reconciliation`):
 Việc so danh sách giao dịch ngân hàng với sổ cái để tìm chỗ lệch. Hệ thống tự chạy hằng ngày, tự ghi các giao
-dịch mà thông báo của SePay bị lỡ; các chỗ lệch còn lại chỉ để Phòng Tài vụ xem, không có thao tác sửa.
+dịch mà thông báo của SePay bị lỡ; các chỗ lệch còn lại chỉ được lưu lại, không có trang xem và
+không có thao tác sửa.
 
 ## Các điểm dễ nhầm đã chốt
 

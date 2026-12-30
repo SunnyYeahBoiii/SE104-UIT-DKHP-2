@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 
 import { UnderfilledClusters } from '@/components/monitoring/underfilled-clusters'
 import { ApiError, api } from '@/lib/auth'
-import { notifyApiError, notifySuccess } from '@/lib/notifications'
+import { notifyApiError, notifySuccess, showProblem } from '@/lib/notifications'
 import {
   filterSections,
   monitorTab,
@@ -20,9 +20,11 @@ import {
   type UnderfilledResponse,
 } from '@/lib/monitor'
 import type { TermView } from '@/lib/terms'
+import type { EditorResponse, EditorSection } from '@/lib/timetable'
 import { SkeletonRows } from '@/components/skeletons/primitives'
 import { MONITOR_COLUMNS, UNDER_CREDIT_COLUMNS } from '@/components/skeletons/staff'
 import { CustomDropdown } from '@/components/dropdown'
+import { SectionEditor } from '@/components/timetable/section-editor'
 import {
   Banner,
   LoadError,
@@ -60,6 +62,12 @@ export function RegistrationMonitor() {
   const [system, setSystem] = useState('')
   const [editing, setEditing] = useState<{ id: number; value: string } | null>(null)
   const [cellError, setCellError] = useState<{ id: number; message: string } | null>(null)
+  /** The class drawer opened from a class code, with the term data it was loaded with. */
+  const [classEditor, setClassEditor] = useState<{
+    editor: EditorResponse
+    section: EditorSection
+  } | null>(null)
+  const [opening, setOpening] = useState<number | null>(null)
   const [fetchedAt, setFetchedAt] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
   const [error, setError] = useState('')
@@ -195,6 +203,30 @@ export function RegistrationMonitor() {
           : undefined
       setCellError(message ? { id: section.id, message: fields?.capacity ?? message } : null)
     }
+  }
+
+  const openClass = async (row: MonitorSection) => {
+    setOpening(row.id)
+    try {
+      const editor = await api<EditorResponse>(`/timetable/${termCode}/editor`)
+      const section = editor.sections.find((item) => item.id === row.id)
+      // Someone else can close the class between two polls; the table drops it on the next one.
+      if (!section || section.closedAt)
+        showProblem({
+          title: `Không sửa được lớp ${row.code}`,
+          message: 'Lớp đã đóng hoặc không còn trong học kỳ này.',
+        })
+      else setClassEditor({ editor, section })
+    } catch (cause) {
+      notifyApiError(cause, () => void openClass(row), `Chưa mở được lớp ${row.code}`)
+    } finally {
+      setOpening(null)
+    }
+  }
+
+  const reloadSections = async () => {
+    setData(await api<MonitorResponse>(`/monitor/${termCode}/sections`))
+    setFetchedAt(new Date().toISOString())
   }
 
   return (
@@ -344,7 +376,17 @@ export function RegistrationMonitor() {
                   {rows.map((section) => (
                     <tr key={section.id} className="border-t border-line">
                       <td data-cell="title" className={`${TD} font-mono`}>
-                        {section.code}
+                        <button
+                          type="button"
+                          aria-label={`Sửa lớp ${section.code}`}
+                          title="Sửa lớp học phần"
+                          aria-busy={opening === section.id}
+                          disabled={opening !== null}
+                          onClick={() => void openClass(section)}
+                          className={`${cellLinkClass} hover:text-brand-800 disabled:cursor-wait aria-busy:opacity-60`}
+                        >
+                          {section.code}
+                        </button>
                       </td>
                       <td data-label="Môn" className={TD}>
                         {section.courseCode}
@@ -466,6 +508,14 @@ export function RegistrationMonitor() {
           </div>
         )}
       </Card>
+      {classEditor?.editor.term.code === termCode ? (
+        <SectionEditor
+          editor={classEditor.editor}
+          section={classEditor.section}
+          onClose={() => setClassEditor(null)}
+          onChanged={reloadSections}
+        />
+      ) : null}
     </div>
   )
 }

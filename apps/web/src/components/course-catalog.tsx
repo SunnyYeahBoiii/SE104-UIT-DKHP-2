@@ -173,6 +173,11 @@ function CourseCatalogPanel() {
   const currentPage = Math.min(page, pages || 1)
   const canLock = term?.phase === 'PREPARATION' && !term.lockedAt
   const canEdit = Boolean(catalog && !catalog.lockedAt && !error)
+  // DT-18: courses are read-only while a term is in Đăng ký or Điều chỉnh.
+  const openTerm = catalog?.terms.find((row) => ['REGISTRATION', 'ADJUSTMENT'].includes(row.phase))
+  const lockReason = openTerm
+    ? `Học kỳ ${openTerm.code} đang trong đợt đăng ký học phần.`
+    : undefined
 
   return (
     <div className="space-y-4 md:space-y-5">
@@ -229,12 +234,23 @@ function CourseCatalogPanel() {
               </Button>
             )}
             {canEdit && (
-              <Button onClick={() => setEditing(EMPTY_COURSE)}>
+              <Button
+                title={lockReason}
+                disabled={Boolean(lockReason)}
+                onClick={() => setEditing(EMPTY_COURSE)}
+              >
                 <Plus size={16} /> Thêm môn
               </Button>
             )}
           </div>
         </Card>
+        {canEdit && lockReason && (
+          <Banner>
+            <span data-testid="courses-locked">
+              {lockReason} Chỉ thêm, sửa môn học được sau khi đợt đăng ký kết thúc.
+            </span>
+          </Banner>
+        )}
         {term?.lockedAt && (
           <Banner>
             Đã chốt danh mục kỳ {term.code} lúc {formatDate(term.lockedAt)}.
@@ -318,6 +334,8 @@ function CourseCatalogPanel() {
                               <Button
                                 variant="ghost"
                                 aria-label={`Sửa ${course.code}`}
+                                title={lockReason}
+                                disabled={Boolean(lockReason)}
                                 onClick={() => setEditing(course)}
                               >
                                 <Pencil size={16} /> Sửa

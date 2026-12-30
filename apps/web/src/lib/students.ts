@@ -2,8 +2,8 @@ export type PriorityGroup = {
   id: number
   code: string
   name: string
-  discountRate: number
-  priority: number
+  /** Null when the term these rates belong to (`priorityTermCode`) does not have this group. */
+  discountRate: number | null
 }
 
 export type Cohort = { id: number; code: string; admissionYear: number }
@@ -28,7 +28,7 @@ export type Student = {
   cohort: Cohort
   trainingSystem: TrainingSystem
   priorityGroups: PriorityGroup[]
-  appliedPriorityGroup: PriorityGroup | null
+  appliedPriorityGroup: (PriorityGroup & { discountRate: number }) | null
   createdAt: string
   updatedAt: string
 }
@@ -37,6 +37,7 @@ export type Catalogs = ProfileCatalog & {
   cohorts: Cohort[]
   trainingSystems: TrainingSystem[]
   priorityGroups: PriorityGroup[]
+  priorityTermCode: string | null
 }
 
 export type StudentListResponse = Catalogs & { items: Student[] }

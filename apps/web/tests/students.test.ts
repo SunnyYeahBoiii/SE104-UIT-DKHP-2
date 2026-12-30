@@ -69,8 +69,8 @@ describe('HS-14/C.4.3: when to ask for a tuition preview', () => {
     const withGroups = {
       ...student,
       priorityGroups: [
-        { id: 1, code: 'A', name: 'A', discountRate: 10, priority: 2 },
-        { id: 2, code: 'B', name: 'B', discountRate: 20, priority: 1 },
+        { id: 1, code: 'A', name: 'A', discountRate: 10 },
+        { id: 2, code: 'B', name: 'B', discountRate: 20 },
       ],
     }
     expect(profileChanged(withGroups, { ...payload, priorityGroupIds: [2, 1] })).toBe(false)

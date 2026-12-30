@@ -24,7 +24,7 @@ type Body = {
     studentCode: string
     fullName: string
     appliedPriorityGroup?: { code: string; discountRate: number } | null
-    priorityGroups?: { code: string }[]
+    priorityGroups?: { code: string; discountRate: number | null }[]
   }
   items?: { studentCode: string }[]
   deleteBlocked?: { reason: string | null; registrationForms: number; ledgerEntries: number }
@@ -222,7 +222,7 @@ describe('students (integration: Postgres + Redis)', () => {
     expect(logs.map((log) => log.action)).toEqual(['STUDENT_CREATED', 'STUDENT_UPDATED'])
   })
 
-  it('HS-02/QĐ08.3: nhiều đối tượng ưu tiên thì hiện đối tượng có độ ưu tiên cao nhất', async () => {
+  it('HS-02/QĐ08.3: nhiều đối tượng ưu tiên thì hiện đối tượng có tỉ lệ giảm cao nhất', async () => {
     const code = CREATED[2]!
     const { response } = await create(code, {
       priorityGroupIds: [groupIds.HO_NGHEO!, groupIds.DTTS_VUNG_SAU!],
@@ -336,15 +336,29 @@ describe('students (integration: Postgres + Redis)', () => {
     expect((await json(relogin)).status).toBe('MUST_CHANGE_PASSWORD')
   })
 
-  it('HS-02: equal priority selects the largest discount in both profile and tuition', async () => {
+  it('HS-02/ADR-0038: the largest discount of the term applies in both profile and tuition', async () => {
+    const [open, next] = await Promise.all(
+      ['20262', '20263'].map((termCode) => prisma.term.findUniqueOrThrow({ where: { termCode } })),
+    )
+    // The open term does not have BM1_90 at all, and the next term turns BM1_70 down to 40%.
     const groups = await Promise.all(
-      [30, 70].map((discountRate) =>
+      (
+        [
+          [30, [open!.id, 30], [next!.id, 30]],
+          [70, [open!.id, 70], [next!.id, 40]],
+          [90, [next!.id, 90]],
+        ] as [number, ...[number, number][]][]
+      ).map(([label, ...rates]) =>
         prisma.priorityGroup.create({
           data: {
-            code: `BM1_${discountRate}`,
-            name: `BM1 ${discountRate}`,
-            priority: 99,
-            discountRate,
+            code: `BM1_${label}`,
+            terms: {
+              create: rates.map(([termId, discountRate]) => ({
+                termId,
+                name: `BM1 ${label}`,
+                discountRate,
+              })),
+            },
           },
         }),
       ),
@@ -358,11 +372,18 @@ describe('students (integration: Postgres + Redis)', () => {
         academicCookie,
       )
       expect(response.status).toBe(200)
-      expect((await json(response)).item?.appliedPriorityGroup?.discountRate).toBe(70)
+      const item = (await json(response)).item
+      expect(item?.appliedPriorityGroup?.discountRate).toBe(70)
+      expect(item?.priorityGroups?.map((group) => group.discountRate)).toEqual([70, 30, null])
       const student = await prisma.student.findUniqueOrThrow({ where: { studentCode: code } })
-      expect((await app.get(TuitionService).discountFor(prisma, student.id))?.rate).toBe(70)
+      const tuition = app.get(TuitionService)
+      expect((await tuition.discountFor(prisma, student.id, open!.id))?.rate).toBe(70)
+      expect((await tuition.discountFor(prisma, student.id, next!.id))?.rate).toBe(90)
     } finally {
       await prisma.studentPriorityGroup.deleteMany({
+        where: { priorityGroupId: { in: groups.map((group) => group.id) } },
+      })
+      await prisma.termPriorityGroup.deleteMany({
         where: { priorityGroupId: { in: groups.map((group) => group.id) } },
       })
       await prisma.priorityGroup.deleteMany({
