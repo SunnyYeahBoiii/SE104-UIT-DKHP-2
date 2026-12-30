@@ -1,8 +1,10 @@
 import 'reflect-metadata'
 
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test'
+import { Logger } from '@nestjs/common'
 import type { Queue } from 'bullmq'
 
+import { readDraftCatalog } from '../src/academics/course-catalog'
 import { Clock } from '../src/academics/clock'
 import { EnrollmentStatus, Role, TermPhase, TermType } from '../src/generated/prisma/enums'
 import { PrismaService } from '../src/prisma/prisma.service'
@@ -81,6 +83,7 @@ describe('term phase job (integration: Postgres dkhp_w43, moving fake clock)', (
         type: TermType.SECOND,
         termCode,
         phase: 'PREPARATION',
+        feeLockedAt: new Date(),
         startDate: new Date('2027-03-08T00:00:00.000Z'),
         ...MILESTONES,
         minCredits: 4,
@@ -90,6 +93,7 @@ describe('term phase job (integration: Postgres dkhp_w43, moving fake clock)', (
     termId = term.id
 
     const hook: TermRegistrationHook = {
+      onFinalize: () => Promise.resolve(),
       async onEnterRegistration(tx, entered) {
         // The phase change and the hook must see the same uncommitted state.
         const row = await tx.term.findUniqueOrThrow({ where: { id: entered.id } })
@@ -198,6 +202,20 @@ describe('term phase job (integration: Postgres dkhp_w43, moving fake clock)', (
 
   it('HK-03: enters Đăng ký at the milestone and fires the tuition hook inside that transaction', async () => {
     clock.set(MILESTONES.registrationStartAt)
+    const warn = spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
+    try {
+      expect((await service.advance({ termId })).transitions).toEqual([])
+      expect((await service.advance({ termId })).transitions).toEqual([])
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls[0]?.[0]).toContain('chưa chốt danh mục môn học BM2')
+    } finally {
+      warn.mockRestore()
+    }
+    expect(await phase()).toBe('PREPARATION')
+    expect(hookCalls).toHaveLength(0)
+    await prisma.termCourseCatalog.create({
+      data: { termId, snapshot: await readDraftCatalog(prisma) },
+    })
     const result = await service.advance({ termId })
     expect(result.transitions).toEqual([{ termCode, from: 'PREPARATION', to: 'REGISTRATION' }])
     expect(await phase()).toBe('REGISTRATION')

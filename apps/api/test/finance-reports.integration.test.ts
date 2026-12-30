@@ -71,8 +71,8 @@ describe('finance reports (integration: Postgres dkhp_w57, seeded data)', () => 
   })
 
   it('HP-09/HP-10: every BM7 figure equals the recomputed sum of the seeded ledger', async () => {
-    const report = (await json('/finance/bm7?termCode=20262')) as unknown as Bm7Report
-    const term = await prisma.term.findUniqueOrThrow({ where: { termCode: '20262' } })
+    const report = (await json('/finance/bm7?termCode=20261')) as unknown as Bm7Report
+    const term = await prisma.term.findUniqueOrThrow({ where: { termCode: '20261' } })
     expect(report.rows.length).toBeGreaterThan(0)
 
     for (const row of report.rows) {
@@ -100,41 +100,42 @@ describe('finance reports (integration: Postgres dkhp_w57, seeded data)', () => 
     expect(report.totals.outstandingAmount).toBe(
       report.rows.reduce((sum, row) => sum + row.outstandingAmount, 0),
     )
-    const demo = report.rows.find((row) => row.studentCode === '24520009')!
-    // #52: a surcharge reversal cancels its charge (gross), it is not a payment.
-    expect(demo.grossAmount).toBe(15_118_000)
-    expect(demo.netAmount).toBe(15_118_000)
-    expect(demo.paidAmount).toBe(0)
-    expect(demo.outstandingAmount).toBe(15_118_000)
+    const demo = report.rows.find((row) => row.studentCode === '24520011')!
+    expect(demo.grossAmount).toBe(15_000_000)
+    expect(demo.netAmount).toBe(15_000_000)
+    expect(demo.paidAmount).toBe(10_000_000)
+    expect(demo.outstandingAmount).toBe(5_000_000)
+    const current = (await json('/finance/bm7?termCode=20262')) as unknown as Bm7Report
+    expect(current.rows).toHaveLength(0)
     expect(report.rows.find((row) => row.studentCode === '24520002')).toBeUndefined()
   })
 
   it('D.4.8: BM7 filters narrow the report by khoá, hệ and đối tượng ưu tiên', async () => {
-    const all = (await json('/finance/bm7?termCode=20262')) as unknown as Bm7Report
-    const cohort = await prisma.cohort.findUniqueOrThrow({ where: { code: 'K19' } })
+    const all = (await json('/finance/bm7?termCode=20261')) as unknown as Bm7Report
+    const cohort = await prisma.cohort.findUniqueOrThrow({ where: { code: 'K18' } })
     const narrowed = (await json(
-      `/finance/bm7?termCode=20262&cohortId=${cohort.id}`,
+      `/finance/bm7?termCode=20261&cohortId=${cohort.id}`,
     )) as unknown as Bm7Report
     expect(narrowed.rows.length).toBeLessThan(all.rows.length)
-    expect(narrowed.rows.every((row) => row.studentCode.startsWith('24520'))).toBe(true)
+    expect(narrowed.rows.every((row) => row.studentCode.startsWith('23520'))).toBe(true)
 
     const priority = await prisma.priorityGroup.findFirstOrThrow({
       where: { discountRate: 80 },
     })
     const discount = (await json(
-      `/finance/bm7?termCode=20262&priorityGroupId=${priority.id}`,
+      `/finance/bm7?termCode=20261&priorityGroupId=${priority.id}`,
     )) as unknown as Bm7Report
     expect(discount.rows).toHaveLength(0) // the 80% student has settled this term
-    expect((await send('/finance/bm7?termCode=20262&cohortId=x')).status).toBe(400)
+    expect((await send('/finance/bm7?termCode=20261&cohortId=x')).status).toBe(400)
   })
 
-  it('D.4.3: the ledger supports all 9 types, explains rows, groups recalculation and links receipts', async () => {
-    const debt = (await json('/finance/students/24520013/debt?termCode=20262')) as {
+  it('D.4.3: the ledger supports all ledger types, explains rows, groups recalculation and links receipts', async () => {
+    const debt = (await json('/finance/students/24520011/debt?termCode=20261')) as {
       ledgerTypes: { type: string; label: string }[]
       selected: { ledger: { type: string; group: string | null; actor: string }[] }
       totalOutstanding: number
     }
-    expect(debt.ledgerTypes).toHaveLength(9)
+    expect(debt.ledgerTypes).toHaveLength(10)
     expect(new Set(debt.ledgerTypes.map((item) => item.type))).toEqual(
       new Set(Object.values(LedgerEntryType)),
     )
@@ -142,18 +143,7 @@ describe('finance reports (integration: Postgres dkhp_w57, seeded data)', () => 
     expect(debt.totalOutstanding).toBeGreaterThan(0)
     expect(debt.selected.ledger.every((row) => row.actor.length > 0)).toBe(true)
 
-    // The seed no longer carries a recalculation (#52 runs it live in its own suite), so the
-    // reversal shown here is the cancelled-class surcharge; recalculation grouping is covered by
-    // recalculationGroupOf in the tuition suites.
-    const reversed = (await json('/finance/students/24520009/debt?termCode=20262')) as {
-      selected: { ledger: { type: string; group: string | null }[] }
-    }
-    expect(
-      reversed.selected.ledger.some((row) => row.type === LedgerEntryType.SURCHARGE_REVERSAL),
-    ).toBe(true)
-    expect(reversed.selected.ledger.every((row) => row.group === null)).toBe(true)
-
-    const paid = (await json('/finance/students/24520002/debt?termCode=20262')) as {
+    const paid = (await json('/finance/students/24520005/debt?termCode=20261')) as {
       selected: {
         ledger: {
           type: string
@@ -166,7 +156,7 @@ describe('finance reports (integration: Postgres dkhp_w57, seeded data)', () => 
       }
     }
     const payment = paid.selected.ledger.find((row) => row.type === LedgerEntryType.PAYMENT)!
-    expect(payment.receipt?.number).toMatch(/^PT-20262-/)
+    expect(payment.receipt?.number).toMatch(/^PT-20261-/)
     expect(payment.receipt?.bankTransactionId).toBeGreaterThan(0)
 
     // NFR-10: no write surface for the append-only ledger.
@@ -181,16 +171,16 @@ describe('finance reports (integration: Postgres dkhp_w57, seeded data)', () => 
       totalAmount: number
       count: number
     }
-    expect(all.count).toBe(15)
+    expect(all.count).toBe(13)
     expect(all.totalAmount).toBe(all.items.reduce((sum, row) => sum + row.amount, 0))
 
-    const bank = (await json('/finance/receipts?termCode=20262&channel=BANK_TRANSFER')) as {
+    const bank = (await json('/finance/receipts?termCode=20261&channel=BANK_TRANSFER')) as {
       items: { channel: string; termCode: string; amount: number }[]
       totalAmount: number
     }
     expect(bank.items.length).toBeGreaterThan(0)
     expect(
-      bank.items.every((row) => row.channel === 'BANK_TRANSFER' && row.termCode === '20262'),
+      bank.items.every((row) => row.channel === 'BANK_TRANSFER' && row.termCode === '20261'),
     ).toBe(true)
     expect(bank.totalAmount).toBe(bank.items.reduce((sum, row) => sum + row.amount, 0))
 
@@ -203,14 +193,14 @@ describe('finance reports (integration: Postgres dkhp_w57, seeded data)', () => 
       counter.items.every((row) => row.channel === 'COUNTER' && row.collector === 'Ngô Thị Lan'),
     ).toBe(true)
 
-    const day = (await json('/finance/receipts?from=2027-01-06&to=2027-01-06')) as {
+    const day = (await json('/finance/receipts?from=2026-08-18&to=2026-08-18')) as {
       items: unknown[]
     }
-    expect(day.items).toHaveLength(2)
+    expect(day.items).toHaveLength(13)
   })
 
   it('D.4.1: overview stats, daily collections and todos match the ledger and receipts', async () => {
-    const overview = (await json('/finance/overview?termCode=20262')) as {
+    const overview = (await json('/finance/overview?termCode=20261')) as {
       stats: {
         mustPay: number
         collected: number
@@ -223,7 +213,7 @@ describe('finance reports (integration: Postgres dkhp_w57, seeded data)', () => 
       daily: { cumulative: number; total: number }[]
       todos: { key: string; count: number }[]
     }
-    const term = await prisma.term.findUniqueOrThrow({ where: { termCode: '20262' } })
+    const term = await prisma.term.findUniqueOrThrow({ where: { termCode: '20261' } })
     const entries = await prisma.ledgerEntry.groupBy({
       by: ['studentId'],
       where: { termId: term.id },
@@ -261,7 +251,7 @@ describe('finance reports (integration: Postgres dkhp_w57, seeded data)', () => 
   })
 
   it('NFR-12: the BM7 export is a real landscape xlsx with a repeating header and a total row', async () => {
-    const response = await send('/finance/bm7/export?termCode=20262')
+    const response = await send('/finance/bm7/export?termCode=20261')
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toContain('spreadsheetml.sheet')
     const bytes = Buffer.from(await response.arrayBuffer())
@@ -273,7 +263,7 @@ describe('finance reports (integration: Postgres dkhp_w57, seeded data)', () => 
     expect(sheet.pageSetup.orientation).toBe('landscape')
     expect(sheet.pageSetup.printTitlesRow).toBe('5:5')
     expect(sheet.getRow(5).getCell(3).value).toBe('Họ tên')
-    const report = (await json('/finance/bm7?termCode=20262')) as unknown as Bm7Report
+    const report = (await json('/finance/bm7?termCode=20261')) as unknown as Bm7Report
     expect(sheet.getRow(6 + report.rows.length).getCell(3).value).toBe('TỔNG')
     expect(sheet.getRow(6 + report.rows.length).getCell(9).value).toBe(
       report.totals.outstandingAmount,

@@ -4,10 +4,12 @@ import { useEffect, useState } from 'react'
 import { Printer } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 
-import { Banner, Button, Card, chipClass, fieldClass } from '@/components/ui'
+import { ScheduleSkeleton } from '@/components/skeletons/student'
+import { CustomDropdown } from '@/components/dropdown'
+import { Button, Card, chipClass, LoadError } from '@/components/ui'
 import { api } from '@/lib/auth'
 import { DAY_LABELS } from '@/lib/registration'
-import { SLOT_TIMES, dayDate, type StudentTimetable } from '@/lib/schedule'
+import { SLOT_TIMES, dayDate, sessionTime, type StudentTimetable } from '@/lib/schedule'
 
 const DAYS = [2, 3, 4, 5, 6, 7, 8] as const
 const SLOTS = Array.from({ length: 10 }, (_, index) => index + 1)
@@ -60,13 +62,8 @@ export function StudentSchedule() {
     }
   }, [scope])
 
-  if (error) return <Banner tone="danger">{error}</Banner>
-  if (!data)
-    return (
-      <Card>
-        <p className="text-sm text-muted">Đang tải lịch học…</p>
-      </Card>
-    )
+  if (error) return <LoadError>{error}</LoadError>
+  if (!data) return <ScheduleSkeleton />
   if (!data.term)
     return (
       <Card>
@@ -128,18 +125,18 @@ export function StudentSchedule() {
           <label className="text-sm font-medium text-ink" htmlFor="week-select">
             Tuần học
           </label>
-          <select
+          <CustomDropdown
             id="week-select"
             value={week}
-            onChange={(event) => setWeek(Number(event.target.value))}
-            className={`max-w-40 ${fieldClass}`}
+            onValueChange={(value) => setWeek(Number(value))}
+            className="max-w-40"
           >
             {Array.from({ length: data.term.weekCount }, (_, index) => index + 1).map((value) => (
               <option key={value} value={value}>
                 Tuần {value}
               </option>
             ))}
-          </select>
+          </CustomDropdown>
         </div>
 
         <div
@@ -179,15 +176,15 @@ export function StudentSchedule() {
               <li
                 key={meeting.id}
                 data-testid={`session-${meeting.sectionCode}`}
-                className="rounded-sm border border-line p-3"
+                className="rounded-sm border border-l-4 border-brand-300 border-l-brand-600 bg-brand-50 p-3 dark:border-brand-700 dark:border-l-brand-400 dark:bg-brand-950"
               >
-                <p className="font-mono text-sm font-semibold text-brand-700">
+                <p className="tabular text-base font-bold text-ink">{sessionTime(meeting)}</p>
+                <p className="mt-1 font-mono text-sm font-semibold text-brand-700 dark:text-brand-300">
                   {meeting.courseCode} · {meeting.sectionCode}
                 </p>
                 <p className="mt-1 text-sm text-ink">{meeting.courseName}</p>
                 <p className="tabular mt-1 text-xs text-muted">
-                  Tiết {meeting.startSlot}–{meeting.endSlot} · {SLOT_TIMES[meeting.startSlot]} ·{' '}
-                  {meeting.room || 'Chưa xếp phòng'}
+                  Tiết {meeting.startSlot}–{meeting.endSlot} · {meeting.room || 'Chưa xếp phòng'}
                 </p>
                 <p className="mt-1 text-xs text-muted">
                   {meeting.lecturer ?? 'Chưa phân công'} ·{' '}
@@ -231,6 +228,9 @@ export function StudentSchedule() {
                     className="tabular border border-line bg-page px-1 py-1 text-xs font-medium text-muted"
                   >
                     {slot}
+                    <span className="hidden font-normal lg:block">
+                      {SLOT_TIMES[slot]?.split('–')[0]}
+                    </span>
                   </th>
                   {weekDays.map(({ value, date }) => {
                     const blocks = blocksByDay.get(value) ?? []
@@ -240,19 +240,20 @@ export function StudentSchedule() {
                       <td
                         key={value}
                         rowSpan={block ? block.end - block.start + 1 : undefined}
-                        className={`h-9 space-y-1 border border-line p-1.5 align-top text-xs lg:h-12 lg:p-2 ${block ? 'bg-brand-50 dark:bg-brand-950' : ''} ${date === data.today && !block ? 'bg-brand-50/40 dark:bg-brand-950/40' : ''}`}
+                        className={`h-9 p-1.5 align-top text-xs lg:h-12 lg:p-2 ${block ? 'divide-y divide-brand-600 border-2 border-l-4 border-brand-600 bg-brand-100 dark:divide-brand-400 dark:border-brand-400 dark:bg-brand-900' : 'border border-line'} ${date === data.today && !block ? 'bg-brand-50/40 dark:bg-brand-950/40' : ''}`}
                       >
                         {block?.meetings.map((meeting) => (
                           <div
                             key={meeting.id}
                             data-testid={`grid-${meeting.sectionCode}`}
-                            className="wrap-anywhere text-brand-800 dark:text-brand-200"
+                            className="py-1 wrap-anywhere text-brand-950 first:pt-0 last:pb-0 dark:text-white"
                           >
+                            <span className="tabular block font-bold">{sessionTime(meeting)}</span>
                             <span className="block font-mono font-semibold">
                               {meeting.sectionCode}
                             </span>
                             <span className="block lg:text-sm">{meeting.courseName}</span>
-                            <span className="tabular block text-muted">
+                            <span className="tabular block">
                               Tiết {meeting.startSlot}-{meeting.endSlot}
                               {meeting.room ? ` · ${meeting.room}` : ''}
                             </span>

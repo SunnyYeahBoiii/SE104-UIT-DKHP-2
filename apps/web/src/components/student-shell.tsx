@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { Line } from '@/components/skeletons/primitives'
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { api, type AuthUser } from '@/lib/auth'
@@ -28,13 +29,15 @@ const TABS = [
 export function StudentShell({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const [user, setUser] = useState<AuthUser | null>(null)
+  const [failed, setFailed] = useState(false)
   const [dark, setDark] = useState(false)
 
   useEffect(() => {
     void api<{ user: AuthUser }>('/auth/me')
       .then(({ user }) => setUser(user))
-      .catch(() => undefined)
+      .catch(() => setFailed(true))
   }, [])
+  const pending = !user && !failed
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
     return () => document.documentElement.classList.remove('dark')
@@ -59,9 +62,11 @@ export function StudentShell({ children }: { children: ReactNode }) {
             </span>
             <div className="min-w-0 md:hidden">
               <p className="truncate text-sm font-semibold text-ink">
-                {user?.fullName ?? 'Sinh viên'}
+                {pending ? <Line className="w-32" /> : (user?.fullName ?? 'Sinh viên')}
               </p>
-              <p className="truncate font-mono text-xs text-muted">{user?.username ?? ''}</p>
+              <p className="truncate font-mono text-xs text-muted">
+                {pending ? <Line size="xs" className="w-20" /> : (user?.username ?? '')}
+              </p>
             </div>
           </div>
           <nav
@@ -92,9 +97,11 @@ export function StudentShell({ children }: { children: ReactNode }) {
           <div className="ml-auto flex shrink-0 items-center gap-1">
             <div className="mr-2 hidden max-w-52 text-right xl:block">
               <p className="truncate text-sm font-semibold text-ink">
-                {user?.fullName ?? 'Sinh viên'}
+                {pending ? <Line className="ml-auto w-32" /> : (user?.fullName ?? 'Sinh viên')}
               </p>
-              <p className="font-mono text-xs text-muted">{user?.username ?? ''}</p>
+              <p className="font-mono text-xs text-muted">
+                {pending ? <Line size="xs" className="ml-auto w-20" /> : (user?.username ?? '')}
+              </p>
             </div>
             <button
               type="button"
@@ -119,9 +126,11 @@ export function StudentShell({ children }: { children: ReactNode }) {
             >
               <div className="border-b border-line px-3 pt-1 pb-3 xl:hidden">
                 <p className="text-sm font-semibold wrap-break-word text-ink">
-                  {user?.fullName ?? 'Sinh viên'}
+                  {pending ? <Line className="w-32" /> : (user?.fullName ?? 'Sinh viên')}
                 </p>
-                <p className="font-mono text-xs text-muted">{user?.username ?? ''}</p>
+                <p className="font-mono text-xs text-muted">
+                  {pending ? <Line size="xs" className="w-20" /> : (user?.username ?? '')}
+                </p>
               </div>
               <Link
                 href="/change-password"

@@ -1,12 +1,12 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 
-import { Banner, Button, Card, PageHeader, tabClass, tabListClass } from '@/components/ui'
+import { StudentDetailSkeleton } from '@/components/skeletons/staff'
+import { Button, Card, ConfirmDialog, LoadError, PageHeader } from '@/components/ui'
 import { api, ApiError } from '@/lib/auth'
+import { isTemporaryError, notifyApiError, notifySuccess } from '@/lib/notifications'
 import {
-  ACTION_LABELS,
   formatDate,
   formatMoney,
   profileChanged,
@@ -16,32 +16,20 @@ import {
   type TuitionPreview,
   type TuitionPreviewTerm,
 } from '@/lib/students'
-import {
-  BeforeAfter,
-  ConfirmDialog,
-  Drawer,
-  NoticeDialog,
-  OneTimeSecretDialog,
-  StudentForm,
-} from './student-ui'
-
-type Tab = 'profile' | 'forms' | 'audit'
+import { BeforeAfter, Drawer, OneTimeSecretDialog, StudentForm } from './student-ui'
 
 export function StudentDetail({ code }: { code: string }) {
-  const router = useRouter()
   const [data, setData] = useState<StudentDetailResponse | null>(null)
   const [error, setError] = useState('')
-  const [tab, setTab] = useState<Tab>('profile')
+  const [formError, setFormError] = useState('')
   const [editing, setEditing] = useState(false)
   const [resetting, setResetting] = useState(false)
-  const [deleting, setDeleting] = useState(false)
   const [busy, setBusy] = useState(false)
   const [secret, setSecret] = useState<string | null>(null)
   const [pending, setPending] = useState<{
     value: StudentPayload
     term: TuitionPreviewTerm | null
   } | null>(null)
-  const [notice, setNotice] = useState('')
 
   const reload = useCallback(async () => {
     try {
@@ -56,17 +44,20 @@ export function StudentDetail({ code }: { code: string }) {
     void Promise.resolve().then(() => reload())
   }, [reload])
 
-  const update = async (value: StudentPayload): Promise<boolean> => {
+  const update = async (value: StudentPayload) => {
     setBusy(true)
-    setError('')
+    setFormError('')
     try {
       await api(`/students/${code}`, { method: 'PATCH', body: JSON.stringify(value) })
+      setPending(null)
       setEditing(false)
+      notifySuccess('Đã lưu hồ sơ sinh viên.')
       await reload()
-      return true
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Không lưu được hồ sơ.')
-      return false
+      setFormError(
+        notifyApiError(caught, () => void update(value), 'Chưa lưu được hồ sơ sinh viên', true),
+      )
+      if (!isTemporaryError(caught)) setPending(null)
     } finally {
       setBusy(false)
     }
@@ -81,33 +72,30 @@ export function StudentDetail({ code }: { code: string }) {
       return
     }
     setBusy(true)
-    setError('')
+    setFormError('')
     try {
       const preview = await api<TuitionPreview>(`/students/${code}/tuition-preview`, {
         method: 'POST',
         body: JSON.stringify(value),
       })
       const term = preview.terms[0] ?? null
-      if (term?.blocked) {
-        setNotice(term.blocked.message)
-        return
-      }
       setPending({ value, term })
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Không xem trước được học phí.')
+      setFormError(
+        notifyApiError(caught, () => void submit(value), 'Chưa xem trước được học phí', true),
+      )
     } finally {
       setBusy(false)
     }
   }
 
-  const confirmPending = async () => {
-    if (!pending) return
-    if (await update(pending.value)) setPending(null)
+  const openEditor = () => {
+    setFormError('')
+    setEditing(true)
   }
 
   const resetPassword = async () => {
     setBusy(true)
-    setError('')
     try {
       const result = await api<{ temporaryPassword: string }>(`/students/${code}/reset-password`, {
         method: 'POST',
@@ -116,34 +104,24 @@ export function StudentDetail({ code }: { code: string }) {
       setSecret(result.temporaryPassword)
       await reload()
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Không đặt lại được mật khẩu.')
+      notifyApiError(caught, () => void resetPassword(), 'Chưa đặt lại được mật khẩu')
+      if (!isTemporaryError(caught)) setResetting(false)
     } finally {
       setBusy(false)
     }
   }
 
-  const remove = async () => {
-    setBusy(true)
-    setError('')
-    try {
-      await api(`/students/${code}`, {
-        method: 'DELETE',
-        body: JSON.stringify({ studentCode: code }),
-      })
-      router.push('/staff/students')
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Không xoá được hồ sơ.')
-      setDeleting(false)
-      setBusy(false)
-    }
-  }
-
-  if (error && !data) return <Banner tone="danger">{error}</Banner>
-  if (!data) return <p className="text-muted">Đang tải hồ sơ…</p>
+  if (error && !data) return <LoadError onRetry={() => void reload()}>{error}</LoadError>
+  if (!data) return <StudentDetailSkeleton />
 
   const student: Student = data.item
-  const blocked = data.deleteBlocked.reason
+  const district = data.districts.find((row) => row.code === student.hometownDistrictCode)
+  const major = data.majors.find((row) => row.code === student.majorCode)
   const catalogs = {
+    provinces: data.provinces,
+    districts: data.districts,
+    faculties: data.faculties,
+    majors: data.majors,
     cohorts: data.cohorts,
     trainingSystems: data.trainingSystems,
     priorityGroups: data.priorityGroups,
@@ -162,176 +140,146 @@ export function StudentDetail({ code }: { code: string }) {
                 Hệ {student.trainingSystem.code} · {student.trainingSystem.name}
               </span>
             </p>
-            {blocked ? <p className="mt-2 text-danger-700">{blocked}</p> : null}
           </>
         }
         actions={
           <>
-            <Button variant="secondary" onClick={() => setEditing(true)}>
+            <Button variant="secondary" onClick={openEditor}>
               Sửa hồ sơ
             </Button>
             <Button variant="secondary" onClick={() => setResetting(true)}>
               Đặt lại mật khẩu
             </Button>
-            <Button
-              variant="danger"
-              disabled={Boolean(blocked)}
-              title={blocked ?? undefined}
-              onClick={() => setDeleting(true)}
-            >
-              Xoá hồ sơ
-            </Button>
           </>
         }
       />
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? <LoadError onRetry={() => void reload()}>{error}</LoadError> : null}
 
-      <div role="tablist" aria-label="Chi tiết sinh viên" className={tabListClass}>
-        {(
-          [
-            ['profile', 'Hồ sơ'],
-            ['forms', 'Phiếu đăng ký'],
-            ['audit', 'Nhật ký'],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className={tabClass(tab === key)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Card>
+        <dl className="grid gap-4 wrap-anywhere md:grid-cols-2 xl:grid-cols-3">
+          <div>
+            <dt className="text-xs text-muted">MSSV</dt>
+            <dd className="font-mono text-ink">{student.studentCode}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">Họ tên</dt>
+            <dd className="text-ink">{student.fullName}</dd>
+          </div>
+          {[
+            ['Ngày sinh', student.dateOfBirth ? formatDate(student.dateOfBirth) : 'Chưa bổ sung'],
+            [
+              'Giới tính',
+              student.gender === 'MALE'
+                ? 'Nam'
+                : student.gender === 'FEMALE'
+                  ? 'Nữ'
+                  : 'Chưa bổ sung',
+            ],
+            [
+              'Quê quán',
+              district
+                ? `${district.name}, ${data.provinces.find((row) => row.code === district.provinceCode)?.name ?? ''}${district.isRemote ? ' · Vùng sâu, vùng xa' : ''}`
+                : 'Chưa bổ sung',
+            ],
+            [
+              'Khoa',
+              data.faculties.find((row) => row.code === major?.facultyCode)?.name ?? 'Chưa bổ sung',
+            ],
+            ['Ngành', major?.name ?? 'Chưa bổ sung'],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-xs text-muted">{label}</dt>
+              <dd className="text-ink">{value}</dd>
+            </div>
+          ))}
+          <div>
+            <dt className="text-xs text-muted">Email</dt>
+            <dd className="text-ink">{student.email ?? '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">Khoá tuyển sinh</dt>
+            <dd className="text-ink">
+              {student.cohort.code} · {student.cohort.admissionYear}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">Hệ đào tạo</dt>
+            <dd className="text-ink">
+              {student.trainingSystem.code} · {student.trainingSystem.name}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">Đối tượng ưu tiên</dt>
+            <dd className="text-ink">
+              {student.priorityGroups.length === 0
+                ? 'Không có'
+                : student.priorityGroups.map((group) => group.name).join(', ')}
+              {student.appliedPriorityGroup ? (
+                <span className="mt-1 block text-brand-700">
+                  Đang áp dụng: {student.appliedPriorityGroup.name} (
+                  {student.appliedPriorityGroup.discountRate}%)
+                </span>
+              ) : null}
+            </dd>
+          </div>
+        </dl>
+      </Card>
 
-      {tab === 'profile' ? (
-        <Card>
-          <dl className="grid gap-4 wrap-anywhere md:grid-cols-2 xl:grid-cols-3">
-            <div>
-              <dt className="text-xs text-muted">MSSV</dt>
-              <dd className="font-mono text-ink">{student.studentCode}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">Họ tên</dt>
-              <dd className="text-ink">{student.fullName}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">Email</dt>
-              <dd className="text-ink">{student.email ?? '—'}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">Khoá tuyển sinh</dt>
-              <dd className="text-ink">
-                {student.cohort.code} · {student.cohort.admissionYear}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">Hệ đào tạo</dt>
-              <dd className="text-ink">
-                {student.trainingSystem.code} · {student.trainingSystem.name}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">Đối tượng ưu tiên</dt>
-              <dd className="text-ink">
-                {student.priorityGroups.length === 0
-                  ? 'Không có'
-                  : student.priorityGroups.map((group) => group.name).join(', ')}
-                {student.appliedPriorityGroup ? (
-                  <span className="mt-1 block text-brand-700">
-                    Đang áp dụng: {student.appliedPriorityGroup.name} (
-                    {student.appliedPriorityGroup.discountRate}%)
+      <Card>
+        <h2 className="mb-4 font-semibold text-ink">Phiếu đăng ký theo học kỳ</h2>
+        {data.registrationForms.length === 0 ? (
+          <p className="text-muted">Chưa có phiếu đăng ký.</p>
+        ) : (
+          <div className="space-y-4">
+            {data.registrationForms.map((form) => (
+              <div key={form.id} className="rounded-sm border border-line p-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold text-ink">
+                    {form.term} · {form.totalCredits} tín chỉ
+                  </h3>
+                  <span className="text-xs text-muted">
+                    {form.finalizedAt ? `Đã chốt ${formatDate(form.finalizedAt)}` : 'Chưa chốt'}
                   </span>
-                ) : null}
-              </dd>
-            </div>
-          </dl>
-        </Card>
-      ) : null}
-
-      {tab === 'forms' ? (
-        <Card>
-          {data.registrationForms.length === 0 ? (
-            <p className="text-muted">Chưa có phiếu đăng ký.</p>
-          ) : (
-            <div className="space-y-4">
-              {data.registrationForms.map((form) => (
-                <div key={form.id} className="rounded-sm border border-line p-4">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="font-semibold text-ink">{form.term}</h2>
-                    <span className="text-xs text-muted">
-                      {form.finalizedAt ? `Đã chốt ${formatDate(form.finalizedAt)}` : 'Chưa chốt'}
-                    </span>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="data-table w-full text-left text-sm md:min-w-[640px]">
-                      <thead className="text-xs text-muted uppercase">
-                        <tr>
-                          <th className="p-2">Môn</th>
-                          <th className="p-2">Tín chỉ</th>
-                          <th className="p-2">Đơn giá</th>
-                          <th className="p-2">Phụ thu</th>
-                          <th className="p-2">Trạng thái</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {form.enrollments.map((line) => (
-                          <tr key={line.id} className="border-t border-line">
-                            <td data-cell="title" className="p-2 font-mono">
-                              {line.code} · {line.name}
-                            </td>
-                            <td data-label="Tín chỉ" className="tabular p-2">
-                              {line.credits}
-                            </td>
-                            <td data-label="Đơn giá" className="tabular p-2">
-                              {formatMoney(line.creditRate)}
-                            </td>
-                            <td data-label="Phụ thu" className="tabular p-2">
-                              {formatMoney(line.surcharge)}
-                            </td>
-                            <td data-label="Trạng thái" className="p-2">
-                              {line.status === 'CANCELLED'
-                                ? `Đã huỷ ${formatDate(line.cancelledAt)}`
-                                : line.status === 'FINALIZED'
-                                  ? 'Đã chốt'
-                                  : 'Đã đăng ký'}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </Card>
-      ) : null}
-
-      {tab === 'audit' ? (
-        <Card>
-          {data.auditLogs.length === 0 ? (
-            <p className="text-muted">Chưa có thao tác nào được ghi nhận.</p>
-          ) : (
-            <ul className="space-y-3">
-              {data.auditLogs.map((log) => (
-                <li
-                  key={log.id}
-                  className="flex flex-wrap justify-between gap-2 border-b border-line pb-2 text-sm last:border-0"
-                >
-                  <span className="text-ink">{ACTION_LABELS[log.action] ?? log.action}</span>
-                  <span className="text-muted">
-                    {log.actorName} · {formatDate(log.createdAt)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      ) : null}
+                <div className="overflow-x-auto">
+                  <table className="data-table w-full text-left text-sm md:min-w-[640px]">
+                    <thead className="text-xs text-muted uppercase">
+                      <tr>
+                        <th className="p-2">Môn</th>
+                        <th className="p-2">Tín chỉ</th>
+                        <th className="p-2">Đơn giá</th>
+                        <th className="p-2">Trạng thái</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {form.enrollments.map((line) => (
+                        <tr key={line.id} className="border-t border-line">
+                          <td data-cell="title" className="p-2 font-mono">
+                            {line.code} · {line.name}
+                          </td>
+                          <td data-label="Tín chỉ" className="tabular p-2">
+                            {line.credits}
+                          </td>
+                          <td data-label="Đơn giá" className="tabular p-2">
+                            {line.creditRate ? formatMoney(line.creditRate) : 'Chờ bảng phí'}
+                          </td>
+                          <td data-label="Trạng thái" className="p-2">
+                            {line.status === 'CANCELLED'
+                              ? `Đã huỷ ${formatDate(line.cancelledAt)}`
+                              : line.status === 'FINALIZED'
+                                ? 'Đã chốt'
+                                : 'Đã đăng ký'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
 
       {editing ? (
         <Drawer title="Sửa hồ sơ" onClose={() => setEditing(false)}>
@@ -340,7 +288,7 @@ export function StudentDetail({ code }: { code: string }) {
             catalogs={catalogs}
             editing
             busy={busy}
-            error={error}
+            error={formError}
             onSubmit={(value) => void submit(value)}
             onCancel={() => setEditing(false)}
           />
@@ -362,18 +310,6 @@ export function StudentDetail({ code }: { code: string }) {
         />
       ) : null}
 
-      {deleting ? (
-        <ConfirmDialog
-          title="Xoá hồ sơ"
-          message={`Xoá hồ sơ và tài khoản của ${code}. Không hoàn tác được.`}
-          confirmLabel="Xoá hồ sơ"
-          requireCode={code}
-          busy={busy}
-          onConfirm={() => void remove()}
-          onCancel={() => setDeleting(false)}
-        />
-      ) : null}
-
       {pending ? (
         <ConfirmDialog
           title={
@@ -382,24 +318,23 @@ export function StudentDetail({ code }: { code: string }) {
           tone="primary"
           confirmLabel="Xác nhận"
           busy={busy}
-          onConfirm={() => void confirmPending()}
+          onConfirm={() => void update(pending.value)}
           onCancel={() => setPending(null)}
           message={
             pending.term ? (
               <div className="space-y-3">
-                <BeforeAfter term={pending.term} />
-                <p>
-                  Hệ thống sẽ ghi dòng đảo cho các khoản nợ và giảm trừ của học kỳ này rồi ghi lại
-                  theo hồ sơ mới. Thanh toán đã có giữ nguyên. Các học kỳ trước không đổi.
-                </p>
+                {pending.term.waitingAfter || pending.term.waitingBefore ? (
+                  <p>
+                    {pending.term.waitingAfter
+                      ? 'Chờ bảng phí cho hồ sơ mới.'
+                      : 'Hồ sơ cũ chưa có giá.'}
+                  </p>
+                ) : (
+                  <BeforeAfter term={pending.term} />
+                )}
+                <p>Chỉ cập nhật học phí dự kiến. Các khoản đã ghi sổ giữ nguyên.</p>
                 {pending.term.reason.includes('hệ') ? (
                   <p>Các lớp đã đăng ký giữ nguyên dù khác hệ mới.</p>
-                ) : null}
-                {pending.term.creditBalance > 0 ? (
-                  <p>
-                    Số dư có {formatMoney(pending.term.creditBalance)} sẽ được chuyển sang học kỳ
-                    sau.
-                  </p>
                 ) : null}
               </div>
             ) : (
@@ -407,10 +342,6 @@ export function StudentDetail({ code }: { code: string }) {
             )
           }
         />
-      ) : null}
-
-      {notice ? (
-        <NoticeDialog title="Chưa thể lưu hồ sơ" message={notice} onClose={() => setNotice('')} />
       ) : null}
 
       {secret ? <OneTimeSecretDialog password={secret} onClose={() => setSecret(null)} /> : null}

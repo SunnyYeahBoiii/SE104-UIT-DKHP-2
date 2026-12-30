@@ -21,7 +21,8 @@ const row = {
   receiptNumber: null,
   assignedBy: null,
   processedAt: null,
-  suggestedStudentCodes: ['24520007'],
+  receivedAt: '2027-01-06T02:15:04.000Z',
+  source: 'WEBHOOK',
 }
 
 const ignored = {
@@ -30,7 +31,6 @@ const ignored = {
   sepayId: '77000002',
   content: 'ung ho quy',
   amount: 200_000,
-  suggestedStudentCodes: [],
   status: 'IGNORED',
   ignoreReason: 'Khong phai hoc phi',
 }
@@ -39,34 +39,6 @@ const detail = {
   ...row,
   rawPayload: { id: 77000001, transferType: 'in', transferAmount: 5_500_000 },
   history: [],
-}
-
-const preview = {
-  studentCode: '24520007',
-  studentName: 'Sinh viên thử nghiệm E2E',
-  termCode: '20262',
-  termName: 'HK2 2026–2027',
-  amount: 5_500_000,
-  before: {
-    grossAmount: 15_000_000,
-    discountAmount: 0,
-    netAmount: 15_000_000,
-    paidAmount: 10_000_000,
-    outstandingAmount: 5_000_000,
-  },
-  after: {
-    grossAmount: 15_000_000,
-    discountAmount: 0,
-    netAmount: 15_000_000,
-    paidAmount: 15_500_000,
-    outstandingAmount: -500_000,
-  },
-}
-
-const receipt = {
-  number: 'PT-20262-00045',
-  amount: 5_500_000,
-  amountInWords: 'Năm triệu năm trăm nghìn đồng chẵn',
 }
 
 async function loginAndOpen(page: Page) {
@@ -97,86 +69,37 @@ async function mockCommon(page: Page, count: () => number, items: () => object[]
       body: JSON.stringify({ items: filtered, unmatchedCount: count() }),
     })
   })
-  await page.route('**/api/bank-transactions/terms', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([{ code: '20262', name: 'HK2 2026–2027' }]),
-    }),
-  )
 }
 
-test('D.4.4: tabs, sidebar badge, MSSV suggestions, preview, assign and ignore', async ({
-  page,
-}) => {
-  let unmatchedCount = 2
+test('D.4.4: tabs, sidebar badge and detail, without a way to assign by hand', async ({ page }) => {
   await mockCommon(
     page,
-    () => unmatchedCount,
+    () => 2,
     () => [row, ignored],
-  )
-  await page.route('**/api/bank-transactions/students?q=*', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([
-        { studentCode: '24520007', fullName: 'Sinh viên thử nghiệm E2E', email: 'e2e@uit.edu.vn' },
-      ]),
-    }),
   )
   await page.route('**/api/bank-transactions/101', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(detail) }),
   )
-  await page.route('**/api/bank-transactions/101/preview*', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(preview) }),
-  )
-  await page.route('**/api/bank-transactions/101/assign', (route) => {
-    unmatchedCount -= 1
-    return route.fulfill({
-      status: 201,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        receipt,
-        before: preview.before,
-        after: preview.after,
-        settled: true,
-        creditBalance: 500_000,
-        transaction: { ...row, status: 'MATCHED' },
-      }),
-    })
-  })
 
   await loginAndOpen(page)
   await expect(page.getByTestId('sidebar-unmatched-badge')).toHaveText('2')
   await expect(page.getByTestId('tx-unmatched-count')).toHaveText('2')
-  await expect(page.getByTestId('tx-row')).toHaveCount(1)
-  await expect(page.getByTestId('tx-status')).toHaveText('Chưa khớp')
-
-  await page.getByTestId('tx-tab-all').click()
+  // The page opens on the full history, so transfers matched automatically are visible too.
   await expect(page.getByTestId('tx-row')).toHaveCount(2)
   await page.getByTestId('tx-tab-ignored').click()
   await expect(page.getByTestId('tx-row')).toHaveCount(1)
   await expect(page.getByTestId('tx-status')).toHaveText('Bỏ qua')
   await page.getByTestId('tx-tab-unmatched').click()
+  await expect(page.getByTestId('tx-row')).toHaveCount(1)
+  await expect(page.getByTestId('tx-status')).toHaveText('Chưa khớp')
 
   await page.getByTestId('tx-row').click()
   await expect(page.getByTestId('tx-drawer')).toBeVisible()
   await expect(page.getByTestId('tx-raw')).toContainText('"transferType": "in"')
-  await expect(page.getByTestId('tx-history')).toContainText('Chưa có thao tác nào.')
-  await expect(page.getByTestId('tx-suggested-codes')).toContainText('24520007')
-  await expect(page.getByTestId('tx-suggestion')).toContainText('24520007')
-  await page.getByTestId('tx-suggestion').click()
-  await page.getByTestId('tx-term').selectOption('20262')
-  await expect(page.getByTestId('tx-preview')).toContainText('5.000.000 đ')
-  await expect(page.getByTestId('tx-preview-after')).toHaveText('-500.000 đ')
-  await expect(page.getByTestId('tx-credit-balance')).toContainText('500.000 đ')
-
-  await page.getByTestId('tx-assign-open').click()
-  await expect(page.getByTestId('tx-assign-confirm')).toBeVisible()
-  await page.getByTestId('tx-assign-ok').click()
-  await expect(page.getByTestId('tx-receipt')).toContainText('PT-20262-00045')
-  await expect(page.getByTestId('tx-settled')).toBeVisible()
-  await expect(page.getByTestId('sidebar-unmatched-badge')).toHaveText('1')
+  await expect(page.getByTestId('tx-history')).toContainText('Nhận từ webhook SePay')
+  // TT-07: staff can dismiss an unmatched transfer, never attach it to a student.
+  await expect(page.getByTestId('tx-ignore-submit')).toBeVisible()
+  await expect(page.getByTestId('tx-drawer').getByText(/gán/i)).toHaveCount(0)
 })
 
 test('D.4.4: ignoring a transfer requires a reason and records it', async ({ page }) => {
@@ -233,5 +156,5 @@ test('D.4.4: ignoring a transfer requires a reason and records it', async ({ pag
   await expect(page.getByTestId('tx-ignore-submit')).toBeEnabled()
   await page.getByTestId('tx-ignore-submit').click()
   await expect(page.getByTestId('tx-ignore-reason-view')).toHaveText('Khong phai hoc phi')
-  await expect(page.getByTestId('tx-history')).toContainText('BANK_TRANSACTION_IGNORED')
+  await expect(page.getByTestId('tx-history')).toContainText('Bỏ qua')
 })

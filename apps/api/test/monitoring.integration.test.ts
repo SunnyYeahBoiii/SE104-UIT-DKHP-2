@@ -200,10 +200,7 @@ describe('staff monitoring (integration: seeded Postgres + Redis)', () => {
     expect(body.focusTerm).toMatchObject({ code: '20262', phase: 'REGISTRATION' })
     expect(body.stats.fullSections).toBe(1)
     expect(body.stats.underCredits).toBe(1)
-    expect(body.todos.find((todo) => todo.type === 'MISSING_FEE_SCHEDULE')).toMatchObject({
-      title: 'Khoá 20 · CLC chưa có bảng phí',
-      count: 1,
-    })
+    expect(body.todos.some((todo) => todo.type === 'MISSING_FEE_SCHEDULE')).toBe(false)
     expect(body.todos.find((todo) => todo.type === 'FULL_SECTION')?.count).toBe(1)
   })
 

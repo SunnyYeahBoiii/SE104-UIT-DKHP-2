@@ -8,7 +8,7 @@ export const DEMO_NOW = vn('2027-01-06', '10:00')
 
 /** The named characters of design prompt §A.7, plus a few fillers for the sample classes. */
 export const DEMO = {
-  /** Main character; still owes the whole 20262 fixed tuition, QR shown. */
+  /** Main character; 3 LT + 1 TH, 118.000 đ preview in 20262. */
   student: '24520001',
   /** Child of a fallen soldier: 80 % discount, 3.000.000 / 15.000.000 đ. */
   discount80: '24520002',
@@ -25,18 +25,21 @@ export const DEMO = {
   retakeReregistered: '24520009',
   /** K19 CQUI filler; the only student in the full CS106.P21 class. */
   fullClass: '24520006',
-  /** Retakes IT003 in summer 20263: no fixed tuition, every line surcharged (HP-03). */
+  /** Retakes IT003 in summer 20263: no debt during preparation. */
   summerRetake: '24520010',
   /** 5.000.000 đ outstanding on 20261 after the deadline, listed in BM7. */
   overdue: '24520011',
-  /** CQUI before the edit; the #52 integration test switches to CLC: 15M → 20M (HP-12). */
+  /** CQUI profile for previewing training system edits (HP-12). */
   recalculated: '24520013',
   /** K19 CLC filler; the student in SE104.P23 (language EN). */
   clcStudent: '24520014',
-  /** K18, improves SE113 (81.000 đ surcharge) together with a first attempt at SE113TH. */
+  /** K18, improves SE113 together with a first attempt at SE113TH: 118.000 đ preview. */
   improvement: '23520003',
   /** K20 CLC; deliberately no fee schedule (the missing-schedule warning). */
   missingFeeSchedule: '25520001',
   /** K20 profile just created, never logged in, must change password (NFR-08). */
   newProfile: '25520010',
 } as const
+
+/** A well-formed payment code naming a student that does not exist, so the transfer stays unmatched (TT-07). */
+export const UNKNOWN_STUDENT_CODE = 'HP9999999920262'

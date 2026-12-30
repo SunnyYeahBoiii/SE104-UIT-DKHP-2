@@ -47,10 +47,4 @@ export class AcademicCatalogController {
   updateCohort(@Param('id') id: string, @Body() body: unknown, @Req() req: AuthRequest) {
     return this.catalog.updateCohort(Number(id), cohortInput(body), this.catalog.actor(req))
   }
-
-  @Delete('cohorts/:id')
-  @HttpCode(200)
-  deleteCohort(@Param('id') id: string, @Req() req: AuthRequest) {
-    return this.catalog.deleteCohort(Number(id), this.catalog.actor(req))
-  }
 }

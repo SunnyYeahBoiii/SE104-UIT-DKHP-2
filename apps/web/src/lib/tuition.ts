@@ -7,6 +7,7 @@ export type Bm7 = {
 }
 
 export type LedgerEntryType =
+  | 'CREDIT_TUITION'
   | 'BASE_TUITION'
   | 'BASE_TUITION_REVERSAL'
   | 'SURCHARGE'
@@ -52,18 +53,22 @@ export type TuitionOverview = {
     type: 'FIRST' | 'SECOND' | 'SUMMER'
     phase: string
     tuitionDeadline: string
+    preview: {
+      theory: number
+      practice: number
+      theoryRate: number
+      practiceRate: number
+      grossAmount: number
+      discountAmount: number
+      netAmount: number
+    } | null
+    pending: boolean
     paymentCode: string
     bm7: Bm7
     priority: { name: string; rate: number } | null
     ledger: LedgerRow[]
     payment: { gateway: string; accountNumber: string; accountName: string }
   } | null
-}
-
-export type QrPayment = { gateway: string; accountNumber: string; accountName: string }
-
-export function tuitionQrPayload(payment: QrPayment, amount: number, paymentCode: string): string {
-  return `${payment.gateway}|${payment.accountNumber}|${payment.accountName}|${amount}|${paymentCode}`
 }
 
 export type TuitionStatus = 'OVERDUE' | 'OUTSTANDING' | 'SETTLED' | 'CREDIT'

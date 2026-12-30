@@ -4,7 +4,6 @@ import {
   LedgerDirection,
   LedgerEntryType,
   PaymentChannel,
-  Prisma,
   type AcademicYear,
   type Cohort,
   type Receipt,
@@ -14,6 +13,8 @@ import {
   type User,
 } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { carryToOpenedTerms } from '../tuition/balance-carry'
+import { assertPaymentReady, paymentReady } from '../tuition/credit-pricing'
 import { TuitionService, termName, type Bm7 } from '../tuition/tuition.service'
 import { TUITION_SETTLED, type SettledPayload } from './settled-email'
 import { amountInWords } from './money-in-words'
@@ -143,7 +144,8 @@ export class PaymentService {
     const debts: TermDebt[] = []
     for (const term of terms) {
       const bm7 = await this.tuition.bm7(this.prisma, student.id, term.id)
-      if (bm7.outstandingAmount <= 0) continue
+      if (bm7.outstandingAmount <= 0 || !(await paymentReady(this.prisma, term, student.id)))
+        continue
       debts.push({
         code: term.termCode,
         name: termName(term),
@@ -176,10 +178,9 @@ export class PaymentService {
     paidAt?: Date
     channel?: PaymentChannel
     bankTransactionId?: number
-    /** Shared transaction: the caller has already locked the bank transaction (TT-07). */
-    db?: Prisma.TransactionClient
   }): Promise<PaymentResult> {
-    const post = async (db: Prisma.TransactionClient): Promise<PaymentResult> => {
+    const channel = args.channel ?? PaymentChannel.COUNTER
+    return this.prisma.$transaction(async (db) => {
       const student = await db.student.findUnique({
         where: { studentCode: args.studentCode },
         include: { user: { select: { email: true } }, cohort: true, trainingSystem: true },
@@ -197,6 +198,9 @@ export class PaymentService {
       // Serialize number allocation per term without a new sequence table; the unique index is the backstop.
       await db.$executeRaw`SELECT pg_advisory_xact_lock(${RECEIPT_LOCK_NAMESPACE}, ${term.id})::text`
 
+      // ADR-0036: money already in the bank is recorded even before the term is billed; the credit is
+      // subtracted when the bill arrives. The counter can still ask the student to come back.
+      if (channel === PaymentChannel.COUNTER) await assertPaymentReady(db, term, student.id)
       const before = await this.tuition.bm7(db, student.id, term.id)
       const used = await db.receipt.findMany({
         where: { termId: term.id },
@@ -212,7 +216,7 @@ export class PaymentService {
           receiptNumber: number,
           studentId: student.id,
           termId: term.id,
-          channel: args.channel ?? PaymentChannel.COUNTER,
+          channel,
           amount: args.amount,
           paidAt,
           bankTransactionId: args.bankTransactionId ?? null,
@@ -251,6 +255,8 @@ export class PaymentService {
           data: { type: TUITION_SETTLED, payload },
         })
       }
+      // HP-11: the automatic carry already ran for terms that opened before this money arrived.
+      if (after.outstandingAmount < 0) await carryToOpenedTerms(db, term, [student.id])
 
       const row = await db.receipt.findUniqueOrThrow({
         where: { id: receipt.id },
@@ -263,8 +269,7 @@ export class PaymentService {
         settled,
         creditBalance: Math.max(0, -after.outstandingAmount),
       }
-    }
-    return args.db ? post(args.db) : this.prisma.$transaction(post)
+    })
   }
 
   async shiftReceipts(collectorId: number) {

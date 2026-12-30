@@ -1,12 +1,14 @@
 'use client'
 
+import { money } from '@/lib/tuition'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Clock3, Printer, Search, X } from 'lucide-react'
 import Link from 'next/link'
 
-import { Banner, Button, Card, chipClass, Input, Modal } from '@/components/ui'
+import { RegistrationSkeleton } from '@/components/skeletons/student'
+import { Banner, Button, Card, chipClass, Input, LoadError, Modal } from '@/components/ui'
 import { api } from '@/lib/auth'
-import { notifySuccess } from '@/lib/notifications'
+import { isTemporaryError, notifyApiError, notifySuccess } from '@/lib/notifications'
 import { clashLabel, sectionClash } from '@/lib/schedule'
 import {
   ATTEMPT_LABELS,
@@ -67,15 +69,17 @@ export function RegistrationPage() {
   const [submitting, setSubmitting] = useState(false)
   const [cancelTarget, setCancelTarget] = useState<FormRow | null>(null)
   const [cancelling, setCancelling] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
   const [showBm5, setShowBm5] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
   const [nowMs, setNowMs] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
+  const cancelKeyRef = useRef<{ id: number; key: string } | null>(null)
   const keyRef = useRef<{ sectionIds: number[]; key: string } | null>(null)
 
   useEffect(() => {
     let active = true
     const load = () => {
+      setRefreshing(true)
       // Keep the complete LT/TH graph even when display filters hide one side of a pair.
       void api<RegistrationOverview>('/registration')
         .then((response) => {
@@ -86,12 +90,18 @@ export function RegistrationPage() {
           }
         })
         .catch((error: unknown) => {
+          // With a list already on screen this only marks it as stale; the next poll tries again.
           if (active)
             setLoadError(error instanceof Error ? error.message : 'Không tải được danh sách lớp.')
         })
+        .finally(() => {
+          if (active) setRefreshing(false)
+        })
     }
     load()
-    const timer = setInterval(load, 5000)
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') load()
+    }, 15000)
     return () => {
       active = false
       clearInterval(timer)
@@ -142,7 +152,6 @@ export function RegistrationPage() {
     const key = sameRequest ? previous.key : crypto.randomUUID()
     keyRef.current = { sectionIds: selected, key }
     setSubmitting(true)
-    setNotice(null)
     try {
       const response = await api<
         Pick<RegistrationOverview, 'form' | 'permission'> & { results: RegistrationResult[] }
@@ -172,11 +181,7 @@ export function RegistrationPage() {
       setSelected([])
       refresh()
     } catch (error) {
-      setNotice(
-        error instanceof Error
-          ? `${error.message} Đã giữ khoá chống lặp; bấm lại sẽ không đăng ký trùng.`
-          : 'Không gửi được đăng ký. Vui lòng thử lại.',
-      )
+      notifyApiError(error, () => void submit(), 'Chưa gửi được đăng ký')
     } finally {
       setSubmitting(false)
     }
@@ -184,34 +189,41 @@ export function RegistrationPage() {
 
   const cancel = async () => {
     if (!cancelTarget) return
+    // A retry must repeat the same request, not cancel a second time.
+    const key =
+      cancelKeyRef.current?.id === cancelTarget.id ? cancelKeyRef.current.key : crypto.randomUUID()
+    cancelKeyRef.current = { id: cancelTarget.id, key }
     setCancelling(true)
-    setNotice(null)
     try {
       const response = await api<{ cancelledEnrollments: { sectionCode: string }[] }>(
         `/registration/enrollments/${cancelTarget.id}/cancel`,
         {
           method: 'POST',
-          headers: { 'Idempotency-Key': crypto.randomUUID() },
+          headers: { 'Idempotency-Key': key },
         },
       )
-      setNotice(
-        `Đã huỷ ${response.cancelledEnrollments.length} dòng, gồm ${cancelTarget.sectionCode}. Chỗ đã được trả ngay.`,
+      notifySuccess(
+        `Đã huỷ lớp ${response.cancelledEnrollments.map((row) => row.sectionCode).join(' và ')}.`,
       )
+      cancelKeyRef.current = null
       setCancelTarget(null)
       refresh()
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Không huỷ được lớp.')
+      notifyApiError(error, () => void cancel(), `Chưa huỷ được lớp ${cancelTarget.sectionCode}`)
+      if (!isTemporaryError(error)) {
+        cancelKeyRef.current = null
+        setCancelTarget(null)
+      }
     } finally {
       setCancelling(false)
     }
   }
 
-  if (loadError) return <Banner tone="danger">{loadError}</Banner>
   if (!data)
-    return (
-      <Card>
-        <p className="text-sm text-muted">Đang tải danh sách lớp…</p>
-      </Card>
+    return loadError ? (
+      <LoadError onRetry={refresh}>{loadError}</LoadError>
+    ) : (
+      <RegistrationSkeleton />
     )
 
   const visibleSections = sections.filter((section) => {
@@ -272,12 +284,19 @@ export function RegistrationPage() {
         <span data-testid="permission-message">{data.permission.message}</span>
       </Banner>
 
-      {notice ? <Banner tone="info">{notice}</Banner> : null}
-
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.55fr)] xl:gap-6">
         <Card className="min-w-0 self-start">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-lg font-semibold text-ink">Môn mở trong kỳ</h2>
+            {refreshing ? (
+              <span className="text-xs text-muted" role="status">
+                Đang cập nhật…
+              </span>
+            ) : loadError ? (
+              <span className="text-xs text-warning-700" role="status">
+                Chưa cập nhật được, số chỗ có thể đã cũ.
+              </span>
+            ) : null}
           </div>
           <p className="mt-1 text-xs text-muted">
             Với môn có thực hành, chọn lớp LT trước rồi chọn một nhóm TH của lớp đó. Bỏ chọn một lớp
@@ -377,7 +396,7 @@ export function RegistrationPage() {
               Không có lớp phù hợp. Thử đổi bộ lọc hoặc tìm tên môn khác.
             </p>
           ) : (
-            <ul className="mt-4 grid gap-3 md:max-lg:grid-cols-2 2xl:grid-cols-2">
+            <ul className="mt-4 divide-y divide-line overflow-hidden rounded-md border border-line">
               {visibleSections.map((section) => {
                 const group = isPracticeGroup(section)
                 const parent = group
@@ -399,31 +418,39 @@ export function RegistrationPage() {
                   <li
                     key={section.id}
                     data-testid={`section-${section.code}`}
-                    className={`rounded-md border p-4 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-4 ${group ? 'ml-2 border-l-2 border-brand-200' : ''} ${clash ? 'border-danger-600 bg-danger-50' : chosen ? 'border-brand-500 bg-brand-50' : 'border-line bg-surface'} ${section.prerequisite.state === 'MISSING' ? 'opacity-75' : ''}`}
+                    className={`border-l-4 px-3 py-3 md:grid md:grid-cols-[minmax(0,1fr)_6rem_8.5rem] md:items-center md:gap-4 ${group ? 'pl-6' : ''} ${clash ? 'border-l-danger-600 bg-danger-50' : chosen ? 'border-l-brand-500 bg-brand-50 dark:bg-brand-950' : 'border-l-transparent bg-surface hover:bg-brand-50/50 dark:hover:bg-brand-950/50'} ${section.prerequisite.state === 'MISSING' ? 'opacity-75' : ''}`}
                   >
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <p className="font-mono text-sm font-semibold text-brand-700">
-                            {section.courseCode}
-                            <span className="text-muted"> · {section.code}</span>
-                          </p>
-                          <p className="text-sm font-medium text-ink">{section.courseName}</p>
-                          {group || (section.requiresPractice && !section.pairingIssue) ? (
-                            <p className="mt-1 text-xs font-medium text-brand-700">
-                              {group ? 'Nhóm thực hành · ' : 'Có nhóm thực hành · '}
-                              {PRACTICE_MODE_LABELS[mode ?? ''] ?? 'Theo lịch'}
-                            </p>
-                          ) : null}
-                        </div>
-                        <span className="tabular rounded-sm bg-neutral-50 px-2 py-1 text-xs text-muted">
-                          {section.credits} TC · {ATTEMPT_LABELS[section.attemptType]}
-                        </span>
-                      </div>
-                      <p className="mt-2 text-xs text-muted">
-                        {sectionDays(section)} · {section.lecturer ?? 'Chưa phân công'}
+                      <p className="text-sm font-medium text-ink">
+                        <span className="font-mono font-semibold text-brand-700 dark:text-brand-300">
+                          {section.code}
+                        </span>{' '}
+                        {section.courseName}
+                      </p>
+                      <p className="tabular mt-0.5 text-xs text-muted">
+                        {section.credits} TC · {ATTEMPT_LABELS[section.attemptType]} ·{' '}
+                        {section.lecturer ?? 'Chưa phân công'}
                         {section.language ? ` · ${section.language}` : ''}
                       </p>
+                      <p
+                        aria-label="Chi tiết lịch học"
+                        className="tabular mt-0.5 text-xs font-medium text-ink"
+                      >
+                        {section.meetings.length > 0
+                          ? section.meetings
+                              .map(
+                                (meeting) =>
+                                  `${DAY_LABELS[meeting.dayOfWeek]} tiết ${meeting.startSlot}–${meeting.endSlot}${meeting.room ? ` (${meeting.room})` : ''}`,
+                              )
+                              .join(' · ')
+                          : sectionDays(section)}
+                      </p>
+                      {group || (section.requiresPractice && !section.pairingIssue) ? (
+                        <p className="mt-0.5 text-xs font-medium text-brand-700 dark:text-brand-300">
+                          {group ? 'Nhóm thực hành · ' : 'Có nhóm thực hành · '}
+                          {PRACTICE_MODE_LABELS[mode ?? ''] ?? 'Theo lịch'}
+                        </p>
+                      ) : null}
                       {section.reservedAdmissionYear ? (
                         <p className="mt-1 text-xs text-muted">
                           Dành cho khoá {section.reservedAdmissionYear}
@@ -445,17 +472,6 @@ export function RegistrationPage() {
                           {section.prerequisite.message}
                         </p>
                       ) : null}
-                      <div className="mt-3 flex items-center gap-3">
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-brand-100">
-                          <div
-                            className="h-full rounded-full bg-brand-500"
-                            style={{ width: `${percent}%` }}
-                          />
-                        </div>
-                        <span className="tabular text-xs text-muted">
-                          Còn {section.remaining}/{section.capacity}
-                        </span>
-                      </div>
                       {clash ? (
                         <p
                           data-testid={`clash-${section.code}`}
@@ -470,6 +486,17 @@ export function RegistrationPage() {
                         </p>
                       ) : null}
                     </div>
+                    <div className="max-md:mt-2 max-md:flex max-md:items-center max-md:gap-3">
+                      <span className="tabular block text-xs text-muted md:mb-1 md:text-right">
+                        Còn {section.remaining}/{section.capacity}
+                      </span>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-brand-100 max-md:flex-1">
+                        <div
+                          className="h-full rounded-full bg-brand-500"
+                          style={{ width: `${percent}%` }}
+                        />
+                      </div>
+                    </div>
                     <button
                       type="button"
                       aria-label={
@@ -480,7 +507,7 @@ export function RegistrationPage() {
                       onClick={() =>
                         showClash ? revealClash(showClash.withCode) : toggle(section)
                       }
-                      className={`mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-sm text-sm font-semibold whitespace-nowrap md:ml-auto md:w-auto md:px-4 lg:mt-0 ${showClash ? 'border border-danger-600 bg-surface text-danger-700' : chosen ? 'bg-brand-700 text-white' : 'border border-brand-200 bg-surface text-brand-700 dark:text-brand-300'} disabled:cursor-not-allowed disabled:opacity-50`}
+                      className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-sm px-2 text-sm font-semibold whitespace-nowrap max-md:mt-2 ${showClash ? 'border border-danger-600 bg-surface text-danger-700' : chosen ? 'bg-brand-700 text-white' : 'border border-brand-200 bg-surface text-brand-700 dark:text-brand-300'} disabled:cursor-not-allowed disabled:opacity-50`}
                     >
                       {chosen ? <Check size={16} /> : null}
                       {showClash ? 'Xem lớp trùng' : chosen ? 'Đã chọn' : 'Chọn lớp'}
@@ -558,6 +585,13 @@ export function RegistrationPage() {
                 }}
               />
             </div>
+            {data.tuitionPreview && (
+              <p className="mt-3 text-sm font-medium text-ink" data-testid="registration-tuition">
+                {data.tuitionPreview.netAmount === null
+                  ? 'Chờ bảng phí · Bạn vẫn có thể đăng ký.'
+                  : 'Học phí dự kiến · ' + money(data.tuitionPreview.netAmount)}
+              </p>
+            )}
             {data.form.rows.length === 0 ? (
               <p className="mt-4 text-sm text-muted">
                 Bạn chưa đăng ký lớp nào. Tìm môn theo mã hoặc tên để bắt đầu.
@@ -653,6 +687,7 @@ export function RegistrationPage() {
             label="Kết quả đăng ký học phần"
             title={`Đăng ký được ${results.filter((result) => result.ok).length}/${results.length} lớp`}
             onClose={() => setResults([])}
+            footer={<Button onClick={() => setResults([])}>Đã hiểu</Button>}
           >
             <ul className="space-y-2">
               {results.map((result) =>
@@ -679,9 +714,6 @@ export function RegistrationPage() {
                       {result.sectionCode || `Lớp #${result.sectionId}`}
                     </p>
                     <p className="mt-1">{result.message ?? 'Không đăng ký được lớp này.'}</p>
-                    {result.exit ? (
-                      <p className="mt-1 text-xs font-medium">Lối ra: {result.exit}</p>
-                    ) : null}
                   </li>
                 ),
               )}
@@ -694,6 +726,7 @@ export function RegistrationPage() {
         <Modal
           label="Huỷ lớp"
           title={`Huỷ lớp ${cancelTarget.sectionCode}?`}
+          onClose={cancelling ? undefined : () => setCancelTarget(null)}
           footer={
             <>
               <Button variant="ghost" onClick={() => setCancelTarget(null)}>
@@ -718,7 +751,12 @@ export function RegistrationPage() {
       ) : null}
 
       {showBm5 ? (
-        <div className="fixed inset-0 z-40 overflow-y-auto bg-black/40 md:p-8">
+        <div
+          className="fixed inset-0 z-40 overflow-y-auto bg-black/40 md:p-8"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setShowBm5(false)
+          }}
+        >
           <div className="mx-auto min-h-full max-w-3xl bg-surface p-4 shadow-lg md:min-h-0 md:rounded-md md:p-6">
             <div className="print-hide flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setShowBm5(false)}>

@@ -1,10 +1,8 @@
 import { HttpException, Injectable } from '@nestjs/common'
 
-import { BankTransactionStatus, PaymentChannel, Prisma } from '../generated/prisma/client'
+import { BankTransactionStatus, Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import { suggestedStudentCodes } from './bank-transaction.validation'
-import { PaymentService, type PaymentResult } from './payment.service'
-import { TuitionService, termName, type Bm7 } from '../tuition/tuition.service'
+import { termName } from '../tuition/tuition.service'
 
 export type TransactionActor = { actorId: number; requestId?: string }
 
@@ -14,6 +12,8 @@ export type TransactionRow = {
   gateway: string
   accountNumber: string
   transactionDate: string
+  receivedAt: string
+  source: 'WEBHOOK' | 'RECONCILIATION'
   code: string | null
   content: string
   referenceCode: string | null
@@ -27,7 +27,6 @@ export type TransactionRow = {
   receiptNumber: string | null
   assignedBy: string | null
   processedAt: string | null
-  suggestedStudentCodes: string[]
 }
 
 export type TransactionDetail = TransactionRow & {
@@ -41,8 +40,6 @@ export type TransactionDetail = TransactionRow & {
 }
 
 export type TransactionList = { items: TransactionRow[]; unmatchedCount: number }
-
-export type AssignResult = PaymentResult & { transaction: TransactionRow }
 
 const include = {
   matchedStudent: true,
@@ -60,6 +57,8 @@ export function transactionRow(row: FullRow): TransactionRow {
     gateway: row.gateway,
     accountNumber: row.accountNumber,
     transactionDate: row.transactionDate.toISOString(),
+    receivedAt: row.receivedAt.toISOString(),
+    source: row.reconciliationRunId ? 'RECONCILIATION' : 'WEBHOOK',
     code: row.code,
     content: row.content,
     referenceCode: row.referenceCode,
@@ -73,17 +72,12 @@ export function transactionRow(row: FullRow): TransactionRow {
     receiptNumber: row.receipt?.receiptNumber ?? null,
     assignedBy: row.assignedBy?.fullName ?? null,
     processedAt: row.processedAt?.toISOString() ?? null,
-    suggestedStudentCodes: suggestedStudentCodes(`${row.code ?? ''} ${row.content}`),
   }
 }
 
 @Injectable()
 export class BankTransactionService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly payments: PaymentService,
-    private readonly tuition: TuitionService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async list(status: string): Promise<TransactionList> {
     const where =
@@ -129,120 +123,6 @@ export class BankTransactionService {
     }
   }
 
-  async terms() {
-    const rows = await this.prisma.term.findMany({
-      include: { academicYear: true },
-      orderBy: { termCode: 'asc' },
-    })
-    return rows.map((row) => ({ code: row.termCode, name: termName(row) }))
-  }
-
-  async students(q: string) {
-    const query = q.trim()
-    if (!query) return []
-    const rows = await this.prisma.student.findMany({
-      where: {
-        OR: [
-          { studentCode: { contains: query, mode: 'insensitive' } },
-          { fullName: { contains: query, mode: 'insensitive' } },
-        ],
-      },
-      select: { studentCode: true, fullName: true, email: true },
-      orderBy: { studentCode: 'asc' },
-      take: 8,
-    })
-    return rows
-  }
-
-  /** D.4.4: the debt preview is read-only; the real write happens in `assign`. */
-  async preview(id: number, studentCode: string, termCode: string) {
-    const row = await this.prisma.bankTransaction.findUnique({ where: { id } })
-    if (!row) this.notFound()
-    const student = await this.prisma.student.findUnique({ where: { studentCode } })
-    const term = await this.prisma.term.findUnique({
-      where: { termCode },
-      include: { academicYear: true },
-    })
-    if (!student || !term)
-      throw new HttpException(
-        { code: 'STUDENT_OR_TERM_NOT_FOUND', message: 'Sinh viên hoặc học kỳ không hợp lệ.' },
-        404,
-      )
-    const before = await this.tuition.bm7(this.prisma, student.id, term.id)
-    return {
-      studentCode: student.studentCode,
-      studentName: student.fullName,
-      termCode: term.termCode,
-      termName: termName(term),
-      amount: Number(row.amount),
-      before,
-      after: this.afterDebt(before, row.amount),
-    }
-  }
-
-  private afterDebt(before: Bm7, amount: bigint): Bm7 {
-    const outstandingAmount = before.outstandingAmount - Number(amount)
-    return {
-      ...before,
-      paidAmount: before.paidAmount + Number(amount),
-      outstandingAmount,
-    }
-  }
-
-  /** TT-07/TT-05/TT-10: lock the row, then post the receipt, credit row and email event in one transaction. */
-  async assign(
-    id: number,
-    input: { studentCode: string; termCode: string },
-    actor: TransactionActor,
-  ): Promise<AssignResult> {
-    try {
-      return await this.prisma.$transaction(async (db) => {
-        await this.lock(db, id)
-        const row = await db.bankTransaction.findUniqueOrThrow({ where: { id }, include })
-        this.assertUnmatched(row)
-        const [student, term] = await Promise.all([
-          db.student.findUnique({ where: { studentCode: input.studentCode } }),
-          db.term.findUnique({ where: { termCode: input.termCode } }),
-        ])
-        const result = await this.payments.pay({
-          studentCode: input.studentCode,
-          termCode: input.termCode,
-          amount: row.amount,
-          channel: PaymentChannel.BANK_TRANSFER,
-          bankTransactionId: row.id,
-          collectedById: actor.actorId,
-          paidAt: row.transactionDate,
-          note: row.content,
-          db,
-        })
-        await db.bankTransaction.update({
-          where: { id },
-          data: {
-            status: BankTransactionStatus.MATCHED,
-            matchedStudentId: student?.id ?? null,
-            matchedTermId: term?.id ?? null,
-            assignedById: actor.actorId,
-            processedAt: new Date(),
-          },
-        })
-        await this.audit(db, actor, 'BANK_TRANSACTION_ASSIGNED', id, {
-          before: { status: BankTransactionStatus.UNMATCHED },
-          after: {
-            status: BankTransactionStatus.MATCHED,
-            studentCode: input.studentCode,
-            termCode: input.termCode,
-            receiptNumber: result.receipt.number,
-          },
-        })
-        const updated = await db.bankTransaction.findUniqueOrThrow({ where: { id }, include })
-        return { ...result, transaction: transactionRow(updated) }
-      })
-    } catch (error) {
-      if (this.isDuplicate(error)) this.alreadyProcessed()
-      throw error
-    }
-  }
-
   /** TT-07: dismissing a non-tuition transfer requires a reason and an audit entry. */
   async ignore(id: number, reason: string, actor: TransactionActor): Promise<TransactionRow> {
     return this.prisma.$transaction(async (db) => {
@@ -278,14 +158,10 @@ export class BankTransactionService {
     throw new HttpException(
       {
         code: 'TRANSACTION_ALREADY_PROCESSED',
-        message: 'Giao dịch đã được xử lý. Không thể gán hoặc bỏ qua lần hai.',
+        message: 'Giao dịch đã được xử lý, không thể bỏ qua.',
       },
       409,
     )
-  }
-
-  private isDuplicate(error: unknown): boolean {
-    return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'
   }
 
   private async audit(

@@ -13,7 +13,6 @@ describe('staff monitoring policy', () => {
     const todos = buildTodos({
       termCode: '20262',
       missingTimetable: [{ code: '20263' }],
-      missingFeeSchedules: [{ cohortCode: 'K20', systemCode: 'CLC', count: 2 }],
       fullSectionCount: 1,
       underfilledClusterCount: 2,
       clashCount: 3,
@@ -21,19 +20,16 @@ describe('staff monitoring policy', () => {
     })
     expect(todos.map((todo) => todo.type)).toEqual([
       'MISSING_TIMETABLE',
-      'MISSING_FEE_SCHEDULE',
       'FULL_SECTION',
       'UNDERFILLED_CLUSTER',
       'SCHEDULE_CLASH',
       'UNDER_CREDIT',
     ])
     expect(todos[0]!.title).toContain('20263')
-    expect(todos[1]!.title).toContain('Khoá 20 · CLC')
-    expect(todos[1]!.detail).toContain('Liên hệ Phòng Tài vụ')
-    expect(todos[2]!.href).toBe('/staff/registration')
-    expect(todos[3]).toMatchObject({ count: 2, href: '/staff/registration?tab=underfilled' })
-    expect(todos[4]!.count).toBe(3)
-    expect(todos[5]!.href).toBe('/staff/registration?tab=under-credits')
+    expect(todos[1]!.href).toBe('/staff/registration')
+    expect(todos[2]).toMatchObject({ count: 2, href: '/staff/registration?tab=underfilled' })
+    expect(todos[3]!.count).toBe(3)
+    expect(todos[4]!.href).toBe('/staff/registration?tab=under-credits')
   })
 
   it('keeps the todo list empty when nothing is pending', () => {
@@ -41,7 +37,6 @@ describe('staff monitoring policy', () => {
       buildTodos({
         termCode: '20262',
         missingTimetable: [],
-        missingFeeSchedules: [],
         fullSectionCount: 0,
         underfilledClusterCount: 0,
         clashCount: 0,

@@ -1,56 +1,56 @@
 'use client'
 
-import { ChevronRight, Search } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ChevronRight } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 
+import { SkeletonRows } from '@/components/skeletons/primitives'
+import { BANK_COLUMNS } from '@/components/skeletons/staff'
 import {
-  Banner,
   Button,
   Card,
   chipClass,
   Field,
-  fieldClass,
-  Input,
+  LoadError,
   Modal,
   PageHeader,
+  Skeleton,
 } from '@/components/ui'
 import { api, ApiError } from '@/lib/auth'
+import { notifyApiError, notifySuccess, refreshAfterWrite } from '@/lib/notifications'
 import {
-  mergeSuggestions,
+  SOURCE_LABEL,
   STATUS_CLASS,
   STATUS_LABEL,
-  type DebtPreview,
-  type StudentOption,
-  type TermOption,
+  transactionTimeline,
   type TransactionDetail,
   type TransactionList,
 } from '@/lib/bank-transactions'
-import { dateTime, money, type PaymentResult } from '@/lib/receipt'
+import { dateTime, money } from '@/lib/receipt'
 
 type Tab = 'UNMATCHED' | 'ALL' | 'IGNORED'
 
 const TABS: { key: Tab; label: string; testId: string }[] = [
+  { key: 'ALL', label: 'Lịch sử nhận tiền', testId: 'tx-tab-all' },
   { key: 'UNMATCHED', label: 'Chưa khớp', testId: 'tx-tab-unmatched' },
-  { key: 'ALL', label: 'Tất cả', testId: 'tx-tab-all' },
   { key: 'IGNORED', label: 'Bỏ qua', testId: 'tx-tab-ignored' },
 ]
 
+const EMPTY_TEXT: Record<Tab, string> = {
+  ALL: 'Chưa nhận được giao dịch nào từ SePay.',
+  UNMATCHED: 'Không còn giao dịch chưa khớp.',
+  IGNORED: 'Chưa bỏ qua giao dịch nào.',
+}
+
 export function BankTransactionsPage() {
-  const [tab, setTab] = useState<Tab>('UNMATCHED')
-  const [list, setList] = useState<TransactionList>({ items: [], unmatchedCount: 0 })
+  const [tab, setTab] = useState<Tab>('ALL')
+  const [list, setList] = useState<TransactionList | null>(null)
+  /** The rows on screen belong to the previous tab. */
+  const [switching, setSwitching] = useState(false)
   const [detail, setDetail] = useState<TransactionDetail | null>(null)
-  const [terms, setTerms] = useState<TermOption[]>([])
-  const [codeOptions, setCodeOptions] = useState<StudentOption[]>([])
-  const [query, setQuery] = useState('')
-  const [queryOptions, setQueryOptions] = useState<StudentOption[]>([])
-  const [student, setStudent] = useState<StudentOption | null>(null)
-  const [termCode, setTermCode] = useState('')
-  const [preview, setPreview] = useState<DebtPreview | null>(null)
   const [reason, setReason] = useState('')
-  const [result, setResult] = useState<PaymentResult | null>(null)
   const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
-  const [confirming, setConfirming] = useState(false)
 
   const fetchList = useCallback(
     () => api<TransactionList>(`/bank-transactions?status=${tab}`),
@@ -58,82 +58,32 @@ export function BankTransactionsPage() {
   )
 
   useEffect(() => {
+    let active = true
     void fetchList()
-      .then(setList)
-      .catch((cause: unknown) =>
-        setError(cause instanceof ApiError ? cause.message : 'Không tải được danh sách giao dịch.'),
-      )
-    void api<TermOption[]>('/bank-transactions/terms')
-      .then(setTerms)
-      .catch(() => undefined)
-  }, [fetchList])
-
-  useEffect(() => {
-    if (!detail) return
-    void Promise.all(
-      detail.suggestedStudentCodes.map((code) =>
-        api<StudentOption[]>(`/bank-transactions/students?q=${encodeURIComponent(code)}`).catch(
-          () => [],
-        ),
-      ),
-    ).then((groups) => setCodeOptions(groups.flat()))
-  }, [detail])
-
-  useEffect(() => {
-    if (!query.trim()) return
-    let active = true
-    const timer = window.setTimeout(() => {
-      void api<StudentOption[]>(`/bank-transactions/students?q=${encodeURIComponent(query)}`)
-        .then((options) => {
-          if (active) setQueryOptions(options)
-        })
-        .catch(() => undefined)
-    }, 200)
-    return () => {
-      active = false
-      window.clearTimeout(timer)
-    }
-  }, [query])
-
-  useEffect(() => {
-    if (!detail || !student || !termCode) return
-    let active = true
-    void api<DebtPreview>(
-      `/bank-transactions/${detail.id}/preview?studentCode=${encodeURIComponent(student.studentCode)}&termCode=${encodeURIComponent(termCode)}`,
-    )
-      .then((value) => {
-        if (active) setPreview(value)
+      .then((data) => {
+        if (!active) return
+        setList(data)
+        setError('')
+        setSwitching(false)
       })
-      .catch(() => {
-        if (active) setPreview(null)
+      .catch((cause: unknown) => {
+        if (!active) return
+        setError(cause instanceof ApiError ? cause.message : 'Không tải được danh sách giao dịch.')
       })
     return () => {
       active = false
     }
-  }, [detail, student, termCode])
+  }, [fetchList, attempt])
 
-  const suggestions = useMemo(
-    () =>
-      mergeSuggestions(detail?.suggestedStudentCodes ?? [], query, [
-        ...codeOptions,
-        ...(query.trim() ? queryOptions : []),
-      ]),
-    [detail, query, codeOptions, queryOptions],
-  )
+  const pending = !error && (!list || switching)
+  const shown = switching ? undefined : list?.items
 
   const open = async (id: number) => {
-    setError('')
-    setQuery('')
-    setStudent(null)
-    setPreview(null)
-    setResult(null)
     setReason('')
-    setConfirming(false)
-    setTermCode('')
     try {
       setDetail(await api<TransactionDetail>(`/bank-transactions/${id}`))
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : 'Không tải được chi tiết giao dịch.')
+      notifyApiError(cause, () => void open(id), 'Chưa mở được giao dịch')
     }
   }
 
@@ -142,41 +92,23 @@ export function BankTransactionsPage() {
     window.dispatchEvent(new Event('dkhp:transactions-changed'))
   }, [fetchList])
 
-  const assign = async () => {
-    if (!detail || !student || !termCode || busy) return
-    setBusy(true)
-    setError('')
-    try {
-      const payment = await api<PaymentResult>(`/bank-transactions/${detail.id}/assign`, {
-        method: 'POST',
-        body: JSON.stringify({ studentCode: student.studentCode, termCode }),
-      })
-      setResult(payment)
-      setConfirming(false)
-      const updated = await api<TransactionDetail>(`/bank-transactions/${detail.id}`)
-      setDetail(updated)
-      await refresh()
-    } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : 'Không gán được giao dịch.')
-      setConfirming(false)
-    } finally {
-      setBusy(false)
-    }
+  const reloadDetail = async (id: number) => {
+    setDetail(await api<TransactionDetail>(`/bank-transactions/${id}`))
+    await refresh()
   }
 
   const ignore = async () => {
     if (!detail || !reason.trim() || busy) return
     setBusy(true)
-    setError('')
     try {
       await api(`/bank-transactions/${detail.id}/ignore`, {
         method: 'POST',
         body: JSON.stringify({ reason: reason.trim() }),
       })
-      setDetail(await api<TransactionDetail>(`/bank-transactions/${detail.id}`))
-      await refresh()
+      notifySuccess('Đã bỏ qua giao dịch.')
+      await refreshAfterWrite(() => reloadDetail(detail.id))
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : 'Không bỏ qua được giao dịch.')
+      notifyApiError(cause, () => void ignore(), 'Chưa bỏ qua được giao dịch')
     } finally {
       setBusy(false)
     }
@@ -186,7 +118,7 @@ export function BankTransactionsPage() {
     <div className="space-y-4 lg:space-y-6">
       <PageHeader
         title="Giao dịch ngân hàng"
-        description="Gán giao dịch chuyển khoản chưa khớp cho sinh viên, hoặc bỏ qua kèm lý do."
+        description="Mọi khoản tiền vào mà SePay báo về. Khoản có mã thanh toán hợp lệ được tự ghi vào tài khoản sinh viên."
       />
 
       <div role="tablist" aria-label="Trạng thái giao dịch" className="flex gap-2 overflow-x-auto">
@@ -197,7 +129,12 @@ export function BankTransactionsPage() {
             role="tab"
             aria-selected={tab === item.key}
             data-testid={item.testId}
-            onClick={() => setTab(item.key)}
+            onClick={() => {
+              if (item.key === tab) return
+              setTab(item.key)
+              setSwitching(true)
+              setError('')
+            }}
             className={`inline-flex items-center gap-2 ${chipClass(tab === item.key)}`}
           >
             {item.label}
@@ -206,14 +143,23 @@ export function BankTransactionsPage() {
                 data-testid="tx-unmatched-count"
                 className="rounded-full bg-warning-50 px-2 py-0.5 text-xs text-warning-700"
               >
-                {list.unmatchedCount}
+                {list ? list.unmatchedCount : error ? '—' : <Skeleton className="h-4 w-3" />}
               </span>
             ) : null}
           </button>
         ))}
       </div>
 
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? (
+        <LoadError
+          onRetry={() => {
+            setError('')
+            setAttempt((value) => value + 1)
+          }}
+        >
+          {error}
+        </LoadError>
+      ) : null}
 
       <Card flush>
         <div className="overflow-x-auto">
@@ -235,7 +181,8 @@ export function BankTransactionsPage() {
               </tr>
             </thead>
             <tbody>
-              {list.items.map((row) => (
+              {pending ? <SkeletonRows columns={BANK_COLUMNS} cellClass="px-3 py-3" /> : null}
+              {shown?.map((row) => (
                 <tr
                   key={row.id}
                   data-testid="tx-row"
@@ -244,6 +191,9 @@ export function BankTransactionsPage() {
                 >
                   <td data-label="Thời điểm ngân hàng" className="px-3 py-3 whitespace-nowrap">
                     {dateTime(row.transactionDate)}
+                    <span className="block text-xs text-muted">
+                      Hệ thống nhận {dateTime(row.receivedAt)}
+                    </span>
                   </td>
                   <td
                     data-cell="title"
@@ -272,7 +222,7 @@ export function BankTransactionsPage() {
                     {row.receiptNumber ?? '—'}
                   </td>
                   <td data-label="Nguồn" className="px-3 py-3">
-                    Webhook · {row.gateway}
+                    {SOURCE_LABEL[row.source]} · {row.gateway}
                   </td>
                   <td data-cell="actions" className="px-3 py-3">
                     {/* No handler here: the click bubbles to the row, which gives keyboard users the same path. */}
@@ -287,14 +237,14 @@ export function BankTransactionsPage() {
                   </td>
                 </tr>
               ))}
-              {list.items.length === 0 ? (
+              {shown?.length === 0 ? (
                 <tr>
                   <td
                     colSpan={9}
                     data-testid="tx-empty"
                     className="px-3 py-8 text-center text-muted"
                   >
-                    Không còn giao dịch chưa khớp
+                    {EMPTY_TEXT[tab]}
                   </td>
                 </tr>
               ) : null}
@@ -337,6 +287,14 @@ export function BankTransactionsPage() {
                 <dt className="text-muted">Thời điểm ngân hàng ghi nhận</dt>
                 <dd>{dateTime(detail.transactionDate)}</dd>
               </div>
+              <div>
+                <dt className="text-muted">Hệ thống nhận lúc</dt>
+                <dd>{dateTime(detail.receivedAt)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">Nguồn</dt>
+                <dd>{SOURCE_LABEL[detail.source]}</dd>
+              </div>
               {detail.ignoreReason ? (
                 <div className="col-span-2">
                   <dt className="text-muted">Lý do bỏ qua</dt>
@@ -356,127 +314,17 @@ export function BankTransactionsPage() {
 
             <section data-testid="tx-history" className="space-y-2">
               <h3 className="text-sm font-semibold">Lịch sử xử lý</h3>
-              {detail.history.length ? (
-                detail.history.map((entry, index) => (
-                  <p key={`${entry.action}-${index}`} className="text-xs text-muted">
-                    {entry.action} · {entry.actorName ?? 'Hệ thống'} · {dateTime(entry.createdAt)}
-                  </p>
-                ))
-              ) : (
-                <p className="text-xs text-muted">Chưa có thao tác nào.</p>
-              )}
-            </section>
-
-            {detail.status === 'UNMATCHED' ? (
-              <Card className="space-y-4">
-                <h3 className="text-sm font-semibold">Gán cho sinh viên</h3>
-                {detail.suggestedStudentCodes.length ? (
-                  <p data-testid="tx-suggested-codes" className="text-xs text-muted">
-                    Gợi ý từ nội dung: {detail.suggestedStudentCodes.join(', ')}
-                  </p>
-                ) : null}
-                <Field label="MSSV hoặc họ tên" hint="Chọn sinh viên từ danh sách gợi ý.">
-                  <div className="relative">
-                    <Input
-                      data-testid="tx-student-search"
-                      value={query}
-                      onChange={(event) => setQuery(event.target.value)}
-                      placeholder={student ? student.studentCode : '24520007'}
-                    />
-                    <Search size={18} className="absolute top-3 right-3 text-muted" />
-                  </div>
-                </Field>
-                {suggestions.length ? (
-                  <ul
-                    data-testid="tx-suggestions"
-                    className="divide-y divide-line rounded-sm border border-line"
-                  >
-                    {suggestions.map((option) => (
-                      <li key={option.studentCode}>
-                        <button
-                          type="button"
-                          data-testid="tx-suggestion"
-                          onClick={() => {
-                            setStudent(option)
-                            setQuery(option.studentCode)
-                            setQueryOptions([])
-                            setPreview(null)
-                          }}
-                          className="flex min-h-11 w-full items-center justify-between px-3 text-left text-sm hover:bg-brand-50"
-                        >
-                          <span className="font-mono">{option.studentCode}</span>
-                          <span className="text-muted">{option.fullName}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-                <Field label="Học kỳ">
-                  <select
-                    data-testid="tx-term"
-                    value={termCode}
-                    onChange={(event) => {
-                      setTermCode(event.target.value)
-                      setPreview(null)
-                    }}
-                    className={fieldClass}
-                  >
-                    <option value="">Chọn học kỳ</option>
-                    {terms.map((term) => (
-                      <option key={term.code} value={term.code}>
-                        {term.name} · {term.code}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                {preview ? (
-                  <div
-                    data-testid="tx-preview"
-                    className="rounded-sm border border-line p-3 text-sm"
-                  >
-                    <h4 className="font-semibold">Công nợ trước → sau</h4>
-                    <p className="tabular-nums">
-                      Còn lại trước: {money(preview.before.outstandingAmount)} → sau:{' '}
-                      <strong data-testid="tx-preview-after">
-                        {money(preview.after.outstandingAmount)}
-                      </strong>
-                    </p>
-                    {preview.after.outstandingAmount < 0 ? (
-                      <Banner tone="warning">
-                        <span data-testid="tx-credit-balance">
-                          Phát sinh số dư có {money(-preview.after.outstandingAmount)}, tự trừ vào
-                          học kỳ sau.
-                        </span>
-                      </Banner>
-                    ) : null}
-                    <Button
-                      data-testid="tx-assign-open"
-                      className="mt-3 w-full"
-                      disabled={!student}
-                      onClick={() => setConfirming(true)}
-                    >
-                      Gán cho sinh viên
-                    </Button>
-                  </div>
-                ) : null}
-              </Card>
-            ) : null}
-
-            {result ? (
-              <Card data-testid="tx-result" className="space-y-2 text-sm">
-                <h3 data-testid="tx-receipt" className="font-semibold">
-                  Phiếu thu {result.receipt.number}
-                </h3>
-                <p className="tabular-nums">{money(result.receipt.amount)}</p>
-                {result.settled ? (
-                  <Banner tone="info">
-                    <span data-testid="tx-settled">
-                      Đã đóng đủ. Email xác nhận sẽ gửi tới sinh viên.
+              <ol className="space-y-2 border-l-2 border-line pl-3">
+                {transactionTimeline(detail).map((event) => (
+                  <li key={`${event.label}-${event.at}`} className="text-sm">
+                    {event.label}
+                    <span className="block text-xs text-muted">
+                      {event.actorName ?? 'Hệ thống'} · {dateTime(event.at)}
                     </span>
-                  </Banner>
-                ) : null}
-              </Card>
-            ) : null}
+                  </li>
+                ))}
+              </ol>
+            </section>
 
             {detail.status === 'UNMATCHED' ? (
               <Card className="space-y-3">
@@ -503,33 +351,6 @@ export function BankTransactionsPage() {
                 </Button>
               </Card>
             ) : null}
-          </div>
-        </Modal>
-      ) : null}
-
-      {confirming && detail && student ? (
-        <Modal
-          testId="tx-assign-confirm"
-          label="Xác nhận gán giao dịch"
-          title="Xác nhận gán giao dịch"
-          footer={
-            <>
-              <Button variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>
-                Huỷ
-              </Button>
-              <Button data-testid="tx-assign-ok" loading={busy} onClick={() => void assign()}>
-                Xác nhận gán
-              </Button>
-            </>
-          }
-        >
-          <div className="space-y-3">
-            <p className="text-sm text-muted">
-              {student.studentCode} · {preview?.termName} · {money(detail.amount)}
-            </p>
-            <p className="text-sm font-medium text-danger-700">
-              Phiếu thu và dòng ghi có sẽ được tạo trong cùng một giao dịch.
-            </p>
           </div>
         </Modal>
       ) : null}

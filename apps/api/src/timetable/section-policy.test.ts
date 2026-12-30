@@ -3,6 +3,7 @@ import 'reflect-metadata'
 import { describe, expect, it } from 'bun:test'
 
 import {
+  assertClosable,
   assertCreditsPreparation,
   assertPreparation,
   datesFromWeeks,
@@ -163,9 +164,18 @@ describe('LHP-02: phase rules for editing a section', () => {
     expect(failure?.fieldErrors?.['meetings.0.room']).toBeTruthy()
   })
 
-  it('adding, deleting and editing credits are locked outside PREPARATION', () => {
-    expect(rejection(() => assertPreparation('REGISTRATION', 'xoá lớp'))?.code).toBe('PHASE_LOCKED')
+  it('adding a class and editing credits are locked outside PREPARATION', () => {
+    expect(rejection(() => assertPreparation('REGISTRATION', 'thêm lớp'))?.code).toBe(
+      'PHASE_LOCKED',
+    )
     expect(rejection(() => assertCreditsPreparation('ADJUSTMENT'))?.code).toBe('CREDITS_LOCKED')
     expect(assertCreditsPreparation('PREPARATION')).toBeUndefined()
+  })
+
+  it('ADR-0035: a class closes only before ADJUSTMENT begins', () => {
+    for (const phase of ['PREPARATION', 'REGISTRATION'] as const)
+      expect(assertClosable(phase)).toBeUndefined()
+    for (const phase of ['ADJUSTMENT', 'IN_PROGRESS', 'CLOSED'] as const)
+      expect(rejection(() => assertClosable(phase))?.code).toBe('PHASE_LOCKED')
   })
 })

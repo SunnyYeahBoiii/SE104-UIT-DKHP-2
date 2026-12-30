@@ -4,6 +4,12 @@ import { AlertTriangle, Lock, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { ApiError, api } from '@/lib/auth'
+import {
+  isTemporaryError,
+  notifyApiError,
+  notifySuccess,
+  refreshAfterWrite,
+} from '@/lib/notifications'
 import { PHASE_LABELS } from '@/lib/registration'
 import {
   formatVn,
@@ -15,7 +21,18 @@ import {
   type TermView,
   type TermsResponse,
 } from '@/lib/terms'
-import { Banner, Button, Card, Field, Input, Modal, PageHeader } from '@/components/ui'
+import { TermsSkeleton } from '@/components/skeletons/staff'
+import {
+  Banner,
+  Button,
+  Card,
+  ConfirmDialog,
+  Field,
+  Input,
+  LoadError,
+  Modal,
+  PageHeader,
+} from '@/components/ui'
 import { TermTimeline } from './term-timeline'
 
 const MILESTONES: { field: MilestoneField; label: string }[] = [
@@ -25,6 +42,8 @@ const MILESTONES: { field: MilestoneField; label: string }[] = [
   { field: 'adjustmentEndAt', label: 'Kết thúc Điều chỉnh' },
   { field: 'tuitionDeadline', label: 'Hạn đóng học phí' },
 ]
+
+type FormScope = 'milestones' | 'limits' | 'slot'
 
 const TYPE_LABELS: Record<string, string> = { FIRST: 'HK1', SECOND: 'HK2', SUMMER: 'HK hè' }
 
@@ -51,10 +70,8 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
   } | null>(null)
   const [preview, setPreview] = useState<Preview | null>(null)
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({})
-  const [banner, setBanner] = useState<{
-    tone: 'info' | 'warning' | 'danger'
-    text: string
-  } | null>(null)
+  const [formError, setFormError] = useState<{ scope: FormScope; message: string } | null>(null)
+  const [deletingSlot, setDeletingSlot] = useState<SlotView | null>(null)
   const [saving, setSaving] = useState(false)
   const [editLimits, setEditLimits] = useState(false)
   const [limits, setLimits] = useState<CreditLimits | null>(null)
@@ -96,7 +113,7 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
     setDraftState(null)
     setPreview(null)
     setServerErrors({})
-    setBanner(null)
+    setFormError(null)
     setSlotDraft(null)
   }
 
@@ -128,32 +145,43 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
 
   const changeMilestone = (field: MilestoneField, value: string) => {
     if (!draft) return
+    setServerErrors({})
+    setFormError(null)
     try {
       setDraftState({ code: selectedCode, values: { ...draft, [field]: isoFromVnInput(value) } })
     } catch {
-      setBanner({ tone: 'danger', text: 'Thời điểm không hợp lệ.' })
+      setServerErrors({ [field]: 'Thời điểm không hợp lệ.' })
     }
+  }
+
+  const reportFailure = (
+    error: unknown,
+    scope: FormScope,
+    retry: () => void,
+    title: string,
+  ): void => {
+    const message = notifyApiError(error, retry, title, true)
+    setServerErrors(fieldErrorsFrom(error))
+    setFormError(message ? { scope, message } : null)
   }
 
   const saveMilestones = async () => {
     if (!term || !draft) return
     setSaving(true)
     setServerErrors({})
-    setBanner(null)
+    setFormError(null)
     try {
       await api(`/academics/terms/${term.code}/milestones`, {
         method: 'PATCH',
         body: JSON.stringify(draft),
       })
-      await reload()
-      setDraftState(null)
-      setBanner({ tone: 'info', text: 'Đã lưu mốc thời gian; nhật ký kiểm toán đã ghi nhận.' })
-    } catch (error) {
-      setServerErrors(fieldErrorsFrom(error))
-      setBanner({
-        tone: 'danger',
-        text: error instanceof Error ? error.message : 'Không lưu được mốc thời gian.',
+      notifySuccess(`Đã lưu mốc thời gian học kỳ ${term.code}.`)
+      await refreshAfterWrite(async () => {
+        await reload()
+        setDraftState(null)
       })
+    } catch (error) {
+      reportFailure(error, 'milestones', () => void saveMilestones(), 'Chưa lưu được mốc thời gian')
     } finally {
       setSaving(false)
     }
@@ -162,22 +190,22 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
   const saveLimits = async () => {
     if (!limits) return
     setSaving(true)
+    setServerErrors({})
+    setFormError(null)
     try {
-      const result = await api<{ appliedTo: string[] }>('/academics/credit-limits', {
+      const { appliedTo } = await api<{ appliedTo: string[] }>('/academics/credit-limits', {
         method: 'PUT',
         body: JSON.stringify(limits),
       })
-      await reload()
       setEditLimits(false)
-      setBanner({
-        tone: 'info',
-        text: `Giá trị mới áp cho học kỳ đang Chuẩn bị: ${result.appliedTo.join(', ') || 'không có'}. Học kỳ đã mở đăng ký giữ giá trị cũ.`,
-      })
+      notifySuccess(
+        appliedTo.length
+          ? `Đã lưu giới hạn tín chỉ, áp dụng cho học kỳ ${appliedTo.join(', ')}.`
+          : 'Đã lưu giới hạn tín chỉ. Chưa có học kỳ đang Chuẩn bị để áp dụng.',
+      )
+      await refreshAfterWrite(reload)
     } catch (error) {
-      setBanner({
-        tone: 'danger',
-        text: error instanceof Error ? error.message : 'Không lưu được giới hạn tín chỉ.',
-      })
+      reportFailure(error, 'limits', () => void saveLimits(), 'Chưa lưu được giới hạn tín chỉ')
     } finally {
       setSaving(false)
     }
@@ -185,7 +213,10 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
 
   const saveSlot = async () => {
     if (!term || !slotDraft) return
+    const editing = Boolean(slotDraft.id)
     setSaving(true)
+    setServerErrors({})
+    setFormError(null)
     try {
       const body = JSON.stringify({
         startAt: slotDraft.startAt,
@@ -201,36 +232,40 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
           body,
         },
       )
-      await reload()
       setSlotDraft(null)
-      setBanner({ tone: 'info', text: 'Đã lưu khung giờ đăng ký.' })
+      notifySuccess(editing ? 'Đã lưu khung giờ đăng ký.' : 'Đã thêm khung giờ đăng ký.')
+      await refreshAfterWrite(reload)
     } catch (error) {
-      setServerErrors(fieldErrorsFrom(error))
-      setBanner({
-        tone: 'danger',
-        text: error instanceof Error ? error.message : 'Không lưu được khung giờ.',
-      })
+      reportFailure(
+        error,
+        'slot',
+        () => void saveSlot(),
+        editing ? 'Chưa lưu được khung giờ' : 'Chưa thêm được khung giờ',
+      )
     } finally {
       setSaving(false)
     }
   }
 
-  const deleteSlot = async (id: number) => {
+  const deleteSlot = async (slot: SlotView) => {
     if (!term) return
+    setSaving(true)
     try {
-      await api(`/academics/terms/${term.code}/slots/${id}`, { method: 'DELETE' })
-      await reload()
-      setBanner({ tone: 'info', text: 'Đã xoá khung giờ.' })
+      await api(`/academics/terms/${term.code}/slots/${slot.id}`, { method: 'DELETE' })
+      setDeletingSlot(null)
+      notifySuccess(`Đã xoá khung giờ ${slot.name}.`)
+      await refreshAfterWrite(reload)
     } catch (error) {
-      setBanner({
-        tone: 'danger',
-        text: error instanceof Error ? error.message : 'Không xoá được khung giờ.',
-      })
+      notifyApiError(error, () => void deleteSlot(slot), `Chưa xoá được khung giờ ${slot.name}`)
+      if (!isTemporaryError(error)) setDeletingSlot(null)
+    } finally {
+      setSaving(false)
     }
   }
 
   const openSlot = (slot?: SlotView) => {
     setServerErrors({})
+    setFormError(null)
     setSlotDraft(
       slot
         ? {
@@ -256,13 +291,9 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
     setSlotDraft({ ...slotDraft, [field]: isoFromVnInput(value) })
   }
 
-  if (loadError) return <Banner tone="danger">{loadError}</Banner>
-  if (!data || !term || !draft)
-    return (
-      <Card>
-        <p className="text-sm text-muted">Đang tải học kỳ…</p>
-      </Card>
-    )
+  if (loadError) return <LoadError>{loadError}</LoadError>
+  if (!data) return <TermsSkeleton />
+  if (!term || !draft) return <Banner tone="danger">Không tìm thấy học kỳ này.</Banner>
 
   const errors = { ...(preview?.fieldErrors ?? {}), ...serverErrors }
   const invalidRanges = preview?.invalidRanges ?? []
@@ -281,8 +312,6 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
         }
       />
 
-      {banner ? <Banner tone={banner.tone}>{banner.text}</Banner> : null}
-
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -296,6 +325,7 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
           <Button
             variant="secondary"
             onClick={() => {
+              setFormError(null)
               setLimits({ ...data.creditLimits })
               setEditLimits(true)
             }}
@@ -320,6 +350,9 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
             }
           >
             <div className="space-y-4">
+              {formError?.scope === 'limits' ? (
+                <Banner tone="danger">{formError.message}</Banner>
+              ) : null}
               <p className="text-sm text-muted">
                 Giá trị mới áp cho các học kỳ đang ở Chuẩn bị:{' '}
                 {data.terms
@@ -458,6 +491,12 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
               </div>
             ) : null}
 
+            {formError?.scope === 'milestones' ? (
+              <div className="mt-4">
+                <Banner tone="danger">{formError.message}</Banner>
+              </div>
+            ) : null}
+
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Button
                 onClick={() => void saveMilestones()}
@@ -552,7 +591,7 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
                               type="button"
                               aria-label={`Xoá khung ${slot.name}`}
                               disabled={!slot.canDelete}
-                              onClick={() => void deleteSlot(slot.id)}
+                              onClick={() => setDeletingSlot(slot)}
                               className="flex size-11 items-center justify-center rounded-sm text-danger-600 hover:bg-danger-50 disabled:opacity-40"
                             >
                               <Trash2 size={16} />
@@ -583,6 +622,9 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
                 }
               >
                 <div className="space-y-4">
+                  {formError?.scope === 'slot' ? (
+                    <Banner tone="danger">{formError.message}</Banner>
+                  ) : null}
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Field label="Bắt đầu (giờ VN)">
                       <Input
@@ -635,6 +677,17 @@ export function TermsPage({ initialCode }: { initialCode?: string }) {
                   </fieldset>
                 </div>
               </Modal>
+            ) : null}
+
+            {deletingSlot ? (
+              <ConfirmDialog
+                title="Xoá khung giờ"
+                message={`Xoá khung giờ ${deletingSlot.name} (${deletingSlot.cohortIds.map(cohortCode).join(', ')}) khỏi học kỳ ${term.code}?`}
+                confirmLabel="Xoá khung giờ"
+                busy={saving}
+                onConfirm={() => void deleteSlot(deletingSlot)}
+                onCancel={() => setDeletingSlot(null)}
+              />
             ) : null}
           </Card>
         </div>

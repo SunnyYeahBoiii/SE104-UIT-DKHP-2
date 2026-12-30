@@ -1,3 +1,4 @@
+import { CourseCatalogPage } from '@/components/course-catalog'
 import { AcademicCatalog } from '@/components/academic-catalog'
 import { BankTransactionsPage } from '@/components/finance/bank-transactions-page'
 import { Bm7Page } from '@/components/finance/bm7-page'
@@ -22,7 +23,7 @@ const TITLES: Record<string, string> = {
   reconciliation: 'Đối soát',
   receipts: 'Phiếu thu',
   fees: 'Bảng phí và tham số',
-  bm7: 'Báo cáo công nợ (BM7)',
+  bm7: 'Báo cáo công nợ',
 }
 
 export default async function StaffSectionPage({
@@ -33,6 +34,7 @@ export default async function StaffSectionPage({
   const { section } = await params
   if (section === 'counter') return <CounterPage />
   if (section === 'bank') return <BankTransactionsPage />
+  if (section === 'curriculum') return <CourseCatalogPage />
   if (section === 'groups') return <AcademicCatalog />
   if (section === 'sections') return <TimetablePage />
   if (section === 'registration') return <RegistrationMonitor />

@@ -35,18 +35,18 @@ _Tránh_: học sinh, học viên, user
 
 **Mã số sinh viên** (`studentCode`):
 Mã định danh nghiệp vụ duy nhất của sinh viên (MSSV), dùng để đăng nhập và làm mã thanh toán. Không sửa được sau
-khi tạo hồ sơ; nhập sai thì xoá hồ sơ tạo lại, chỉ khi sinh viên chưa có phiếu đăng ký và chưa có dòng sổ cái.
+khi tạo hồ sơ. Hồ sơ được giữ để bảo toàn lịch sử theo ADR-0033.
 _Tránh_: student id (khi nói về khoá chính kỹ thuật)
 
 **Tài khoản sinh viên** (`StudentAccount`):
 Tài khoản đăng nhập của sinh viên, tên đăng nhập là mã số sinh viên. Hệ thống tạo cùng lúc với hồ sơ, với mật
 khẩu ban đầu ngẫu nhiên chỉ hiện một lần cho Phòng Đào tạo; sinh viên bắt buộc đổi ở lần đăng nhập đầu. Phòng Đào
-tạo **đặt lại mật khẩu** bằng cùng cơ chế đó. Xoá hồ sơ thì xoá luôn tài khoản.
+tạo **đặt lại mật khẩu** bằng cùng cơ chế đó. Hồ sơ và tài khoản được giữ theo ADR-0033.
 _Tránh_: user, người dùng (khi nói riêng về sinh viên)
 
 **Hồ sơ sinh viên** (`StudentProfile`):
 Những thông tin của sinh viên theo BM1: mã số sinh viên, họ tên, ngày sinh, giới tính, email, quê quán, khoa, ngành,
-khoá tuyển sinh, hệ đào tạo, đối tượng ưu tiên, và các môn đã học kèm kết quả. Phòng Đào tạo thêm, sửa, xoá hồ sơ trong hệ
+khoá tuyển sinh, hệ đào tạo, đối tượng ưu tiên, và các môn đã học kèm kết quả. Phòng Đào tạo thêm, sửa hồ sơ trong hệ
 thống, trừ các môn đã học: phần này là dữ liệu nền, chỉ đọc. Mã số sinh viên không sửa được. Sửa khoá, hệ hoặc đối tượng
 ưu tiên thì học phí được **tính lại**. Sinh viên có hồ sơ được coi là đang học. Quê quán được lưu để tham khảo.
 
@@ -57,10 +57,10 @@ thống, trừ các môn đã học: phần này là dữ liệu nền, chỉ đ
 Ngành đào tạo thuộc một khoa. Mỗi sinh viên theo học một ngành theo BM1.
 
 **Chương trình học** (`Curriculum`):
-Danh sách môn học của một ngành, sắp theo học kỳ đề xuất. Mỗi ngành có một chương trình chung cho mọi khoá tuyển sinh và hệ đào tạo.
+Danh sách môn học sắp theo học kỳ đề xuất, xác định bởi bộ ngành × khoá tuyển sinh × hệ đào tạo (ADR-0025). Chương trình chỉ dùng để tra cứu và lập kế hoạch mở môn, không ràng buộc đăng ký. Khi chốt danh mục môn học, hệ thống lưu một bản chỉ đọc theo học kỳ.
 
 **Quê quán**:
-Cặp tỉnh và huyện ghi trong hồ sơ sinh viên theo BM1. Thông tin huyện thuộc vùng sâu, vùng xa giúp Phòng Đào tạo đối chiếu khi xét diện ưu tiên.
+Cặp tỉnh và huyện ghi trong hồ sơ sinh viên theo BM1. Tỉnh/huyện và khoa/ngành dùng danh mục mẫu tĩnh tại `apps/api/src/students/profile-catalog.ts`, dùng chung cho seed và API. Hồ sơ lưu mã huyện và mã ngành. Thông tin huyện thuộc vùng sâu, vùng xa giúp Phòng Đào tạo đối chiếu khi xét diện ưu tiên.
 
 **Đối tượng ưu tiên** (`PriorityGroup`):
 Diện chính sách có độ ưu tiên và tỉ lệ giảm học phí riêng. Hồ sơ lưu tất cả các diện do Phòng Đào tạo chọn cho sinh viên, kể cả những diện chưa được áp dụng.
@@ -87,14 +87,14 @@ chỉ, danh mục môn học, chương trình học, thời khoá biểu và l�
 _Tránh_: PĐT (chỉ dùng khi viết tắt trong văn bản)
 
 **Phòng Tài vụ** (vai trò `FINANCE_OFFICE`):
-Bộ phận quản lý bảng phí, thu tiền tại quầy, gán giao dịch chưa khớp, xem đối soát và báo cáo công nợ (BM7).
+Bộ phận quản lý bảng phí, thu tiền tại quầy, xem và bỏ qua giao dịch chưa khớp, xem đối soát và báo cáo công nợ (BM7).
 Hạn đóng học phí do Phòng Đào tạo đặt, cùng các mốc thời gian khác của học kỳ.
 _Tránh_: phòng kế toán, PTV (chỉ dùng khi viết tắt trong văn bản)
 
 ## Đào tạo
 
 **Môn học** (`Course`):
-Đơn vị kiến thức trong danh mục của trường, có mã môn, tên, loại môn và số tiết. Mỗi môn chỉ có một loại (LT
+Đơn vị kiến thức trong danh mục của trường, có mã môn, tên, loại môn và số tín chỉ. Mỗi môn chỉ có một loại (LT
 hoặc TH). Một học phần có cả lý thuyết lẫn thực hành được tách thành hai môn.
 _Tránh_: học phần (khi nói về danh mục), subject
 
@@ -102,11 +102,13 @@ _Tránh_: học phần (khi nói về danh mục), subject
 **Lý thuyết** (`THEORY`) hoặc **Thực hành** (`PRACTICE`).
 
 **Số tiết** (`totalPeriods`):
-Tổng số tiết của môn. Với môn LT phải là bội số của 15, với môn TH phải là bội số của 30.
+Tổng số tiết của môn, do hệ thống tính từ số tín chỉ: tín chỉ × 15 với môn LT, tín chỉ × 30 với môn TH.
+Phòng Đào tạo không nhập số tiết.
 _Tránh_: nhầm với **tiết** trong lịch học (khung giờ)
 
 **Số tín chỉ** (`credits`):
-Môn học có số tín chỉ mặc định = số tiết / 15 với môn LT, số tiết / 30 với môn TH. Mỗi môn mở mang số tín chỉ
+Môn học có số tín chỉ mặc định do Phòng Đào tạo nhập, bằng số tiết / 15 với môn LT, số tiết / 30 với môn TH (QĐ2).
+Mỗi môn mở mang số tín chỉ
 của riêng học kỳ đó (lấy từ thời khoá biểu, không có thì lấy mặc định của môn; có thể bằng 0). Học phí của một
 lần học dùng tín chỉ của môn mở ở học kỳ đó, nên đổi danh mục không làm đổi lịch sử.
 Luôn là số nguyên.
@@ -197,9 +199,9 @@ Một lớp cụ thể của một môn mở, có mã lớp (ví dụ `SE104.P21
 hiển thị và lọc, không chặn đăng ký), ngôn ngữ giảng dạy và ghi chú (chỉ để hiển thị),
 sĩ số tối đa và không hoặc nhiều buổi
 học. Đây là đơn vị sinh viên đăng ký. Lớp không có buổi học (đồ án, khoá luận, thực tập, nhóm HT2) do giảng viên và
-sinh viên tự hẹn lịch, không bao giờ trùng lịch với lớp khác. Ở giai đoạn Chuẩn bị, Phòng Đào tạo thêm, sửa, xoá
+sinh viên tự hẹn lịch, không bao giờ trùng lịch với lớp khác. Ở giai đoạn Chuẩn bị, Phòng Đào tạo thêm, sửa
 lớp tự do; từ giai đoạn Đăng ký trở đi chỉ được sửa sĩ số tối đa (không thấp hơn số đã đăng ký) và điền giảng viên
-hoặc phòng còn trống, không thêm hay xoá lớp.
+hoặc phòng còn trống, không thêm lớp. Không có thao tác xoá lớp; lớp không dùng nữa thì đóng lớp.
 _Tránh_: lớp (không kèm "học phần"), class, section (trong văn bản)
 
 **Nhóm thực hành** (`PracticeSection`):
@@ -266,8 +268,15 @@ hành con đang học; huỷ nhóm thực hành thì huỷ luôn lớp LT cha. K
 huỷ rồi đăng ký lại.
 _Tránh_: rút môn, drop (khái niệm rút môn sau khi chốt không tồn tại), đổi lớp, chuyển lớp
 
-**Huỷ lớp do không đủ sĩ số**:
-Thao tác của Phòng Đào tạo sau khi kết thúc Đăng ký đầu và trước khi bắt đầu Điều chỉnh. Huỷ cả cụm LT–TH cùng các dòng đăng ký của sinh viên, theo dõi được lý do và trả chỗ. Không tự động và không mở lại.
+**Đóng lớp** (`close`):
+Thao tác của Phòng Đào tạo ngừng một lớp học phần, trước khi giai đoạn Điều chỉnh bắt đầu; dùng cả cho lớp không đủ
+sĩ số. Mọi dòng đăng ký còn hiệu lực của lớp bị huỷ kèm lý do và trả chỗ. Đóng lớp LT đóng luôn các nhóm thực hành con;
+đóng một nhóm thực hành chỉ đóng nhóm đó. Lớp đã đóng vẫn được lưu, không mở lại được.
+_Tránh_: xoá lớp, huỷ lớp (là thao tác của sinh viên trên dòng đăng ký)
+
+**Huỷ cụm lớp do không đủ sĩ số**:
+Thao tác của Phòng Đào tạo sau khi kết thúc Đăng ký đầu và trước khi bắt đầu Điều chỉnh: đóng cả cụm LT–TH dưới sĩ số
+tối thiểu trong một lần, kèm lý do bắt buộc. Kết quả là các lớp đã đóng như Đóng lớp. Không tự động và không mở lại.
 
 **Sĩ số tối thiểu** (`minEnrollment`):
 Số sinh viên khác nhau ít nhất mà một cụm LT–TH cần có, đặt ở lớp LT trước khi mở đăng ký. Khác với sĩ số tối đa
@@ -397,7 +406,7 @@ Một khoản tiền vào tài khoản của trường, được SePay báo về
 Tài khoản ngân hàng được cấu hình bằng biến môi trường của hệ thống và dùng để tạo QR, kiểm tra webhook và đối soát SePay. Phòng Tài vụ không quản lý hoặc sửa tài khoản này trong ứng dụng.
 
 **Giao dịch chưa khớp** (`UnmatchedTransaction`):
-Giao dịch ngân hàng không xác định được sinh viên và học kỳ. Chờ Phòng Tài vụ gán thủ công.
+Giao dịch ngân hàng không xác định được sinh viên và học kỳ. Phòng Tài vụ xem và bỏ qua kèm lý do, không gán cho sinh viên.
 
 **Đối soát** (`Reconciliation`):
 Việc so danh sách giao dịch ngân hàng với sổ cái để tìm chỗ lệch. Hệ thống tự chạy hằng ngày, tự ghi các giao

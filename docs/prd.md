@@ -52,7 +52,7 @@ ký học phần, Phòng Tài vụ quản lý đóng học phí.
 - **Phòng Tài vụ**
   - Khai báo đơn giá, bảng phí theo (khoá, hệ đào tạo) và tài khoản nhận học phí.
   - Mọi khoản tiền nằm trong một sổ cái chỉ ghi thêm, do hệ thống sinh theo quy tắc. Không ai ghi đè số liệu.
-  - Giao dịch SePay tự khớp theo mã thanh toán. Giao dịch không khớp vào hàng chờ gán thủ công.
+  - Giao dịch SePay tự khớp theo mã thanh toán. Giao dịch không khớp để Phòng Tài vụ xem và bỏ qua.
   - Báo cáo BM7 luôn khớp với sổ cái.
 
 **Dữ liệu nền** được nạp sẵn khi cài đặt, hệ thống chỉ đọc (HS-09, ADR-0019): hệ đào tạo, năm học và học kỳ, danh
@@ -224,11 +224,11 @@ tính và không hiển thị bảng điểm (ADR-0018).
     để sinh viên dễ tìm lớp của khoá mình.
 80. Là Phòng Đào tạo, tôi muốn được cảnh báo khi lớp trùng phòng hoặc trùng giảng viên với lớp khác nhưng vẫn nhập
     được, để tự quyết trong các trường hợp đặc biệt.
-81. Là Phòng Đào tạo, tôi muốn ở giai đoạn Chuẩn bị được thêm, sửa, xoá lớp, nhóm thực hành và buổi học tự do, để chỉnh
-    nhanh sau khi nhập tệp.
+81. Là Phòng Đào tạo, tôi muốn ở giai đoạn Chuẩn bị được thêm, sửa lớp, nhóm thực hành và buổi học tự do, để chỉnh nhanh
+    sau khi nhập tệp; và được đóng lớp trước giai đoạn Điều chỉnh, khi đó lớp tự rời khỏi phiếu của sinh viên.
 82. Là Phòng Đào tạo, tôi muốn từ giai đoạn Đăng ký trở đi chỉ sửa được sĩ số (không thấp hơn số đã đăng ký) và điền
     giảng viên hay phòng còn trống, để không làm hỏng phiếu của sinh viên đã đăng ký.
-    Ngoại lệ duy nhất là cụm LT–TH chưa đủ sĩ số tối thiểu (đặt ở giai đoạn Chuẩn bị): sau khi hết giai đoạn Đăng ký và
+    Riêng cụm LT–TH chưa đủ sĩ số tối thiểu (đặt ở giai đoạn Chuẩn bị): sau khi hết giai đoạn Đăng ký và
     trước Điều chỉnh, tôi xem danh sách và tự xác nhận huỷ kèm lý do, để không mở lớp quá ít người (LHP-02, LHP-04).
 83. Là Phòng Đào tạo, tôi muốn xem danh sách sinh viên của từng lớp (BB01) và xuất ra Excel, để gửi giảng viên và các
     phòng liên quan.
@@ -252,8 +252,8 @@ tính và không hiển thị bảng điểm (ADR-0018).
 93. Là Phòng Tài vụ, tôi muốn webhook gửi lại nhiều lần vẫn chỉ sinh một phiếu thu, để không ghi nhận tiền hai lần.
 94. Là Phòng Tài vụ, tôi muốn webhook bị từ chối nếu sai khoá API, không phải tiền vào, hoặc không đúng tài khoản nhận
     học phí, để kẻ xấu không giả được thanh toán.
-95. Là Phòng Tài vụ, tôi muốn giao dịch sai hoặc thiếu mã thanh toán vào hàng chờ, nơi tôi gán cho đúng sinh viên và
-    học kỳ hoặc đánh dấu bỏ qua, để không có khoản tiền nào bị bỏ sót.
+95. Là Phòng Tài vụ, tôi muốn giao dịch có mã đúng tự ghi vào tài khoản sinh viên, còn giao dịch sai hoặc thiếu mã
+    nằm ở mục chưa khớp để tôi kiểm tra và bỏ qua kèm lý do, để không có khoản tiền nào bị bỏ sót.
 96. Là Phòng Tài vụ, tôi muốn hệ thống đối soát hằng ngày với SePay, tự ghi bù giao dịch webhook bỏ sót và cho tôi xem
     các chỗ lệch còn lại, để sổ sách luôn khớp ngân hàng.
 97. Là Phòng Tài vụ, tôi muốn số dư có của học kỳ trước tự chuyển sang học kỳ sau, để sinh viên đóng thừa được trừ
@@ -355,9 +355,9 @@ Các module dưới đây gói nhiều quy tắc sau một giao diện hẹp. Ch
   - partial unique index một môn mỗi phiếu, không tính dòng đã huỷ.
 - Sửa sĩ số từ giai đoạn Đăng ký trở đi (LHP-02) dùng cùng khoá hàng lớp với giành chỗ, nên không hạ sĩ số xuống dưới
   số đã đăng ký được.
-- Huỷ cụm dưới sĩ số tối thiểu (ADR-0027) khoá theo cùng thứ tự: học kỳ (chia sẻ, để giai đoạn không đổi giữa chừng),
-  các phiếu, các sinh viên rồi các lớp, mỗi loại theo id tăng dần. Câu giành chỗ có thêm điều kiện lớp chưa bị huỷ, nên
-  lượt đăng ký chạy song song không giữ được chỗ trong lớp vừa huỷ.
+- Huỷ cụm dưới sĩ số tối thiểu (ADR-0027) khoá theo cùng thứ tự: học kỳ (để giai đoạn không đổi và không có lượt đăng ký chen vào),
+  các phiếu, các sinh viên rồi các lớp, mỗi loại theo id tăng dần. Thao tác này dùng chung
+  đường huỷ dòng đăng ký với Đóng lớp (ADR-0035), và các lớp của cụm trở thành lớp đã đóng.
 - Khoá chống lặp lưu trong Redis 24 giờ.
 - Transaction đăng ký có timeout 5 giây và maxWait 2 giây.
 
@@ -397,7 +397,7 @@ Các module dưới đây gói nhiều quy tắc sau một giao diện hẹp. Ch
 - Worker ghi nhận thanh toán theo số thực nhận. Phiếu thu lấy thời điểm giao dịch ngân hàng làm thời điểm đóng.
 - Trạng thái giao dịch: chờ xử lý, đã khớp, chưa khớp, bỏ qua.
 - Đối soát hằng ngày gọi API SePay, tự ghi bù giao dịch bỏ sót, lưu các chỗ lệch còn lại để Phòng Tài vụ xem.
-- **Email đóng đủ (TT-10):** mọi nơi ghi thanh toán (webhook, thu tại quầy, gán thủ công, đối soát ghi bù) kiểm tra
+- **Email đóng đủ (TT-10):** mọi nơi ghi thanh toán (webhook, thu tại quầy, đối soát ghi bù) kiểm tra
   số tiền còn lại trong cùng transaction; nếu chuyển từ > 0 về ≤ 0 thì ghi sự kiện vào outbox. Consumer gửi email tới
   địa chỉ trong hồ sơ. Lỗi giữa lúc gửi và lúc lưu trạng thái có thể gửi trùng một email; chấp nhận được.
 

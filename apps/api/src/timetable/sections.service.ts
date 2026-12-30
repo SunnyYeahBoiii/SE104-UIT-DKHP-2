@@ -1,14 +1,20 @@
+import type { Prisma } from '../generated/prisma/client'
+import { lockCatalogTerm, lockCourseCatalog, readTermCatalog } from '../academics/course-catalog'
 import { HttpException, Injectable, NotFoundException } from '@nestjs/common'
 
 import type { Actor } from '../academics/academics.service'
 import { TermPhase } from '../generated/prisma/enums'
 import { PrismaService } from '../prisma/prisma.service'
+import { RegistrationService } from '../registration/registration.service'
 import type { ImportIssue } from './timetable-parse'
 import { findClashes, type ClashItem } from './timetable-validate'
 import {
+  assertClosable,
   assertCreditsPreparation,
+  assertOpen,
   assertPreparation,
   assertReachableMinimum,
+  canClose,
   datesFromWeeks,
   parseSectionInput,
   phaseFieldErrors,
@@ -24,7 +30,13 @@ type ReferenceRows = {
   offerings: { id: number; courseId: number; courseCode: string; credits: number }[]
   courseById: Map<
     number,
-    { code: string; name: string; type: string; companionTheoryCourseId: number | null }
+    {
+      code: string
+      name: string
+      type: string
+      credits: number
+      companionTheoryCourseId: number | null
+    }
   >
   companionByCourseId: Map<number, number>
   systems: Map<string, number>
@@ -66,7 +78,6 @@ export type EditorSection = {
   capacity: number
   minEnrollment: number | null
   enrolledCount: number
-  cancelledAt: string | null
   cancellationReason: string | null
   reservedAdmissionYear: number | null
   language: string | null
@@ -78,6 +89,7 @@ export type EditorSection = {
   practiceGroupCount: number
   hasWarning: boolean
   canEdit: boolean
+  closedAt: string | null
 }
 
 function fail(code: string, message: string, status = 400, fieldErrors: FieldErrors = {}): never {
@@ -87,10 +99,13 @@ function fail(code: string, message: string, status = 400, fieldErrors: FieldErr
 /** QĐ11.6–11.10 / LHP-01–02: edits to sections, groups, meetings and offering credits. */
 @Injectable()
 export class SectionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly registration: RegistrationService,
+  ) {}
 
-  private async term(code: string): Promise<TermRow> {
-    const term = await this.prisma.term.findUnique({
+  private async term(code: string, db: Prisma.TransactionClient = this.prisma): Promise<TermRow> {
+    const term = await db.term.findUnique({
       where: { termCode: code },
       select: { id: true, termCode: true, phase: true, startDate: true },
     })
@@ -99,30 +114,33 @@ export class SectionsService {
     return term
   }
 
-  private async references(termId: number): Promise<ReferenceRows> {
-    const [offerings, courses, systems, lecturers, rooms, cohorts, sections] = await Promise.all([
-      this.prisma.offeredCourse.findMany({
+  private async lockedTerm(tx: Prisma.TransactionClient, code: string) {
+    await lockCourseCatalog(tx)
+    const { id } = await this.term(code, tx)
+    await lockCatalogTerm(tx, id)
+    return this.term(code, tx)
+  }
+
+  private async references(
+    termId: number,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<ReferenceRows> {
+    const [offerings, catalog, systems, lecturers, rooms, cohorts, sections] = await Promise.all([
+      db.offeredCourse.findMany({
         where: { termId },
-        select: { id: true, courseId: true, credits: true, course: { select: { code: true } } },
+        select: { id: true, courseId: true, credits: true },
       }),
-      this.prisma.course.findMany({
-        select: {
-          id: true,
-          code: true,
-          name: true,
-          type: true,
-          companionTheoryCourseId: true,
-        },
-      }),
-      this.prisma.trainingSystem.findMany({ select: { id: true, code: true } }),
-      this.prisma.lecturer.findMany({ select: { id: true, lecturerCode: true, fullName: true } }),
-      this.prisma.room.findMany({ select: { code: true } }),
-      this.prisma.cohort.findMany({
+      readTermCatalog(db, termId),
+      db.trainingSystem.findMany({ select: { id: true, code: true } }),
+      db.lecturer.findMany({ select: { id: true, lecturerCode: true, fullName: true } }),
+      db.room.findMany({ select: { code: true } }),
+      db.cohort.findMany({
         select: { admissionYear: true },
         orderBy: { admissionYear: 'asc' },
       }),
-      this.prisma.courseSection.findMany({
-        where: { offeredCourse: { termId } },
+      // Only used to find the LT class a group belongs to; a closed one takes no new groups.
+      db.courseSection.findMany({
+        where: { offeredCourse: { termId }, closedAt: null },
         select: {
           id: true,
           code: true,
@@ -132,6 +150,7 @@ export class SectionsService {
         },
       }),
     ])
+    const { courses } = catalog.data
     const courseById = new Map(courses.map((course) => [course.id, course]))
     const companionByCourseId = new Map<number, number>()
     for (const course of courses) {
@@ -142,7 +161,7 @@ export class SectionsService {
       offerings: offerings.map((offering) => ({
         id: offering.id,
         courseId: offering.courseId,
-        courseCode: offering.course.code,
+        courseCode: catalog.course(offering.courseId).code,
         credits: offering.credits,
       })),
       courseById,
@@ -163,7 +182,7 @@ export class SectionsService {
   /** Clashes come from every class still running and stay non-blocking (QĐ11.10/QĐ12.4). */
   private async clashWarnings(termId: number): Promise<ClashWarning[]> {
     const meetings = await this.prisma.meeting.findMany({
-      where: { section: { cancelledAt: null, offeredCourse: { termId } } },
+      where: { section: { offeredCourse: { termId }, closedAt: null } },
       select: {
         id: true,
         dayOfWeek: true,
@@ -210,21 +229,21 @@ export class SectionsService {
       this.prisma.courseSection.findMany({
         where: { offeredCourse: { termId: term.id } },
         include: {
-          offeredCourse: { include: { course: true } },
+          offeredCourse: true,
           trainingSystem: true,
           lecturer: true,
           parentSection: { select: { code: true, practiceMode: true } },
           meetings: { orderBy: { id: 'asc' } },
-          _count: { select: { practiceSections: true } },
+          _count: { select: { practiceSections: { where: { closedAt: null } } } },
         },
         orderBy: { code: 'asc' },
       }),
       this.prisma.offeredCourse.findMany({
         where: { termId: term.id },
-        include: { course: true, sections: { select: { id: true, capacity: true } } },
-        orderBy: { course: { code: 'asc' } },
+        include: { sections: { where: { closedAt: null }, select: { id: true } } },
       }),
     ])
+    const openSections = sections.filter((section) => !section.closedAt)
     const systemCodes = new Map([...refs.systems].map(([code, id]) => [id, code]))
     const views: EditorSection[] = sections.map((section) => {
       const meetings: EditorMeeting[] = section.meetings.map((meeting) => {
@@ -243,15 +262,14 @@ export class SectionsService {
       return {
         id: section.id,
         code: section.code,
-        courseCode: section.offeredCourse.course.code,
-        courseName: section.offeredCourse.course.name,
+        courseCode: refs.courseById.get(section.offeredCourse.courseId)!.code,
+        courseName: refs.courseById.get(section.offeredCourse.courseId)!.name,
         systemCode: systemCodes.get(section.trainingSystemId) ?? '',
         lecturerCode: section.lecturer?.lecturerCode ?? null,
         lecturerName: section.lecturer?.fullName ?? null,
         capacity: section.capacity,
         minEnrollment: section.minEnrollment,
         enrolledCount: section.enrolledCount,
-        cancelledAt: section.cancelledAt?.toISOString() ?? null,
         cancellationReason: section.cancellationReason,
         reservedAdmissionYear: section.reservedAdmissionYear,
         language: section.language,
@@ -262,7 +280,8 @@ export class SectionsService {
         meetings,
         practiceGroupCount: section._count.practiceSections,
         hasWarning: meetings.some((meeting) => meeting.warnings.length > 0),
-        canEdit: term.phase === TermPhase.PREPARATION,
+        canEdit: term.phase === TermPhase.PREPARATION && !section.closedAt,
+        closedAt: section.closedAt?.toISOString() ?? null,
       }
     })
     return {
@@ -271,21 +290,27 @@ export class SectionsService {
         phase: term.phase,
         startDate: term.startDate.toISOString().slice(0, 10),
         canEdit: term.phase === TermPhase.PREPARATION,
+        canClose: canClose(term.phase),
         reason:
           term.phase === TermPhase.PREPARATION
             ? null
             : 'Từ giai đoạn Đăng ký chỉ sửa được sĩ số và điền giảng viên, phòng còn trống.',
       },
       options: {
-        offerings: offerings.map((offering) => ({
-          id: offering.id,
-          code: offering.course.code,
-          name: offering.course.name,
-          type: offering.course.type,
-          credits: offering.credits,
-          defaultCredits: offering.course.credits,
-          sectionCount: offering.sections.length,
-        })),
+        offerings: offerings
+          .map((offering) => {
+            const course = refs.courseById.get(offering.courseId)!
+            return {
+              id: offering.id,
+              code: course.code,
+              name: course.name,
+              type: course.type,
+              credits: offering.credits,
+              defaultCredits: course.credits,
+              sectionCount: offering.sections.length,
+            }
+          })
+          .sort((left, right) => left.code.localeCompare(right.code)),
         lecturers: [...refs.lecturers].map(([code, lecturer]) => ({
           code,
           fullName: lecturer.fullName,
@@ -298,9 +323,9 @@ export class SectionsService {
       warnings: allWarnings,
       counts: {
         offeredCourses: offerings.length,
-        sections: sections.length,
-        practiceGroups: sections.filter((section) => section.parentSectionId !== null).length,
-        meetings: sections.reduce((sum, section) => sum + section.meetings.length, 0),
+        sections: openSections.length,
+        practiceGroups: openSections.filter((section) => section.parentSectionId !== null).length,
+        meetings: openSections.reduce((sum, section) => sum + section.meetings.length, 0),
       },
     }
   }
@@ -313,6 +338,8 @@ export class SectionsService {
     const errors: FieldErrors = {}
     const offering = refs.offerings.find((item) => item.courseCode === input.courseCode)
     if (!offering) errors.courseCode = 'Môn mở không tồn tại trong học kỳ này.'
+    else if (refs.courseById.get(offering.courseId)?.companionTheoryCourseId && !input.parentCode)
+      errors.parentCode = 'Chọn lớp LT cha cho môn TH đi kèm.'
     const systemId = refs.systems.get(input.systemCode)
     if (!systemId) errors.systemCode = 'Hệ đào tạo không có trong danh mục.'
     const lecturerCode = input.lecturerCode?.toUpperCase() ?? null
@@ -343,7 +370,6 @@ export class SectionsService {
       note: string | null
       practiceMode: string | null
       enrolledCount: number
-      offeredCourse: { course: { code: string } }
       trainingSystem: { code: string }
       lecturer: { lecturerCode: string } | null
       parentSection: { code: string; practiceMode: string | null } | null
@@ -356,10 +382,11 @@ export class SectionsService {
       }[]
     },
     termStart: Date,
+    courseCode: string,
   ): SectionSnapshot & { enrolledCount: number } {
     return {
       code: section.code,
-      courseCode: section.offeredCourse.course.code,
+      courseCode,
       systemCode: section.trainingSystem.code,
       lecturerCode: section.lecturer?.lecturerCode ?? null,
       capacity: section.capacity,
@@ -388,15 +415,15 @@ export class SectionsService {
     }
   }
 
-  private async section(sectionId: number, termId: number) {
-    const row = await this.prisma.courseSection.findFirst({
+  private async section(sectionId: number, termId: number, db: Prisma.TransactionClient) {
+    const row = await db.courseSection.findFirst({
       where: { id: sectionId, offeredCourse: { termId } },
       include: {
-        offeredCourse: { include: { course: true } },
+        offeredCourse: true,
         trainingSystem: true,
         lecturer: true,
         parentSection: true,
-        practiceSections: { select: { id: true } },
+        practiceSections: { select: { id: true, code: true, closedAt: true } },
         meetings: { orderBy: { id: 'asc' } },
       },
     })
@@ -407,14 +434,14 @@ export class SectionsService {
   async create(code: string, body: unknown, actor: Actor) {
     return this.prisma.$transaction(
       async (tx) => {
-        const term = await this.term(code)
+        const term = await this.lockedTerm(tx, code)
         assertPreparation(term.phase, 'thêm lớp học phần')
         const rooms = new Set(
           (await tx.room.findMany({ select: { code: true } })).map((r) => r.code),
         )
         const input = parseSectionInput(body, term.startDate, (room) => rooms.has(room))
         assertReachableMinimum(input)
-        const refs = await this.references(term.id)
+        const refs = await this.references(term.id, tx)
         const parent = input.parentCode
           ? refs.sections.find(
               (section) => section.code === input.parentCode && section.parentSectionId === null,
@@ -505,17 +532,20 @@ export class SectionsService {
   async update(code: string, sectionId: number, body: unknown, actor: Actor) {
     return this.prisma.$transaction(
       async (tx) => {
-        const term = await this.term(code)
-        const current = await this.section(sectionId, term.id)
-        if (current.cancelledAt)
-          fail('SECTION_CANCELLED', `Lớp ${current.code} đã bị huỷ, không sửa được.`, 409)
+        const term = await this.lockedTerm(tx, code)
+        const current = await this.section(sectionId, term.id, tx)
+        assertOpen(current)
         const rooms = new Set(
           (await tx.room.findMany({ select: { code: true } })).map((r) => r.code),
         )
         const input = parseSectionInput(body, term.startDate, (room) => rooms.has(room))
-        const snapshot = this.snapshot(current, term.startDate)
+        const refs = await this.references(term.id, tx)
+        const snapshot = this.snapshot(
+          current,
+          term.startDate,
+          refs.courseById.get(current.offeredCourse.courseId)!.code,
+        )
         phaseFieldErrors(term.phase, snapshot, input, current.enrolledCount)
-        const refs = await this.references(term.id)
         const parent = input.parentCode
           ? refs.sections.find(
               (section) => section.code === input.parentCode && section.parentSectionId === null,
@@ -610,50 +640,38 @@ export class SectionsService {
     )
   }
 
-  /** ADR-0002: deleting a parent removes its groups; deleting a group removes its parent and siblings. */
-  async remove(code: string, sectionId: number, actor: Actor) {
+  /**
+   * ADR-0035: closes a class and drops it from every registration form. Closing an LT class closes its
+   * groups; closing one group leaves the LT class open, but its students lose both halves (DK-11).
+   */
+  async close(code: string, sectionId: number, actor: Actor) {
     return this.prisma.$transaction(
       async (tx) => {
-        const term = await this.term(code)
-        assertPreparation(term.phase, 'xoá lớp học phần')
-        const current = await this.section(sectionId, term.id)
-        const ids = new Set<number>([current.id, ...current.practiceSections.map((row) => row.id)])
-        if (current.parentSectionId) {
-          const siblings = await tx.courseSection.findMany({
-            where: { parentSectionId: current.parentSectionId },
-            select: { id: true },
-          })
-          ids.add(current.parentSectionId)
-          for (const sibling of siblings) ids.add(sibling.id)
-        }
-        const withEnrollments = await tx.courseSection.findMany({
-          where: { id: { in: [...ids] }, enrolledCount: { gt: 0 } },
-          select: { code: true },
-        })
-        if (withEnrollments.length > 0)
-          fail(
-            'SECTION_HAS_ENROLLMENTS',
-            `Không xoá lớp đã có sinh viên đăng ký: ${withEnrollments.map((row) => row.code).join(', ')}.`,
-            409,
-          )
-        await tx.courseSection.updateMany({
-          where: { id: { in: [...ids] } },
-          data: { parentSectionId: null },
-        })
-        await tx.meeting.deleteMany({ where: { sectionId: { in: [...ids] } } })
-        await tx.courseSection.deleteMany({ where: { id: { in: [...ids] } } })
+        const term = await this.lockedTerm(tx, code)
+        assertClosable(term.phase)
+        const current = await this.section(sectionId, term.id, tx)
+        assertOpen(current)
+        const closing = [current, ...current.practiceSections.filter((group) => !group.closedAt)]
+        const ids = closing.map((section) => section.id)
+        const codes = closing.map((section) => section.code)
+        const { at, cancelledIds, studentIds } = await this.registration.cancelForClosedSections(
+          tx,
+          ids,
+          `Phòng Đào tạo đã đóng lớp ${current.code}`,
+        )
+        await tx.courseSection.updateMany({ where: { id: { in: ids } }, data: { closedAt: at } })
         await tx.auditLog.create({
           data: {
             actorId: actor.userId,
-            action: 'section.delete',
+            action: 'section.close',
             entityType: 'CourseSection',
             entityId: String(current.id),
-            payload: { codes: [...ids], deleted: [...ids].length },
+            payload: { codes, phase: term.phase, cancelledEnrollmentIds: cancelledIds, studentIds },
             requestId: actor.requestId,
             ip: actor.ip,
           },
         })
-        return { deleted: [...ids].length }
+        return { closed: codes, students: studentIds.length }
       },
       { timeout: 30_000, maxWait: 15_000 },
     )
@@ -663,7 +681,7 @@ export class SectionsService {
   async updateCredits(code: string, offeringId: number, body: unknown, actor: Actor) {
     return this.prisma.$transaction(
       async (tx) => {
-        const term = await this.term(code)
+        const term = await this.lockedTerm(tx, code)
         assertCreditsPreparation(term.phase)
         const value = (body as { credits?: unknown } | null)?.credits
         if (typeof value !== 'number' || !Number.isInteger(value) || value < 0)

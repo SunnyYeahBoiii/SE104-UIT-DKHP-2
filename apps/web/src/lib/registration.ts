@@ -75,6 +75,7 @@ export type Form = {
 }
 
 export type RegistrationOverview = {
+  tuitionPreview: { netAmount: number | null } | null
   now: string
   term: { code: string; name: string; phase: string } | null
   permission: Permission

@@ -10,7 +10,6 @@ import type { AddressInfo } from 'node:net'
 import { randomUUID } from 'node:crypto'
 
 import { AppModule } from '../src/app.module'
-import { ReceivingAccountService } from '../src/finance/receiving-account.service'
 import { PrismaService } from '../src/prisma/prisma.service'
 
 const PASSWORD = 'Dkhp@2026'
@@ -25,7 +24,6 @@ type Settings = {
     cohortId: number
     cohortCode: string
     trainingSystemCode: string
-    baseTuition: number
     theoryCreditRate: number
     practiceCreditRate: number
     studentCount: number
@@ -36,7 +34,6 @@ type Settings = {
     trainingSystemCode: string
     studentCount: number
   }[]
-  receivingAccount: { gateway: string; accountNumber: string; accountName: string }
   tuitionDeadlines: { id: number; termCode: string; tuitionDeadline: string }[]
   history: { id: number; action: string; actorName: string | null }[]
 }
@@ -44,7 +41,6 @@ type Settings = {
 describe('finance settings (integration: Postgres + Redis)', () => {
   let app: INestApplication
   let prisma: PrismaService
-  let accounts: ReceivingAccountService
   let baseUrl: string
   let cookie: string
   let csrf: string
@@ -54,7 +50,6 @@ describe('finance settings (integration: Postgres + Redis)', () => {
   const cohortIds: number[] = []
   const feeIds: number[] = []
   const originalDefaults: Record<string, unknown> = {}
-  let originalAccount: { gateway: string; accountNumber: string; accountName: string }
 
   const key = () => `${suffix}${++sequence}`
 
@@ -67,7 +62,6 @@ describe('finance settings (integration: Postgres + Redis)', () => {
     const address = (app.getHttpServer() as { address(): AddressInfo | null }).address()
     baseUrl = `http://127.0.0.1:${address?.port ?? 3001}/api`
     prisma = app.get(PrismaService)
-    accounts = app.get(ReceivingAccountService)
 
     const login = await fetch(`${baseUrl}/auth/login`, {
       method: 'POST',
@@ -86,7 +80,6 @@ describe('finance settings (integration: Postgres + Redis)', () => {
       where: { key: { in: [THEORY_KEY, PRACTICE_KEY] } },
     }))
       originalDefaults[parameter.key] = parameter.value
-    originalAccount = await accounts.current()
   })
 
   afterAll(async () => {
@@ -96,10 +89,6 @@ describe('finance settings (integration: Postgres + Redis)', () => {
         data: { value: value as never },
       })
     }
-    await prisma.systemParameter.update({
-      where: { key: 'payment.bankAccount' },
-      data: { value: originalAccount as never },
-    })
     if (feeIds.length) await prisma.feeSchedule.deleteMany({ where: { id: { in: feeIds } } })
     if (cohortIds.length) await prisma.cohort.deleteMany({ where: { id: { in: cohortIds } } })
     await app.close()
@@ -141,7 +130,6 @@ describe('finance settings (integration: Postgres + Redis)', () => {
   const createSchedule = async (
     cohortId: number,
     trainingSystemId: number,
-    baseTuition: number,
     theoryCreditRate: number,
     practiceCreditRate: number,
   ) => {
@@ -151,7 +139,6 @@ describe('finance settings (integration: Postgres + Redis)', () => {
       {
         cohortId,
         trainingSystemId,
-        baseTuition,
         theoryCreditRate,
         practiceCreditRate,
       },
@@ -166,6 +153,7 @@ describe('finance settings (integration: Postgres + Redis)', () => {
 
   it('NFR-08/HP-01: finance mutations require a CSRF token matching the session cookie', async () => {
     const body = { theoryCreditRate: 27_000, practiceCreditRate: 37_000 }
+    expect((await send('POST', '/finance/terms/1/lock-fees', {})).status).toBe(403)
     const missing = await send('PATCH', '/finance/settings/credit-rates', body)
     expect(missing.status).toBe(403)
     expect(((await missing.json()) as ApiError).code).toBe('CSRF_REQUIRED')
@@ -189,14 +177,14 @@ describe('finance settings (integration: Postgres + Redis)', () => {
   it('HP-01: a duplicate (cohort, training system) pair is rejected by the database constraint', async () => {
     const cohort = await makeCohort()
     const cqui = await system('CQUI')
-    const created = await createSchedule(cohort.id, cqui.id, 15_000_000, 27_000, 37_000)
+    const created = await createSchedule(cohort.id, cqui.id, 27_000, 37_000)
     expect(created.status).toBe(201)
 
-    const duplicate = await createSchedule(cohort.id, cqui.id, 16_000_000, 27_000, 37_000)
+    const duplicate = await createSchedule(cohort.id, cqui.id, 27_000, 37_000)
     expect(duplicate.status).toBe(409)
     expect(((await duplicate.json()) as ApiError).code).toBe('FEE_SCHEDULE_EXISTS')
 
-    const fraction = await createSchedule(cohort.id, cqui.id, 15_000_000.5, 27_000, 37_000)
+    const fraction = await createSchedule(cohort.id, cqui.id, 27_000.5, 37_000)
     expect(fraction.status).toBe(400)
     expect(((await fraction.json()) as ApiError).code).toBe('INVALID_MONEY')
   })
@@ -207,7 +195,7 @@ describe('finance settings (integration: Postgres + Redis)', () => {
     const first = await makeCohort()
     const second = await makeCohort()
     const cqui = await system('CQUI')
-    expect((await createSchedule(first.id, cqui.id, 15_000_000, 27_000, 37_000)).status).toBe(201)
+    expect((await createSchedule(first.id, cqui.id, 27_000, 37_000)).status).toBe(201)
 
     const posted = await prisma.ledgerEntry.findFirstOrThrow({
       where: { type: 'BASE_TUITION', student: { cohort: { code: 'K19' } } },
@@ -235,7 +223,7 @@ describe('finance settings (integration: Postgres + Redis)', () => {
       const prefill = await createSchedule(
         second.id,
         cqui.id,
-        15_500_000,
+
         afterDefaults.defaults.theoryCreditRate,
         afterDefaults.defaults.practiceCreditRate,
       )
@@ -250,7 +238,6 @@ describe('finance settings (integration: Postgres + Redis)', () => {
         {
           cohortId: first.id,
           trainingSystemId: cqui.id,
-          baseTuition: 99_999_999,
           theoryCreditRate: 1,
           practiceCreditRate: 1,
         },
@@ -290,36 +277,15 @@ describe('finance settings (integration: Postgres + Redis)', () => {
     ).toBe(false)
   })
 
-  it('TT-03/TT-04: the receiving account change is immediately visible to QR and webhook checks', async () => {
-    const before = (await settings()).receivingAccount
-    const changed = {
-      gateway: ' Vietcombank ',
-      accountNumber: '1234567890',
-      accountName: 'truong dai hoc cong nghe',
-    }
-    const response = await send('PATCH', '/finance/receiving-account', changed, { withCsrf: true })
-    expect(response.status).toBe(200)
-
-    try {
-      expect((await settings()).receivingAccount.accountNumber).toBe('1234567890')
-      const live = await accounts.current()
-      expect(live.accountNumber).toBe('1234567890')
-      expect(live.gateway).toBe('Vietcombank')
-      expect(await accounts.accepts('1234567890')).toBe(true)
-      expect(await accounts.accepts(before.accountNumber)).toBe(false)
-
-      const badAccount = await send(
-        'PATCH',
-        '/finance/receiving-account',
-        { ...changed, accountNumber: '12a456' },
-        { withCsrf: true },
-      )
-      expect(badAccount.status).toBe(400)
-      expect(((await badAccount.json()) as ApiError).code).toBe('INVALID_BANK_ACCOUNT')
-    } finally {
-      const restored = await send('PATCH', '/finance/receiving-account', before, { withCsrf: true })
-      expect(restored.status).toBe(200)
-    }
+  it('ADR-0023: the receiving account is neither returned nor editable here', async () => {
+    expect(await settings()).not.toHaveProperty('receivingAccount')
+    const response = await send(
+      'PATCH',
+      '/finance/receiving-account',
+      { gateway: 'MBBank', accountNumber: '1234567890', accountName: 'UIT' },
+      { withCsrf: true },
+    )
+    expect(response.status).toBe(404)
   })
 
   it('NFR-08/HP-08: change history comes from the audit log and deadlines stay read-only', async () => {
@@ -328,7 +294,6 @@ describe('finance settings (integration: Postgres + Redis)', () => {
       'DEFAULT_CREDIT_RATE_UPDATE',
       'FEE_SCHEDULE_CREATE',
       'FEE_SCHEDULE_UPDATE',
-      'RECEIVING_ACCOUNT_UPDATE',
     ])
       expect(result.history.some((item) => item.action === action)).toBe(true)
     expect(result.history.some((item) => item.actorName === 'Ngô Thị Lan')).toBe(true)
@@ -354,6 +319,11 @@ describe('finance settings (integration: Postgres + Redis)', () => {
       body: JSON.stringify({ username: '24520001', password: PASSWORD }),
     })
     const studentCookie = (login.headers.get('set-cookie') ?? '').split(/,\s*/)[0]!.split(';')[0]!
+    const lock = await fetch(`${baseUrl}/finance/terms/1/lock-fees`, {
+      method: 'POST',
+      headers: { cookie: studentCookie },
+    })
+    expect(lock.status).toBe(403)
     const denied = await fetch(`${baseUrl}/finance/settings`, {
       headers: { cookie: studentCookie },
     })

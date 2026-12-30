@@ -12,8 +12,6 @@ export type MonitorSection = {
   capacity: number
   enrolledCount: number
   fillPercent: number
-  cancelledAt: string | null
-  cancellationReason: string | null
 }
 
 export type MonitorResponse = {
@@ -48,7 +46,7 @@ export type ClusterCancellation = {
   sectionCodes: string[]
   students: number
   cancelledEnrollments: number
-  cancelledAt: string
+  closedAt: string
   reason: string
 }
 
@@ -128,7 +126,7 @@ export type OverviewResponse = {
 
 export type MonitorFilter = 'all' | 'full' | 'nearFull' | 'small'
 
-/** C.4.8 filters: the four named chips plus two column selects. Size chips skip cancelled classes. */
+/** C.4.8 filters: the four named chips plus two column selects, all over one polled read. */
 export function filterSections(
   sections: MonitorSection[],
   filter: MonitorFilter,
@@ -138,7 +136,6 @@ export function filterSections(
   return sections.filter((section) => {
     if (courseCode && section.courseCode !== courseCode) return false
     if (systemCode && section.systemCode !== systemCode) return false
-    if (filter !== 'all' && section.cancelledAt !== null) return false
     if (filter === 'full') return section.capacity > 0 && section.enrolledCount >= section.capacity
     if (filter === 'nearFull') return section.fillPercent >= 90
     if (filter === 'small') return section.enrolledCount < 10

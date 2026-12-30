@@ -40,6 +40,12 @@ export function csrfToken(): string {
   return entry ? decodeURIComponent(entry.slice('dkhp_csrf='.length)) : ''
 }
 
+const NETWORK_MESSAGE = 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'
+
+/**
+ * Transport only: it never shows a toast or dialog. The caller knows what the user was doing, so the
+ * caller reports the outcome, exactly once, through `lib/notifications` (ADR-0032).
+ */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? 'GET').toUpperCase()
   const headers: Record<string, string> = {
@@ -50,16 +56,36 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     const token = csrfToken()
     if (token) headers['x-csrf-token'] = token
   }
-  const response = await fetch(`/api${path}`, {
-    ...init,
-    headers,
-  })
+  let response: Response
+  try {
+    response = await fetch(`/api${path}`, { ...init, headers })
+  } catch (error) {
+    // Browsers reject with an English TypeError ("Failed to fetch") that must never reach the UI.
+    if (error instanceof TypeError) throw new ApiError(0, 'NETWORK_ERROR', NETWORK_MESSAGE)
+    throw error
+  }
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
   if (!response.ok) {
+    if (typeof window !== 'undefined' && path !== '/auth/login' && path !== '/auth/logout') {
+      if (response.status === 401 && location.pathname !== '/login') {
+        location.replace(withReturnTo('/login?reason=expired', location.pathname + location.search))
+      } else if (
+        response.status === 403 &&
+        ['FORBIDDEN', 'ROLE_SWITCH_REQUIRED'].includes(String(body.code)) &&
+        !['/staff', '/student'].includes(location.pathname)
+      ) {
+        location.replace('/')
+      }
+    }
     throw new ApiError(
       response.status,
       String(body.code ?? 'UNKNOWN'),
-      String(body.message ?? 'Đã xảy ra lỗi. Vui lòng thử lại.'),
+      String(
+        body.message ??
+          ([408, 502, 503, 504].includes(response.status)
+            ? NETWORK_MESSAGE
+            : 'Đã xảy ra lỗi. Vui lòng thử lại.'),
+      ),
       body,
     )
   }
@@ -68,7 +94,9 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
 export function withReturnTo(path: string, returnTo: string): string {
   const safe = safeReturnTo(returnTo)
-  return safe ? `${path}?returnTo=${encodeURIComponent(safe)}` : path
+  return safe
+    ? `${path}${path.includes('?') ? '&' : '?'}returnTo=${encodeURIComponent(safe)}`
+    : path
 }
 
 /** Only same-origin application paths may be used after authentication. */

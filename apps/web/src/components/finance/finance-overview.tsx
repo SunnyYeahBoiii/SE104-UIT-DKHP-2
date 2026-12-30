@@ -4,7 +4,9 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 import { TodoList } from '@/components/todo-list'
-import { Banner, Card, fieldClass, PageHeader, StatCard, StatGrid } from '@/components/ui'
+import { FinanceOverviewBody } from '@/components/skeletons/staff'
+import { CustomDropdown } from '@/components/dropdown'
+import { Card, LoadError, PageHeader, StatCard, StatGrid } from '@/components/ui'
 import { api } from '@/lib/auth'
 import { EMPTY_FILTERS, type FinanceFilters, type FinanceOverview } from '@/lib/finance'
 import { money } from '@/lib/tuition'
@@ -44,21 +46,27 @@ export function FinanceOverview() {
       <PageHeader
         title="Tổng quan thu học phí"
         actions={
-          <select
+          <CustomDropdown
             aria-label="Chọn học kỳ tổng quan"
             value={termCode}
-            onChange={(event) => setTermCode(event.target.value)}
-            className={`${fieldClass} md:w-72`}
+            onValueChange={(value) => {
+              setTermCode(value)
+              setOverview(null)
+              setError('')
+            }}
+            className="md:w-72"
           >
+            {filters.terms.length === 0 ? <option value={termCode}>Học kỳ hiện tại</option> : null}
             {filters.terms.map((term) => (
               <option key={term.code} value={term.code}>
                 {term.name} · {term.code}
               </option>
             ))}
-          </select>
+          </CustomDropdown>
         }
       />
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? <LoadError>{error}</LoadError> : null}
+      {!overview && !error ? <FinanceOverviewBody /> : null}
       {overview && stats ? (
         <>
           <StatGrid label="Tình hình thu">
@@ -183,7 +191,7 @@ export function FinanceOverview() {
                   className="inline-flex min-h-11 items-center font-medium text-brand-700 underline"
                   href={`/staff/bm7?termCode=${overview.term.code}`}
                 >
-                  Xem BM7
+                  Xem báo cáo công nợ
                 </Link>
               </p>
             </TodoList>

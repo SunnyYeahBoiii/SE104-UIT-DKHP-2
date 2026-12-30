@@ -1,6 +1,7 @@
 import { HttpException, Injectable, Logger } from '@nestjs/common'
 
 import { Clock } from '../academics/clock'
+import { readTermCatalog, type CourseCatalog } from '../academics/course-catalog'
 import {
   formatVnDateTime,
   termPhase,
@@ -13,16 +14,15 @@ import {
   EnrollmentStatus,
   Prisma,
   type AcademicYear,
-  type Course,
   type CourseSection,
   type Enrollment,
   type RegistrationForm,
   type RegistrationSlot,
   type RegistrationSlotCohort,
   type Term,
-  TermType,
 } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { lockedRates, quote } from '../tuition/credit-pricing'
 import { findScheduleClash, type ScheduleClash } from './clash'
 import { TuitionService } from '../tuition/tuition.service'
 import { RegistrationIdempotency } from './idempotency'
@@ -141,6 +141,7 @@ export type StudentTimetableView = {
 }
 
 export type FormRowView = {
+  courseType: CourseType
   id: number
   sectionId: number
   sectionCode: string
@@ -175,11 +176,16 @@ export type RegistrationResult = {
   exit?: string
 }
 
+/** ADR-0035: a closed group no longer counts as one the student could pick. */
+const openGroupCount = {
+  select: { practiceSections: { where: { closedAt: null } } },
+} satisfies Prisma.CourseSectionCountOutputTypeDefaultArgs
+
 const registrationSectionInclude = {
-  offeredCourse: { include: { course: { include: { practiceCourse: { select: { id: true } } } } } },
+  offeredCourse: true,
   trainingSystem: true,
   meetings: true,
-  _count: { select: { practiceSections: true } },
+  _count: openGroupCount,
 } satisfies Prisma.CourseSectionInclude
 
 type RegistrationSection = Prisma.CourseSectionGetPayload<{
@@ -188,20 +194,19 @@ type RegistrationSection = Prisma.CourseSectionGetPayload<{
 
 type PairingSection = {
   parentSectionId: number | null
-  offeredCourse: {
-    course: { companionTheoryCourseId: number | null; practiceCourse: { id: number } | null }
-  }
+  offeredCourse: { courseId: number }
   _count: { practiceSections: number }
 }
 
 /** DK-11: one definition of "this LT needs a group", shared by the read model and the write path. */
-const requiresPractice = (section: PairingSection): boolean =>
+const requiresPractice = (section: PairingSection, catalog: CourseCatalog): boolean =>
   section.parentSectionId === null &&
-  (section._count.practiceSections > 0 || section.offeredCourse.course.practiceCourse !== null)
+  (section._count.practiceSections > 0 || catalog.hasPracticeCourse(section.offeredCourse.courseId))
 
 /** A group of a companion TH course that was never linked to an LT class. */
-const isUnlinkedPractice = (section: PairingSection): boolean =>
-  section.parentSectionId === null && section.offeredCourse.course.companionTheoryCourseId !== null
+const isUnlinkedPractice = (section: PairingSection, catalog: CourseCatalog): boolean =>
+  section.parentSectionId === null &&
+  catalog.course(section.offeredCourse.courseId).companionTheoryCourseId !== null
 
 /** A section that passed every rule before DK-09 and is waiting for its seat. */
 type CheckedSection = {
@@ -209,28 +214,30 @@ type CheckedSection = {
   attemptType: AttemptType
   conditional: boolean
   rate: bigint
-  surcharge: bigint
 }
 
 function practiceSelectionIssue(
   parentId: number,
   sectionIds: number[],
   sections: Map<number, RegistrationSection>,
+  catalog: CourseCatalog,
 ) {
   const parent = sections.get(parentId)
   if (!parent) return sectionIds[0] === parentId ? undefined : 'missingTheory'
-  if (parent.parentSectionId !== null || isUnlinkedPractice(parent)) return 'missingTheory'
+  if (parent.parentSectionId !== null || isUnlinkedPractice(parent, catalog)) return 'missingTheory'
   if (sectionIds.length > 2) return 'multiplePractice'
   if (sectionIds.length === 1) {
-    if (!requiresPractice(parent)) return undefined
+    if (!requiresPractice(parent, catalog)) return undefined
     return parent._count.practiceSections > 0 ? 'missingPractice' : 'noPracticeOpened'
   }
   const practice = sections.get(sectionIds[1]!)
+  if (practice?.parentSectionId !== parent.id) return 'mismatchedPractice'
+  const theoryCourse = catalog.course(parent.offeredCourse.courseId)
+  const practiceCourse = catalog.course(practice.offeredCourse.courseId)
   if (
-    practice?.parentSectionId !== parent.id ||
-    parent.offeredCourse.course.type !== CourseType.THEORY ||
-    practice.offeredCourse.course.type !== CourseType.PRACTICE ||
-    practice.offeredCourse.course.companionTheoryCourseId !== parent.offeredCourse.course.id
+    theoryCourse.type !== CourseType.THEORY ||
+    practiceCourse.type !== CourseType.PRACTICE ||
+    practiceCourse.companionTheoryCourseId !== theoryCourse.id
   )
     return 'mismatchedPractice'
 }
@@ -251,22 +258,18 @@ const milestonesOf = (term: Term): MilestoneValues => ({
   tuitionDeadline: term.tuitionDeadline,
 })
 
-/** HP-03: retake/improvement in a main term and every summer line are charged per credit. */
-export function surchargeFor(
-  termType: TermType,
-  attempt: AttemptType,
-  credits: number,
-  rate: bigint,
-): bigint {
-  return termType === TermType.SUMMER || attempt !== AttemptType.FIRST ? BigInt(credits) * rate : 0n
-}
-
 const termName = (term: TermRecord): string => {
   const kind = term.type === 'SUMMER' ? 'HK hè' : term.type === 'FIRST' ? 'HK1' : 'HK2'
   return `${kind} ${term.academicYear.startYear}–${term.academicYear.startYear + 1}`
 }
 
 /** DK-02: one gating decision shared by the read model and both write paths. */
+export function slotsFor(term: TermRecord, student: StudentRecord) {
+  return term.registrationSlots
+    .filter((slot) => slot.cohorts.some((cohort) => cohort.cohortId === student.cohort.id))
+    .sort((left, right) => left.startAt.getTime() - right.startAt.getTime())
+}
+
 export function permissionFor(
   term: TermRecord | null,
   student: StudentRecord,
@@ -288,9 +291,7 @@ export function permissionFor(
       countdownTo: term.adjustmentEndAt.toISOString(),
     }
   if (phase === 'REGISTRATION') {
-    const slots = term.registrationSlots
-      .filter((slot) => slot.cohorts.some((cohort) => cohort.cohortId === student.cohort.id))
-      .sort((left, right) => left.startAt.getTime() - right.startAt.getTime())
+    const slots = slotsFor(term, student)
     const active = slots.find((slot) => now >= slot.startAt && now < slot.endAt)
     if (active)
       return {
@@ -355,10 +356,45 @@ export class RegistrationService {
     private readonly tuition: TuitionService,
   ) {}
 
+  /** Student home needs only this cohort's dates and totals, never the full section catalogue. */
+  async calendar(userId: number) {
+    const { student, term, permission, form } = await this.context(userId)
+    return {
+      now: this.clock.now().toISOString(),
+      term: { code: term.termCode, name: termName(term), ...milestonesOf(term) },
+      cohortCode: student.cohort.code,
+      permission,
+      slots: slotsFor(term, student).map(({ startAt, endAt }) => ({ startAt, endAt })),
+      credits: form.totalCredits,
+      maxCredits: term.maxCredits,
+      sectionCount: form.rows.length,
+    }
+  }
+
   async overview(userId: number, filters: SectionFilters) {
     const { student, term, permission, form } = await this.context(userId)
     const sections = term ? await this.sections(term, student, form, filters) : []
+    let tuitionPreview: { netAmount: number | null } | null = null
+    if (
+      term &&
+      (term.phase === 'REGISTRATION' || term.phase === 'ADJUSTMENT') &&
+      !form.finalizedAt
+    ) {
+      const rates = await lockedRates(this.prisma, term.id, {
+        cohortId: student.cohort.id,
+        trainingSystemId: student.trainingSystem.id,
+      })
+      const policy = await this.tuition.discountFor(this.prisma, student.id)
+      const lines = form.rows.map((row) => ({
+        course: { type: row.courseType },
+        credits: row.credits,
+      }))
+      tuitionPreview = {
+        netAmount: rates ? Number(quote(lines, rates, policy?.rate ?? 0).net) : null,
+      }
+    }
     return {
+      tuitionPreview,
       now: this.clock.now().toISOString(),
       term: term
         ? {
@@ -406,12 +442,12 @@ export class RegistrationService {
         enrollments: {
           where: { status: { not: 'CANCELLED' } },
           include: {
-            course: true,
             section: { include: { meetings: true, lecturer: { select: { fullName: true } } } },
           },
         },
       },
     })
+    const catalog = await readTermCatalog(this.prisma, term.id)
     const rows = form?.enrollments ?? []
     const allMeetings = rows.flatMap((row) => row.section.meetings)
     let weekCount = 1
@@ -433,9 +469,9 @@ export class RegistrationService {
           id: meeting.id,
           sectionId: row.section.id,
           sectionCode: row.section.code,
-          courseCode: row.course.code,
-          courseName: row.course.name,
-          courseType: row.course.type,
+          courseCode: catalog.course(row.courseId).code,
+          courseName: catalog.course(row.courseId).name,
+          courseType: catalog.course(row.courseId).type,
           dayOfWeek: meeting.dayOfWeek,
           startSlot: meeting.startSlot,
           endSlot: meeting.endSlot,
@@ -450,9 +486,9 @@ export class RegistrationService {
         .map((row) => ({
           sectionId: row.section.id,
           sectionCode: row.section.code,
-          courseCode: row.course.code,
-          courseName: row.course.name,
-          courseType: row.course.type,
+          courseCode: catalog.course(row.courseId).code,
+          courseName: catalog.course(row.courseId).name,
+          courseType: catalog.course(row.courseId).type,
           practiceMode: row.section.practiceMode,
           lecturer: row.section.lecturer?.fullName ?? null,
         })),
@@ -506,7 +542,7 @@ export class RegistrationService {
               ok: false,
               code: 'SYSTEM_ERROR',
               message:
-                'Hệ thống đang bận nên chưa đăng ký được lớp này. Các lớp khác không bị ảnh hưởng.',
+                'Hệ thống đang bận nên chưa đăng ký được lớp này. Các lớp khác không bị ảnh hưởng. Đăng ký lại lớp này sau ít phút.',
               exit: 'Đăng ký lại lớp này sau ít phút',
             })
         }
@@ -646,6 +682,54 @@ export class RegistrationService {
     }
   }
 
+  /**
+   * ADR-0035: drops every active registration of the classes being closed, companions included. The
+   * caller holds the term row FOR UPDATE, so no registration can slip in. All forms, students and
+   * sections are locked up front in ADR-0005 order, because one closure spans many students.
+   */
+  async cancelForClosedSections(
+    tx: Prisma.TransactionClient,
+    sectionIds: number[],
+    reason: string,
+  ) {
+    const at = this.clock.now()
+    const active = {
+      sectionId: { in: sectionIds },
+      status: EnrollmentStatus.REGISTERED,
+    } satisfies Prisma.EnrollmentWhereInput
+    const forms = await tx.registrationForm.findMany({
+      where: { enrollments: { some: active } },
+      select: { id: true, studentId: true },
+    })
+    const formIds = forms.map((form) => form.id)
+    await tx.$queryRaw`
+      SELECT id FROM registration_form WHERE id = ANY(${formIds}) ORDER BY id FOR UPDATE`
+    await tx.$queryRaw`
+      SELECT id FROM student WHERE id = ANY(${forms.map((form) => form.studentId)})
+      ORDER BY id FOR UPDATE`
+    // The companion LT of a closed group loses a seat too, so it is part of the same lock set.
+    await tx.$queryRaw`
+      SELECT id FROM course_section
+      WHERE id = ANY(${sectionIds})
+         OR id IN (SELECT parent_section_id FROM course_section WHERE id = ANY(${sectionIds}))
+      ORDER BY id FOR UPDATE`
+    // Read after the locks: a student may have cancelled while this transaction was waiting.
+    const enrollments = await tx.enrollment.findMany({
+      where: active,
+      include: { form: true, section: true },
+      orderBy: { id: 'asc' },
+    })
+    const cancelled = new Set<number>()
+    const students = new Set<number>()
+    for (const enrollment of enrollments) {
+      if (cancelled.has(enrollment.id)) continue
+      const { cancelledIds } = await this.cancelActive(tx, enrollment, at, reason)
+      for (const id of cancelledIds) cancelled.add(id)
+      students.add(enrollment.form.studentId)
+    }
+    return { at, cancelledIds: [...cancelled], studentIds: [...students] }
+  }
+
   private fail(code: string, message: string, status: number): never {
     throw new HttpException({ code, message }, status)
   }
@@ -669,25 +753,34 @@ export class RegistrationService {
           include: { academicYear: true, registrationSlots: { include: { cohorts: true } } },
         }))
       if (!fallback) this.fail('NO_TERM', 'Chưa có học kỳ nào trong hệ thống.', 404)
-      return {
-        student,
-        term: fallback,
-        permission: permissionFor(fallback, student, this.clock.now()),
-        form: emptyForm(),
-        formId: null,
-      }
+      return this.formContext(student, fallback)
     }
-    const permission = permissionFor(term, student, this.clock.now())
+    return this.formContext(student, term)
+  }
+
+  private async formContext(student: StudentRecord, term: TermRecord): Promise<Context> {
+    // Past its milestone but still PREPARATION: staff has not locked the catalog or the fees yet.
+    const permission: ReturnType<typeof permissionFor> =
+      term.phase === 'PREPARATION' && this.clock.now() >= term.registrationStartAt
+        ? {
+            state: 'NO_TERM',
+            phase: 'PREPARATION',
+            countdownTo: null,
+            message: 'Học kỳ chưa mở đăng ký.',
+          }
+        : permissionFor(term, student, this.clock.now())
     const row = await this.prisma.registrationForm.findUnique({
       where: { studentId_termId: { studentId: student.id, termId: term.id } },
       include: {
         enrollments: {
-          include: { section: true, course: true },
+          include: { section: true },
           orderBy: { registeredAt: 'asc' },
         },
       },
     })
-    const form = row ? this.formView(row, term.maxCredits) : emptyForm(term.maxCredits)
+    const form = row
+      ? this.formView(row, await readTermCatalog(this.prisma, term.id), term.maxCredits)
+      : emptyForm(term.maxCredits)
     if (row?.finalizedAt)
       return {
         student,
@@ -724,55 +817,13 @@ export class RegistrationService {
     return student
   }
 
-  private async equivalenceIds(
-    course: Course,
-    db: Prisma.TransactionClient | PrismaService = this.prisma,
-  ) {
-    if (course.equivalenceId === null) return [course.id]
-    const rows = await db.course.findMany({
-      where: { equivalenceId: course.equivalenceId },
-      select: { id: true },
-    })
-    return rows.map((row) => row.id)
-  }
-
   private async attemptFor(
     studentId: number,
-    course: Course,
     groupIds: number[],
     db: Prisma.TransactionClient | PrismaService = this.prisma,
   ): Promise<AttemptType> {
     const attempts = await studentAttempts(db, studentId)
     return attemptTypeOf(effectiveResult(attempts, groupIds))
-  }
-
-  private async rates(db: Prisma.TransactionClient, student: StudentRecord) {
-    const schedule = await db.feeSchedule.findUnique({
-      where: {
-        cohortId_trainingSystemId: {
-          cohortId: student.cohort.id,
-          trainingSystemId: student.trainingSystem.id,
-        },
-      },
-    })
-    if (schedule)
-      return {
-        theory: schedule.theoryCreditRate,
-        practice: schedule.practiceCreditRate,
-      }
-    const parameters = await db.systemParameter.findMany({
-      where: {
-        key: { in: ['tuition.theoryCreditRate', 'tuition.practiceCreditRate'] },
-      },
-    })
-    const read = (key: string) => {
-      const value = parameters.find((parameter) => parameter.key === key)?.value
-      return typeof value === 'number' ? BigInt(value) : 0n
-    }
-    return {
-      theory: read('tuition.theoryCreditRate'),
-      practice: read('tuition.practiceCreditRate'),
-    }
   }
 
   private async registerCluster(
@@ -790,6 +841,11 @@ export class RegistrationService {
         if (permission.state !== 'OPEN') throw new RuleFailure('DK-02')
         if (!term || term.id !== context.term.id) throw new RuleFailure('DK-02')
 
+        // Serialize first-time form creation with the worker closing the registration window.
+        const open = await tx.$queryRaw<
+          { id: number }[]
+        >`SELECT id FROM term WHERE id = ${term.id} AND phase IN ('REGISTRATION','ADJUSTMENT') FOR SHARE`
+        if (!open.length) throw new RuleFailure('DK-02')
         // ADR-0005: the form row is the per-student lock. It must exist first; ON CONFLICT DO
         // NOTHING lets two parallel first registrations share the same row instead of one failing.
         await tx.registrationForm.createMany({
@@ -809,7 +865,8 @@ export class RegistrationService {
           include: registrationSectionInclude,
         })
         for (const row of rows) sections.set(row.id, row)
-        selectionIssue = practiceSelectionIssue(parentId, sectionIds, sections)
+        const catalog = await readTermCatalog(tx, term.id)
+        selectionIssue = practiceSelectionIssue(parentId, sectionIds, sections, catalog)
 
         const checked: CheckedSection[] = []
         for (const sectionId of sectionIds) {
@@ -819,6 +876,7 @@ export class RegistrationService {
               tx,
               context.student,
               term,
+              catalog,
               form.id,
               sectionId,
               sections.get(sectionId),
@@ -833,12 +891,11 @@ export class RegistrationService {
           failedId = section.id
           const won = await tx.$executeRaw`
             UPDATE course_section SET enrolled_count = enrolled_count + 1, updated_at = now()
-            WHERE id = ${section.id} AND enrolled_count < capacity AND cancelled_at IS NULL`
+            WHERE id = ${section.id} AND enrolled_count < capacity`
           if (won !== 1) throw new RuleFailure('DK-09', { code: section.code })
         }
         const results: RegistrationResult[] = []
-        for (const item of checked)
-          results.push(await this.enroll(tx, context.student, term, form.id, item))
+        for (const item of checked) results.push(await this.enroll(tx, form.id, item))
         return results
       })
     } catch (error) {
@@ -865,6 +922,7 @@ export class RegistrationService {
     tx: Prisma.TransactionClient,
     student: StudentRecord,
     term: TermRecord,
+    catalog: CourseCatalog,
     formId: number,
     sectionId: number,
     section: RegistrationSection | undefined,
@@ -873,7 +931,7 @@ export class RegistrationService {
   ): Promise<CheckedSection> {
     const detail = { code: section?.code ?? String(sectionId) }
     if (!section || section.offeredCourse.termId !== term.id) throw new RuleFailure('DK-03', detail)
-    if (section.cancelledAt) throw new RuleFailure('DK-03', { ...detail, cancelled: 'true' })
+    if (section.closedAt) throw new RuleFailure('DK-03', { ...detail, closed: 'true' })
     if (section.trainingSystemId !== student.trainingSystem.id)
       throw new RuleFailure('DK-19', {
         ...detail,
@@ -881,8 +939,8 @@ export class RegistrationService {
         studentSystem: student.trainingSystem.code,
       })
 
-    const course = section.offeredCourse.course
-    const groupIds = await this.equivalenceIds(course, tx)
+    const course = catalog.course(section.offeredCourse.courseId)
+    const groupIds = catalog.equivalentIds(course.id)
     const duplicate = await tx.enrollment.findFirst({
       where: { formId, status: { not: 'CANCELLED' }, courseId: { in: groupIds } },
     })
@@ -898,9 +956,9 @@ export class RegistrationService {
             : selectionIssue,
       })
 
-    const attemptType = await this.attemptFor(student.id, course, groupIds, tx)
+    const attemptType = await this.attemptFor(student.id, groupIds, tx)
     // DK-05 after DK-04, before seat allocation: a missing grade allows a conditional line.
-    const prerequisite = await prerequisiteCheck(tx, student.id, course)
+    const prerequisite = await prerequisiteCheck(tx, student.id, catalog, course.id)
     if (prerequisite.state === 'MISSING')
       throw new RuleFailure('DK-05', {
         ...detail,
@@ -939,14 +997,17 @@ export class RegistrationService {
         remaining: String(Math.max(0, left + section.offeredCourse.credits)),
       })
 
-    const rates = await this.rates(tx, student)
-    const rate = course.type === CourseType.THEORY ? rates.theory : rates.practice
+    const rates = await lockedRates(tx, term.id, {
+      cohortId: student.cohort.id,
+      trainingSystemId: student.trainingSystem.id,
+    })
+    const rate =
+      course.type === CourseType.THEORY ? rates?.theoryCreditRate : rates?.practiceCreditRate
     return {
       section,
       attemptType,
       conditional: prerequisite.state === 'CONDITIONAL',
-      rate,
-      surcharge: surchargeFor(term.type, attemptType, section.offeredCourse.credits, rate),
+      rate: rate ?? 0n,
     }
   }
 
@@ -966,33 +1027,20 @@ export class RegistrationService {
 
   private async enroll(
     tx: Prisma.TransactionClient,
-    student: StudentRecord,
-    term: TermRecord,
     formId: number,
-    { section, attemptType, conditional, rate, surcharge }: CheckedSection,
+    { section, attemptType, conditional, rate }: CheckedSection,
   ): Promise<RegistrationResult> {
-    const course = section.offeredCourse.course
     const enrollment = await tx.enrollment.create({
       data: {
         formId,
         sectionId: section.id,
-        courseId: course.id,
+        courseId: section.offeredCourse.courseId,
         status: EnrollmentStatus.REGISTERED,
         attemptType,
         pendingPrerequisite: conditional,
         credits: section.offeredCourse.credits,
         creditRate: rate,
-        surcharge,
       },
-    })
-    await this.tuition.postSurcharge(tx, {
-      enrollmentId: enrollment.id,
-      studentId: student.id,
-      termId: term.id,
-      courseCode: course.code,
-      attemptType,
-      surcharge,
-      registeredAt: enrollment.registeredAt,
     })
     return {
       sectionId: section.id,
@@ -1013,18 +1061,17 @@ export class RegistrationService {
       where: {
         trainingSystemId: student.trainingSystem.id,
         offeredCourse: { termId: term.id },
-        cancelledAt: null,
+        closedAt: null,
       },
       include: {
         lecturer: { select: { fullName: true } },
         meetings: true,
-        offeredCourse: {
-          include: { course: { include: { practiceCourse: { select: { id: true } } } } },
-        },
-        _count: { select: { practiceSections: true } },
+        offeredCourse: true,
+        _count: openGroupCount,
       },
       orderBy: { code: 'asc' },
     })
+    const catalog = await readTermCatalog(this.prisma, term.id)
     // `rows` is still unfiltered, so this sees every group the student could pick.
     const theoriesWithGroups = new Set(rows.map((row) => row.parentSectionId))
     const registeredCourses = new Set(form.rows.map((row) => row.courseCode))
@@ -1036,7 +1083,7 @@ export class RegistrationService {
       : []
     const views: SectionView[] = []
     for (const row of rows) {
-      const course = row.offeredCourse.course
+      const course = catalog.course(row.offeredCourse.courseId)
       const view: SectionView = {
         id: row.id,
         code: row.code,
@@ -1054,10 +1101,10 @@ export class RegistrationService {
         note: row.note,
         practiceMode: row.practiceMode,
         parentSectionId: row.parentSectionId,
-        requiresPractice: requiresPractice(row),
-        pairingIssue: isUnlinkedPractice(row)
+        requiresPractice: requiresPractice(row, catalog),
+        pairingIssue: isUnlinkedPractice(row, catalog)
           ? 'Nhóm TH này chưa gắn với lớp LT nên chưa đăng ký được.'
-          : requiresPractice(row) && !theoriesWithGroups.has(row.id)
+          : requiresPractice(row, catalog) && !theoriesWithGroups.has(row.id)
             ? 'Lớp LT này chưa mở nhóm TH nên chưa đăng ký được.'
             : null,
         days: [...new Set(row.meetings.map((meeting) => meeting.dayOfWeek))].sort(),
@@ -1090,12 +1137,8 @@ export class RegistrationService {
       if (filters.courseType && view.courseType !== filters.courseType) continue
       if (filters.reserved && view.reservedAdmissionYear !== student.cohort.admissionYear) continue
       if (filters.noClash && view.clash !== null) continue
-      view.attemptType = await this.attemptFor(
-        student.id,
-        course,
-        await this.equivalenceIds(course),
-      )
-      const prerequisite = await prerequisiteCheck(this.prisma, student.id, course)
+      view.attemptType = await this.attemptFor(student.id, catalog.equivalentIds(course.id))
+      const prerequisite = await prerequisiteCheck(this.prisma, student.id, catalog, course.id)
       view.prerequisite = {
         state: prerequisite.state,
         message: prerequisite.state === 'OK' ? null : prerequisite.message,
@@ -1109,16 +1152,18 @@ export class RegistrationService {
     row: {
       id: number
       finalizedAt: Date | null
-      enrollments: (Enrollment & { section: CourseSection; course: Course })[]
+      enrollments: (Enrollment & { section: CourseSection })[]
     },
+    catalog: CourseCatalog,
     maxCredits = 24,
   ): FormView {
     const map = (enrollment: (typeof row.enrollments)[number]): FormRowView => ({
       id: enrollment.id,
       sectionId: enrollment.sectionId,
       sectionCode: enrollment.section.code,
-      courseCode: enrollment.course.code,
-      courseName: enrollment.course.name,
+      courseCode: catalog.course(enrollment.courseId).code,
+      courseName: catalog.course(enrollment.courseId).name,
+      courseType: catalog.course(enrollment.courseId).type,
       credits: enrollment.credits,
       attemptType: enrollment.attemptType,
       status: enrollment.status,

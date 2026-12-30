@@ -42,7 +42,12 @@ test('D.4.5: detail links backfilled receipts and lists residual differences rea
 
   const backfilled = page.getByTestId('reconciliation-backfilled')
   await expect(backfilled.locator('tbody tr')).toHaveCount(2)
-  await expect(backfilled.getByRole('link', { name: /PT-/ }).first()).toBeVisible()
+  for (const receipt of ['PT-20261-00003', 'PT-20261-00006']) {
+    await expect(backfilled.getByRole('link', { name: receipt })).toHaveAttribute(
+      'href',
+      `/staff/receipts?receipt=${receipt}`,
+    )
+  }
 
   const discrepancies = page.getByTestId('reconciliation-discrepancies')
   await expect(discrepancies).toContainText('Lệch số tiền')

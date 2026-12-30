@@ -6,18 +6,28 @@ import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'r
 
 import { ScheduleGrid } from '@/components/timetable/schedule-grid'
 import { SectionForm } from '@/components/timetable/section-form'
+import { Line } from '@/components/skeletons/primitives'
+import { TimetableBody } from '@/components/skeletons/staff'
+import { CustomDropdown } from '@/components/dropdown'
 import {
   Banner,
   Button,
   Card,
   cellLinkClass,
-  fieldClass,
+  ConfirmDialog,
+  LoadError,
+  Modal,
   PageHeader,
   tabClass,
   tabListClass,
 } from '@/components/ui'
-import { api, ApiError } from '@/lib/auth'
-import { notifyApiError, notifySuccess } from '@/lib/notifications'
+import { api } from '@/lib/auth'
+import {
+  isTemporaryError,
+  notifyApiError,
+  notifySuccess,
+  refreshAfterWrite,
+} from '@/lib/notifications'
 import {
   cohortLabel,
   fileToBase64,
@@ -68,7 +78,7 @@ function IssueTable({ issues, tone }: { issues: ImportIssue[]; tone: 'danger' | 
                       : 'bg-warning-50 text-warning-700'
                   }`}
                 >
-                  {issue.column}
+                  {issue.column === 'FILE' ? 'Cả tệp' : issue.column}
                 </span>
               </td>
               <td data-label="Lý do" className={TD}>
@@ -95,15 +105,19 @@ export function TimetablePage() {
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [tab, setTab] = useState<'offered' | 'sections' | 'schedule'>('offered')
+  const [attempt, setAttempt] = useState(0)
+  const [importError, setImportError] = useState('')
+  const [issuesOpen, setIssuesOpen] = useState(false)
+  const [formError, setFormError] = useState('')
+  const [noTerm, setNoTerm] = useState(false)
+  const [tab, setTab] = useState<'sections' | 'schedule'>('sections')
   const [filters, setFilters] = useState({ system: '', course: '', cohort: '', warning: false })
   const [editor, setEditor] = useState<EditorResponse | null>(null)
   const [draft, setDraft] = useState<SectionDraft | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [isNew, setIsNew] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [creditsDraft, setCreditsDraft] = useState<Record<number, string>>({})
-  const [deleteConfirm, setDeleteConfirm] = useState(false)
+  const [closeConfirm, setCloseConfirm] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [originalCode, setOriginalCode] = useState('')
 
@@ -116,6 +130,7 @@ export function TimetablePage() {
         const preferred = data.terms.find((term) => term.phase === 'PREPARATION') ?? data.terms[0]
         // Only a default: a late response must never override a term the user already picked.
         if (preferred) setCode((current) => current || preferred.code)
+        else setNoTerm(true)
       })
       .catch((cause: Error) => {
         if (alive) setError(cause.message)
@@ -123,7 +138,7 @@ export function TimetablePage() {
     return () => {
       alive = false
     }
-  }, [])
+  }, [attempt])
 
   useEffect(() => {
     if (!code) return
@@ -146,11 +161,21 @@ export function TimetablePage() {
     return () => {
       cancelled = true
     }
-  }, [code])
+  }, [code, attempt])
 
+  const loading = !overview && !error && !noTerm
   const canImport = overview?.term.canImport ?? false
   const lockReason =
     editor?.term.reason ?? overview?.term.reason ?? 'Chọn một học kỳ để xem thời khoá biểu.'
+
+  const refreshEditor = async () => {
+    const [fresh, editData] = await Promise.all([
+      api<OverviewResponse>(`/timetable/${code}`),
+      api<EditorResponse>(`/timetable/${code}/editor`),
+    ])
+    setOverview(fresh)
+    setEditor(editData)
+  }
 
   const resetImport = () => {
     setStep(-1)
@@ -159,17 +184,18 @@ export function TimetablePage() {
     setPreview(null)
     setResult(null)
     setConfirmed(false)
-    setError('')
+    setIssuesOpen(false)
+    setImportError('')
     if (inputRef.current) inputRef.current.value = ''
   }
 
   const chooseFile = async (file: File) => {
     if (!file.name.toLowerCase().endsWith('.xlsx')) {
-      setError('Chỉ nhận tệp .xlsx theo mẫu của trường.')
+      setImportError('Chỉ nhận tệp .xlsx theo mẫu của trường.')
       return
     }
     setBusy(true)
-    setError('')
+    setImportError('')
     try {
       const encoded = await fileToBase64(file)
       const data = await api<PreviewResponse>(`/timetable/${code}/preview`, {
@@ -181,10 +207,12 @@ export function TimetablePage() {
       setPreview(data)
       setResult(null)
       setConfirmed(false)
+      setIssuesOpen(data.errors.length > 0)
       setStep(data.errors.length > 0 ? 1 : 2)
     } catch (cause) {
-      notifyApiError(cause, () => void chooseFile(file), 'Không thể đọc tệp Excel.')
-      setError(cause instanceof ApiError && cause.status < 500 ? cause.message : '')
+      setImportError(
+        notifyApiError(cause, () => void chooseFile(file), `Chưa kiểm tra được ${file.name}`, true),
+      )
     } finally {
       setBusy(false)
     }
@@ -204,24 +232,20 @@ export function TimetablePage() {
   const runImport = async () => {
     if (!preview || !base64) return
     setBusy(true)
-    setError('')
+    setImportError('')
     try {
       const data = await api<ImportResult>(`/timetable/${code}/import`, {
         method: 'POST',
         body: JSON.stringify({ fileBase64: base64, fileName, confirmReplace: confirmed }),
       })
       setResult(data)
-      notifySuccess('Đã nhập thời khoá biểu thành công.')
       setStep(3)
-      const [fresh, editData] = await Promise.all([
-        api<OverviewResponse>(`/timetable/${code}`),
-        api<EditorResponse>(`/timetable/${code}/editor`),
-      ])
-      setOverview(fresh)
-      setEditor(editData)
+      notifySuccess(`Đã nhập ${data.counts.sections} lớp cho học kỳ ${data.termCode}.`)
+      await refreshAfterWrite(refreshEditor)
     } catch (cause) {
-      notifyApiError(cause, () => void runImport(), 'Không thể nhập thời khoá biểu.')
-      setError(cause instanceof ApiError && cause.status < 500 ? cause.message : '')
+      setImportError(
+        notifyApiError(cause, () => void runImport(), 'Chưa nhập được thời khoá biểu', true),
+      )
     } finally {
       setBusy(false)
     }
@@ -241,21 +265,13 @@ export function TimetablePage() {
 
   const editSections = editor?.sections ?? []
 
-  const refreshEditor = async () => {
-    const [fresh, editData] = await Promise.all([
-      api<OverviewResponse>(`/timetable/${code}`),
-      api<EditorResponse>(`/timetable/${code}/editor`),
-    ])
-    setOverview(fresh)
-    setEditor(editData)
-  }
-
   const openSection = (section: EditorSection) => {
     setDraft(draftFromSection(section))
     setEditingId(section.id)
     setOriginalCode(section.code)
     setIsNew(false)
-    setDeleteConfirm(false)
+    setCloseConfirm(false)
+    setFormError('')
     setDrawerOpen(true)
   }
 
@@ -265,7 +281,8 @@ export function TimetablePage() {
     setEditingId(null)
     setOriginalCode('')
     setIsNew(true)
-    setDeleteConfirm(false)
+    setCloseConfirm(false)
+    setFormError('')
     setDrawerOpen(true)
   }
 
@@ -279,68 +296,84 @@ export function TimetablePage() {
 
   const saveSection = async () => {
     if (!draft) return
+    const creating = isNew || editingId === null
     setSaving(true)
-    setError('')
+    setFormError('')
     try {
-      if (isNew || editingId === null)
+      if (creating)
         await api(`/timetable/${code}/sections`, { method: 'POST', body: JSON.stringify(draft) })
       else
         await api(`/timetable/${code}/sections/${editingId}`, {
           method: 'PATCH',
           body: JSON.stringify(draft),
         })
-      await refreshEditor()
       setDrawerOpen(false)
       setDraft(null)
+      notifySuccess(`${creating ? 'Đã thêm' : 'Đã lưu'} lớp ${draft.code}.`)
+      await refreshAfterWrite(refreshEditor)
     } catch (cause) {
-      setError((cause as Error).message)
+      setFormError(
+        notifyApiError(
+          cause,
+          () => void saveSection(),
+          `Chưa ${creating ? 'thêm' : 'lưu'} được lớp ${draft.code}`,
+          true,
+        ),
+      )
     } finally {
       setSaving(false)
     }
   }
 
-  const deleteSection = async () => {
+  const closeSection = async () => {
     if (!draft || editingId === null) return
-    if (!deleteConfirm) {
-      setDeleteConfirm(true)
-      return
-    }
     setSaving(true)
-    setError('')
+    setFormError('')
     try {
-      await api(`/timetable/${code}/sections/${editingId}`, { method: 'DELETE' })
-      await refreshEditor()
+      const { students } = await api<{ closed: string[]; students: number }>(
+        `/timetable/${code}/sections/${editingId}/close`,
+        { method: 'POST' },
+      )
+      setCloseConfirm(false)
       setDrawerOpen(false)
       setDraft(null)
+      notifySuccess(
+        students > 0
+          ? `Đã đóng lớp ${originalCode} và xoá lớp khỏi danh sách đăng ký của ${students} sinh viên.`
+          : `Đã đóng lớp ${originalCode}.`,
+      )
+      await refreshAfterWrite(refreshEditor)
     } catch (cause) {
-      setError((cause as Error).message)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const saveCredits = async (offeringId: number, value: string) => {
-    const credits = Number(value)
-    if (!Number.isInteger(credits) || credits < 0) {
-      setError('Tín chỉ phải là số nguyên không âm.')
-      return
-    }
-    setSaving(true)
-    setError('')
-    try {
-      await api(`/timetable/${code}/offered-courses/${offeringId}/credits`, {
-        method: 'PATCH',
-        body: JSON.stringify({ credits }),
-      })
-      await refreshEditor()
-    } catch (cause) {
-      setError((cause as Error).message)
+      notifyApiError(cause, () => void closeSection(), `Chưa đóng được lớp ${originalCode}`)
+      if (!isTemporaryError(cause)) setCloseConfirm(false)
     } finally {
       setSaving(false)
     }
   }
 
   const sections = editSections
+  const openSections = sections.filter((section) => !section.closedAt)
+  // Closing an LT class closes its practice groups; closing one group closes only that group.
+  const closingGroups = openSections.filter((section) => section.parentCode === originalCode)
+  const closing = openSections.find((section) => section.code === originalCode)
+  const enrolled = [...(closing ? [closing] : []), ...closingGroups].filter(
+    (section) => section.enrolledCount > 0,
+  )
+  const closeMessage = [
+    `Đóng lớp ${originalCode} ở học kỳ ${code}? Sinh viên sẽ không đăng ký được lớp này nữa.`,
+    closingGroups.length
+      ? `Các nhóm thực hành cũng bị đóng: ${closingGroups.map((section) => section.code).join(', ')}.`
+      : '',
+    enrolled.length
+      ? `Lớp sẽ bị xoá khỏi danh sách đăng ký học phần của các sinh viên đang đăng ký: ${enrolled.map((section) => `${section.code} (${section.enrolledCount})`).join(', ')}.`
+      : 'Chưa có sinh viên nào đăng ký.',
+    enrolled.length && closing?.parentCode
+      ? `Các sinh viên này cũng mất lớp lý thuyết ${closing.parentCode}, vì phải đăng ký lý thuyết cùng thực hành.`
+      : '',
+    'Không thể hoàn tác.',
+  ]
+    .filter(Boolean)
+    .join(' ')
   const systems = [...new Set(sections.map((section) => section.systemCode))].sort()
   const courses = [...new Set(sections.map((section) => section.courseCode))].sort()
   const cohorts = [
@@ -358,44 +391,59 @@ export function TimetablePage() {
     <div className="space-y-4 lg:space-y-6">
       <PageHeader
         title="Thời khoá biểu và lớp"
-        description="Nhập thời khoá biểu học kỳ từ tệp Excel của trường; xem môn mở và lớp học phần sau khi nhập."
+        description="Nhập thời khoá biểu học kỳ từ tệp Excel của trường; xem lớp học phần và lịch tổng sau khi nhập."
         actions={
           <div className="flex w-full items-center gap-3 md:w-auto">
             <label className="shrink-0 text-sm font-medium text-ink" htmlFor="timetable-term">
               Học kỳ
             </label>
-            <select
+            <CustomDropdown
               id="timetable-term"
               value={code}
-              onChange={(event) => {
-                setCode(event.target.value)
+              onValueChange={(value) => {
+                setCode(value)
+                setOverview(null)
+                setEditor(null)
                 setError('')
                 resetImport()
               }}
-              className={fieldClass}
             >
+              {terms.length === 0 ? (
+                <option value="">{error ? 'Chưa tải được' : 'Đang tải…'}</option>
+              ) : null}
               {terms.map((term) => (
                 <option key={term.code} value={term.code}>
                   {term.code} · {PHASE_LABELS[term.phase]}
                 </option>
               ))}
-            </select>
+            </CustomDropdown>
           </div>
         }
       />
 
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? (
+        <LoadError
+          onRetry={() => {
+            setError('')
+            setAttempt((value) => value + 1)
+          }}
+        >
+          {error}
+        </LoadError>
+      ) : null}
       {!canImport && overview ? <Banner tone="warning">{lockReason}</Banner> : null}
 
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-ink md:text-lg">Nhập thời khoá biểu</h2>
-            <p className="mt-1 text-sm text-muted">
+            <div className="mt-1 text-sm text-muted">
+              {loading ? <Line className="w-72" /> : null}
               {overview
                 ? `Đã có ${overview.counts.offeredCourses} môn mở · ${overview.counts.sections} lớp · ${overview.counts.meetings} buổi học.`
-                : 'Chưa có thời khoá biểu cho học kỳ này.'}
-            </p>
+                : null}
+              {!loading && !overview ? 'Chưa có thời khoá biểu cho học kỳ này.' : null}
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <a
@@ -408,7 +456,7 @@ export function TimetablePage() {
             <Button
               onClick={() => {
                 setStep(0)
-                setError('')
+                setImportError('')
               }}
               disabled={!canImport}
               title={canImport ? undefined : lockReason}
@@ -444,6 +492,8 @@ export function TimetablePage() {
               ))}
             </ol>
 
+            {importError ? <Banner tone="danger">{importError}</Banner> : null}
+
             {step === 0 ? (
               <div
                 onDragOver={(event) => event.preventDefault()}
@@ -458,6 +508,10 @@ export function TimetablePage() {
                   type="file"
                   accept=".xlsx"
                   aria-label="Chọn tệp Excel thời khoá biểu"
+                  // Picking the corrected file under the same name must fire a change event again.
+                  onClick={(event) => {
+                    event.currentTarget.value = ''
+                  }}
                   onChange={onInput}
                   className="max-w-full text-sm text-ink file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-sm file:border file:border-line file:bg-surface file:px-4 file:font-medium"
                 />
@@ -483,13 +537,16 @@ export function TimetablePage() {
                   <span className="text-warning-700">{preview.warnings.length} cảnh báo</span>
                 </p>
                 {preview.errors.length > 0 ? (
-                  <>
-                    <IssueTable issues={preview.errors} tone="danger" />
-                    <Banner tone="danger">
-                      Nhập theo kiểu tất cả hoặc không: sửa hết lỗi rồi tải lại. Chưa ghi dữ liệu
-                      nào.
-                    </Banner>
-                  </>
+                  <Banner
+                    tone="danger"
+                    action={
+                      <Button variant="secondary" onClick={() => setIssuesOpen(true)}>
+                        Xem lỗi theo dòng
+                      </Button>
+                    }
+                  >
+                    Cả tệp bị từ chối, chưa ghi dữ liệu nào. Sửa hết lỗi rồi chọn lại tệp.
+                  </Banner>
                 ) : (
                   <Banner tone="info">Tệp hợp lệ. Xem cảnh báo rồi tiếp tục xác nhận.</Banner>
                 )}
@@ -506,9 +563,9 @@ export function TimetablePage() {
                   <Button variant="ghost" onClick={() => setStep(0)}>
                     Chọn tệp khác
                   </Button>
-                  <Button onClick={() => setStep(2)} disabled={preview.errors.length > 0}>
-                    Tiếp tục
-                  </Button>
+                  {preview.errors.length === 0 ? (
+                    <Button onClick={() => setStep(2)}>Tiếp tục</Button>
+                  ) : null}
                 </div>
               </div>
             ) : null}
@@ -527,8 +584,7 @@ export function TimetablePage() {
                 ) : null}
                 {preview.existing.sections > 0 ? (
                   <div
-                    role="dialog"
-                    aria-modal="true"
+                    role="group"
                     aria-label="Xác nhận thay thời khoá biểu"
                     className="rounded-sm border border-danger-600/40 bg-danger-50 p-4"
                   >
@@ -588,12 +644,12 @@ export function TimetablePage() {
         ) : null}
       </Card>
 
+      {loading ? <TimetableBody /> : null}
       {overview && overview.counts.sections > 0 ? (
         <Card>
           <div role="tablist" aria-label="Bảng thời khoá biểu" className={tabListClass}>
             {(
               [
-                ['offered', `Môn mở (${overview.counts.offeredCourses})`],
                 ['sections', `Lớp học phần (${overview.counts.sections})`],
                 ['schedule', 'Lịch tổng'],
               ] as const
@@ -611,79 +667,13 @@ export function TimetablePage() {
             ))}
           </div>
 
-          {tab === 'offered' ? (
-            <div role="tabpanel" className="overflow-x-auto pt-4">
-              <table className="data-table w-full border-collapse md:min-w-[720px]">
-                <thead className="bg-neutral-50">
-                  <tr>
-                    <th className={TH}>Mã môn</th>
-                    <th className={TH}>Tên môn</th>
-                    <th className={TH}>Loại</th>
-                    <th className={TH}>Tín chỉ kỳ này</th>
-                    <th className={TH}>Mặc định</th>
-                    <th className={TH}>Số lớp</th>
-                    <th className={TH}>Tổng sĩ số</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(editor?.options.offerings ?? []).map((course) => (
-                    <tr key={course.id} className="border-t border-line">
-                      <td data-cell="title" className={`${TD} font-mono`}>
-                        {course.code}
-                      </td>
-                      <td data-label="Tên môn" className={TD}>
-                        {course.name}
-                      </td>
-                      <td data-label="Loại" className={TD}>
-                        {course.type === 'THEORY' ? 'LT' : 'TH'}
-                      </td>
-                      <td data-label="Tín chỉ kỳ này" className={`${TD} tabular font-semibold`}>
-                        {editor?.term.canEdit ? (
-                          <input
-                            aria-label={`Tín chỉ ${course.code}`}
-                            type="number"
-                            min={0}
-                            value={creditsDraft[course.id] ?? String(course.credits)}
-                            onChange={(event) =>
-                              setCreditsDraft({ ...creditsDraft, [course.id]: event.target.value })
-                            }
-                            onBlur={(event) => {
-                              if (event.target.value !== String(course.credits))
-                                void saveCredits(course.id, event.target.value)
-                            }}
-                            onKeyDown={(event) => {
-                              if (event.key === 'Enter') event.currentTarget.blur()
-                            }}
-                            className="tabular h-11 w-20 rounded-sm border border-neutral-200 bg-surface px-2 text-base md:text-sm"
-                          />
-                        ) : (
-                          course.credits
-                        )}
-                      </td>
-                      <td data-label="Mặc định" className={`${TD} tabular text-muted`}>
-                        {course.defaultCredits}
-                      </td>
-                      <td data-label="Số lớp" className={`${TD} tabular`}>
-                        {course.sectionCount}
-                      </td>
-                      <td data-label="Tổng sĩ số" className={`${TD} tabular`}>
-                        {sections
-                          .filter((section) => section.courseCode === course.code)
-                          .reduce((sum, section) => sum + section.capacity, 0)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : tab === 'sections' ? (
+          {tab === 'sections' ? (
             <div role="tabpanel" className="space-y-4 pt-4">
               <div className="grid grid-cols-2 items-center gap-3 md:grid-cols-3 xl:grid-cols-[repeat(3,minmax(0,13rem))_auto_1fr]">
-                <select
+                <CustomDropdown
                   aria-label="Lọc theo hệ"
                   value={filters.system}
-                  onChange={(e) => setFilters({ ...filters, system: e.target.value })}
-                  className={fieldClass}
+                  onValueChange={(value) => setFilters({ ...filters, system: value })}
                 >
                   <option value="">Tất cả hệ</option>
                   {systems.map((system) => (
@@ -691,12 +681,11 @@ export function TimetablePage() {
                       {system}
                     </option>
                   ))}
-                </select>
-                <select
+                </CustomDropdown>
+                <CustomDropdown
                   aria-label="Lọc theo môn"
                   value={filters.course}
-                  onChange={(e) => setFilters({ ...filters, course: e.target.value })}
-                  className={fieldClass}
+                  onValueChange={(value) => setFilters({ ...filters, course: value })}
                 >
                   <option value="">Tất cả môn</option>
                   {courses.map((course) => (
@@ -704,12 +693,11 @@ export function TimetablePage() {
                       {course}
                     </option>
                   ))}
-                </select>
-                <select
+                </CustomDropdown>
+                <CustomDropdown
                   aria-label="Lọc theo khoá dành cho"
                   value={filters.cohort}
-                  onChange={(e) => setFilters({ ...filters, cohort: e.target.value })}
-                  className={fieldClass}
+                  onValueChange={(value) => setFilters({ ...filters, cohort: value })}
                 >
                   <option value="">Tất cả khoá</option>
                   {cohorts.map((year) => (
@@ -717,7 +705,7 @@ export function TimetablePage() {
                       {cohortLabel(year)}
                     </option>
                   ))}
-                </select>
+                </CustomDropdown>
                 <label className="inline-flex min-h-11 items-center gap-2 text-sm text-ink">
                   <input
                     type="checkbox"
@@ -758,10 +746,15 @@ export function TimetablePage() {
                     {filtered.map((section) => (
                       <tr key={section.id} className="border-t border-line">
                         <td data-cell="title" className={`${TD} font-mono`}>
-                          {section.code}
-                          {section.cancelledAt ? (
-                            <span className="mt-1 block font-sans text-xs text-danger-700">
-                              Đã huỷ: {section.cancellationReason}
+                          {section.code}{' '}
+                          {section.closedAt ? (
+                            <span className="ml-1 rounded-sm bg-neutral-100 px-2 py-1 font-sans text-xs whitespace-nowrap text-muted">
+                              Đã đóng
+                            </span>
+                          ) : null}
+                          {section.cancellationReason ? (
+                            <span className="mt-1 block font-sans text-xs text-muted">
+                              Không đủ sĩ số: {section.cancellationReason}
                             </span>
                           ) : null}
                         </td>
@@ -808,18 +801,20 @@ export function TimetablePage() {
                           )}
                         </td>
                         <td data-cell="actions" className={TD}>
-                          {section.cancelledAt ? null : (
-                            <Button variant="link" onClick={() => openSection(section)}>
-                              Sửa
-                            </Button>
-                          )}
-                          <Link
-                            aria-label={`BB01 ${section.code}`}
-                            href={`/staff/sections/${section.code}?term=${code}`}
-                            className={`ml-3 ${cellLinkClass}`}
-                          >
-                            BB01
-                          </Link>
+                          <div className="flex items-center gap-4 whitespace-nowrap">
+                            {section.closedAt ? null : (
+                              <Button variant="link" onClick={() => openSection(section)}>
+                                Sửa
+                              </Button>
+                            )}
+                            <Link
+                              aria-label={`Danh sách sinh viên ${section.code}`}
+                              href={`/staff/sections/${section.code}?term=${code}`}
+                              className={cellLinkClass}
+                            >
+                              Danh sách sinh viên
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -835,7 +830,7 @@ export function TimetablePage() {
           ) : (
             <div role="tabpanel" className="pt-4">
               <ScheduleGrid
-                sections={sections.filter((section) => section.cancelledAt === null)}
+                sections={openSections}
                 rooms={editor?.options.rooms ?? []}
                 lecturers={editor?.options.lecturers ?? []}
               />
@@ -862,15 +857,58 @@ export function TimetablePage() {
               ?.meetings.flatMap((meeting) => meeting.warnings) ?? []
           }
           busy={saving}
-          error={error}
+          error={formError}
           onClose={() => {
             setDrawerOpen(false)
-            setDeleteConfirm(false)
+            setCloseConfirm(false)
           }}
           onChange={changeDraft}
           onSave={() => void saveSection()}
-          onDelete={isNew ? undefined : () => void deleteSection()}
+          onCloseSection={!isNew && editor?.term.canClose ? () => setCloseConfirm(true) : undefined}
         />
+      ) : null}
+
+      {closeConfirm && draft ? (
+        <ConfirmDialog
+          title="Đóng lớp học phần"
+          message={closeMessage}
+          confirmLabel="Đóng lớp"
+          busy={saving}
+          onConfirm={() => void closeSection()}
+          onCancel={() => setCloseConfirm(false)}
+        />
+      ) : null}
+
+      {issuesOpen && preview ? (
+        <Modal
+          wide
+          label="Tệp có lỗi"
+          title={`Tệp có ${preview.errors.length.toLocaleString('vi-VN')} lỗi`}
+          onClose={() => setIssuesOpen(false)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={downloadReport}>
+                <Download size={16} /> Tải báo cáo lỗi
+              </Button>
+              <Button
+                onClick={() => {
+                  setIssuesOpen(false)
+                  setStep(0)
+                }}
+              >
+                Chọn tệp khác
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-ink">
+              Cả tệp <strong className="font-medium wrap-anywhere">{fileName}</strong> bị từ chối,
+              chưa ghi dữ liệu nào. Sửa các dòng dưới đây rồi chọn lại tệp.
+            </p>
+            <IssueTable issues={preview.errors} tone="danger" />
+          </div>
+        </Modal>
       ) : null}
     </div>
   )

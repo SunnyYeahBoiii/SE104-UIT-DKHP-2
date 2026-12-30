@@ -48,7 +48,7 @@ const USER_FLOWS: Diagram[] = [
   { file: '17-dieu-chinh-lop.svg', process: ['Điều chỉnh', 'lớp học phần'], flows: WRITE_SHOW },
   { file: '18-danh-sach-lop.svg', process: ['Xem danh sách', 'sinh viên của lớp'], flows: PRINT },
   { file: '19-thu-tai-quay.svg', process: ['Lập phiếu thu', 'tại quầy'], flows: LIST },
-  { file: '20-gan-giao-dich.svg', process: ['Gán giao dịch', 'chưa khớp'], flows: VALUE },
+  { file: '20-bo-qua-giao-dich.svg', process: ['Bỏ qua giao dịch', 'chưa khớp'], flows: VALUE },
   { file: '21-bao-cao-bm7.svg', process: ['Lập báo cáo SV', 'chưa đóng học phí'], flows: PRINT },
   { file: '22-chuyen-giai-doan.svg', process: ['Chuyển giai đoạn,', 'ghi nợ học phí cố định'], flows: VALUE, actor: TIMER },
   { file: '23-chot-phieu.svg', process: ['Chốt phiếu', 'đăng ký'], flows: VALUE, actor: TIMER },

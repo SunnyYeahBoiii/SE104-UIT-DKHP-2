@@ -13,7 +13,7 @@ import { DEMO, DEMO_NOW, DEV_PASSWORD } from '../prisma/seed/scenarios'
 import { AppModule } from '../src/app.module'
 import { PrismaService } from '../src/prisma/prisma.service'
 import { RegistrationClock, RegistrationService } from '../src/registration/registration.service'
-import { TuitionService } from '../src/tuition/tuition.service'
+import { addCoursesToFixtureSnapshot } from './fixtures/course-catalog'
 import { clearRegistrationRateLimits } from './fixtures/rate-limit'
 
 const suffix = randomUUID().slice(0, 6)
@@ -54,6 +54,7 @@ describe('LHP-02/03/04: cancelling under-filled LT–TH clusters (integration: P
   let nextStudent = 0
   let nextCluster = 0
   let sequence = 0
+  let restoreSnapshot: (() => Promise<unknown>) | undefined
 
   const request = (method: string, path: string, cookie = office, body?: unknown) =>
     fetch(`${baseUrl}${path}`, {
@@ -113,7 +114,7 @@ describe('LHP-02/03/04: cancelling under-filled LT–TH clusters (integration: P
   const state = async (ids: number[]) => ({
     sections: (
       await prisma.courseSection.findMany({ where: { id: { in: ids } }, orderBy: { id: 'asc' } })
-    ).map((row) => ({ seats: row.enrolledCount, cancelled: row.cancelledAt !== null })),
+    ).map((row) => ({ seats: row.enrolledCount, closed: row.closedAt !== null })),
     active: await prisma.enrollment.count({
       where: { sectionId: { in: ids }, status: 'REGISTERED' },
     }),
@@ -186,6 +187,7 @@ describe('LHP-02/03/04: cancelling under-filled LT–TH clusters (integration: P
     practiceOffered = (
       await prisma.offeredCourse.create({ data: { termId, courseId: practice.id, credits: 1 } })
     ).id
+    restoreSnapshot = await addCoursesToFixtureSnapshot(prisma, termId, [theory.id, practice.id])
   })
 
   afterEach(() => {
@@ -193,6 +195,7 @@ describe('LHP-02/03/04: cancelling under-filled LT–TH clusters (integration: P
   })
 
   afterAll(async () => {
+    await restoreSnapshot?.()
     const students = { studentId: { in: studentIds } }
     await prisma.$executeRawUnsafe(
       'ALTER TABLE ledger_entry DISABLE TRIGGER ledger_entry_append_only',
@@ -308,14 +311,17 @@ describe('LHP-02/03/04: cancelling under-filled LT–TH clusters (integration: P
     const charged = await prisma.enrollment.findFirstOrThrow({
       where: { sectionId: doomed.ids[0], form: { studentId: first.studentId } },
     })
-    await app.get(TuitionService).postSurcharge(prisma, {
-      enrollmentId: charged.id,
-      studentId: first.studentId,
-      termId,
-      courseCode: code,
-      attemptType: 'RETAKE',
-      surcharge: 243_000n,
-      registeredAt: DEMO_NOW,
+    // Only data from before ADR-0021 still carries a surcharge; closing must reverse it (HP-05).
+    await prisma.ledgerEntry.create({
+      data: {
+        studentId: first.studentId,
+        termId,
+        type: 'SURCHARGE',
+        direction: 'DEBIT',
+        amount: 243_000n,
+        enrollmentId: charged.id,
+        description: 'Phụ thu thử nghiệm',
+      },
     })
 
     const response = await cancel(doomed.ids[2], '  Chỉ có 2 sinh viên  ')
@@ -328,7 +334,7 @@ describe('LHP-02/03/04: cancelling under-filled LT–TH clusters (integration: P
       reason: 'Chỉ có 2 sinh viên',
     })
     expect(await state(doomed.ids)).toEqual({
-      sections: Array.from({ length: 3 }, () => ({ seats: 0, cancelled: true })),
+      sections: Array.from({ length: 3 }, () => ({ seats: 0, closed: true })),
       active: 0,
       audits: 1,
     })
@@ -372,7 +378,7 @@ describe('LHP-02/03/04: cancelling under-filled LT–TH clusters (integration: P
       sectionIds: [doomed.ids[0], doomed.ids[1]],
     })
     expect(page.results[0]).toMatchObject({ ok: false, code: 'DK-03' })
-    expect((page.results[0] as { message: string }).message).toContain('đã bị huỷ')
+    expect((page.results[0] as { message: string }).message).toContain('đã được Phòng Đào tạo đóng')
     const moved = await registration.register(first.userId, `ck-${suffix}-${++sequence}`, {
       sectionIds: [other.ids[0], other.ids[1]],
     })
@@ -385,7 +391,31 @@ describe('LHP-02/03/04: cancelling under-filled LT–TH clusters (integration: P
       { capacity: 40 },
     )
     expect(capacity.status).toBe(409)
-    expect((await failure(capacity)).code).toBe('SECTION_CANCELLED')
+    expect((await failure(capacity)).code).toBe('SECTION_CLOSED')
+  })
+
+  it('ADR-0035: a group closed on its own earlier stays as it was when its cluster is cancelled', async () => {
+    const { ids, name } = await cluster(5)
+    await enrol(ids[0], ids[1])
+    clock.current = duringRegistration
+    const close = await request('POST', `/timetable/20262/sections/${ids[2]}/close`)
+    expect(close.status).toBeLessThan(300)
+    clock.current = windowOpens
+    const row = (await listed()).clusters.find((item) => item.code === name)
+    expect(row?.sections).toHaveLength(2)
+
+    const response = await cancel(ids[0], 'Chỉ có 1 sinh viên')
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ sectionCodes: [name, `${name}.1`], students: 1 })
+    const sections = await prisma.courseSection.findMany({
+      where: { id: { in: ids } },
+      orderBy: { id: 'asc' },
+    })
+    expect(sections.map((section) => [section.closedAt, section.cancellationReason])).toEqual([
+      [windowOpens, 'Chỉ có 1 sinh viên'],
+      [windowOpens, 'Chỉ có 1 sinh viên'],
+      [duringRegistration, null],
+    ])
   })
 
   it('rolls everything back when one enrollment cannot be cancelled', async () => {
@@ -411,7 +441,7 @@ describe('LHP-02/03/04: cancelling under-filled LT–TH clusters (integration: P
     const loser = responses.find((response) => response.status === 409)!
     expect((await failure(loser)).code).toBe('CLUSTER_ALREADY_CANCELLED')
     expect(await state(ids)).toEqual({
-      sections: Array.from({ length: 3 }, () => ({ seats: 0, cancelled: true })),
+      sections: Array.from({ length: 3 }, () => ({ seats: 0, closed: true })),
       active: 0,
       audits: 1,
     })

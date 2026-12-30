@@ -30,8 +30,8 @@ Cột "Mục DFD" ở mục 2 cho biết yêu cầu đã được mô hình hoá
 - **Sinh viên:** tra cứu và đăng ký học phần, xem công nợ, đóng học phí.
 - **Phòng Đào tạo:** hồ sơ và tài khoản sinh viên, đối tượng ưu tiên, khoá tuyển sinh, mốc thời gian của học kỳ,
   khung giờ đăng ký, giới hạn tín chỉ, thời khoá biểu và lớp học phần.
-- **Phòng Tài vụ:** bảng phí và đơn giá, tài khoản nhận học phí, thu tại quầy, gán giao dịch chưa khớp, xem đối
-  soát, báo cáo học phí.
+- **Phòng Tài vụ:** bảng phí và đơn giá, tài khoản nhận học phí, thu tại quầy, xem và bỏ qua giao dịch chưa
+  khớp, xem đối soát, báo cáo học phí.
 
 Ngoài ra có ba tác nhân tự động không phải người:
 
@@ -72,7 +72,7 @@ Ngoài ra có ba tác nhân tự động không phải người:
 
 - **Hồ sơ sinh viên đầy đủ:** ngày sinh, giới tính, quê quán (Tỉnh, Huyện), Khoa, Ngành, trạng thái sinh viên,
   bảo lưu, thôi học, đổi ngành. Sinh viên có hồ sơ được coi là đang học.
-- **Chương trình học (BM3):** khối kiến thức, học kỳ gợi ý, tiến độ chương trình, môn tự do.
+- **Mở rộng ngoài BM3:** khối kiến thức, theo dõi tiến độ chương trình, môn tự do.
 - **Quản lý điểm và kết quả học tập:** nhập điểm, bảng điểm, GPA, tín chỉ tích lũy, xếp loại. Hệ thống chỉ đọc môn
   đã học và điểm học phần có sẵn để xét tiên quyết và hình thức học (mục 9, ADR-0018).
 - **Quản lý thi:** cấm thi, gỡ cấm thi, lịch thi. Hệ thống chỉ cho biết sinh viên nào chưa đóng đủ học phí đúng
@@ -115,7 +115,7 @@ Ngoài ra có ba tác nhân tự động không phải người:
 | 12 | Điều chỉnh lớp học phần | Phòng Đào tạo | Không có BM riêng | QĐ12 | 17 | Yêu cầu nghiệp vụ (Lưu trữ, kiểm tra) |
 | 13 | Xem danh sách sinh viên của lớp | Phòng Đào tạo | BB01 | QĐ13 | 18 | Yêu cầu nghiệp vụ (Tra cứu, kết xuất) |
 | 14 | Lập phiếu thu tại quầy | Phòng Tài vụ | BM6 | QĐ14 | 19 | Yêu cầu nghiệp vụ (Lưu trữ, tính toán, kết xuất) |
-| 15 | Gán giao dịch chưa khớp | Phòng Tài vụ | BM6 | QĐ15 | 20 | Yêu cầu nghiệp vụ (Lưu trữ) |
+| 15 | Bỏ qua giao dịch chưa khớp | Phòng Tài vụ | Không có | QĐ15 | 20 | Yêu cầu nghiệp vụ (Lưu trữ) |
 | 16 | Lập báo cáo sinh viên chưa đóng học phí | Phòng Tài vụ | BM7 | QĐ16 | 21 | Yêu cầu nghiệp vụ (Kết xuất, tính toán) |
 | 17 | Chuyển giai đoạn học kỳ và ghi nợ học phí cố định | Bộ định thời | Không có | QĐ17 | 22 | Yêu cầu nghiệp vụ tự động (Lưu trữ, tính toán) |
 | 18 | Chốt phiếu đăng ký | Bộ định thời | BM5 | QĐ18 | 23 | Yêu cầu nghiệp vụ tự động (Lưu trữ) |
@@ -131,16 +131,15 @@ Ngoài ra có ba tác nhân tự động không phải người:
 | --- | --- | --- |
 | 1. Lập hồ sơ sinh viên | BM1, QĐ1 | YC08 (hồ sơ tối giản) |
 | 2. Nhập danh sách môn học | BM2, QĐ2 | Dữ liệu nền, không có yêu cầu riêng |
-| 3. Nhập chương trình học | BM3, QĐ3 | Không thực hiện (ADR-0019) |
+| 3. Nhập chương trình học | BM3, QĐ3 | Thực hiện theo ADR-0025 |
 | 4. Nhập môn học mở trong học kỳ | BM4, QĐ4 | YC10, YC11, YC12 |
 | 5. Lập phiếu đăng ký học phần | BM5, QĐ5 | YC03, YC04, YC05, YC18 |
-| 6. Lập phiếu thu học phí | BM6, QĐ6 | YC07, YC14, YC15, YC20 |
+| 6. Lập phiếu thu học phí | BM6, QĐ6 | YC07, YC14, YC20 |
 | 7. Lập báo cáo sinh viên chưa đóng học phí | BM7, QĐ7 | YC16 |
 
 ## 3. Danh sách biểu mẫu
 
-Biểu mẫu nghiệp vụ chính là các biểu mẫu BM1, BM4, BM5, BM6 của đề bài. BM2 được giữ làm cấu trúc của dữ liệu nền
-môn học; BM3 không thực hiện. Các trường đánh dấu _(bổ sung)_ được thêm vào để phục vụ phần mở rộng. Các dữ liệu
+Biểu mẫu nghiệp vụ chính là các biểu mẫu BM1, BM4, BM5, BM6 của đề bài. Phòng Đào tạo quản lý dữ liệu nền môn học bằng BM2; BM3 được quy định tại ADR-0025. Các trường đánh dấu _(bổ sung)_ được thêm vào để phục vụ phần mở rộng. Các dữ liệu
 còn lại được lưu thẳng trong hệ thống, không tạo phiếu riêng, gồm:
 
 - khoá tuyển sinh, mốc thời gian của học kỳ, khung giờ đăng ký;
@@ -157,10 +156,9 @@ còn lại được lưu thẳng trong hệ thống, không tạo phiếu riêng
 | Email _(bổ sung)_:           |     | Đối tượng:                   |     |
 | Khoá tuyển sinh _(bổ sung)_: |     | Hệ đào tạo _(bổ sung)_:      |     |
 
-Các trường Ngày sinh, Giới tính, Quê quán, Ngành học của BM1 gốc không được lưu, vì không qui định đăng ký hay học
-phí nào dùng tới (ADR-0019).
+BM1 bổ sung ngày sinh, giới tính, quê quán (tỉnh/huyện), khoa và ngành theo HS-18, ADR-0024 và ADR-0030. Quê quán dùng để tham khảo.
 
-### 3.2. BM2 – Danh sách môn học (dữ liệu nền)
+### 3.2. BM2 – Danh sách môn học
 
 **BM2: DANH SÁCH MÔN HỌC**
 
@@ -169,14 +167,18 @@ phí nào dùng tới (ADR-0019).
 | 1   |            |             | □ LT □ TH |         |                        |                           |
 | 2   |            |             | □ LT □ TH |         |                        |                           |
 
-Danh sách môn học là dữ liệu nền, nạp sẵn khi cài đặt, không có chức năng nhập. Môn TH đi kèm ghi Môn LT đi kèm và
-có mã là mã môn LT thêm `TH`. Môn TH đứng riêng (không có phần LT, ví dụ `CE119`) và môn LT để trống cột này. Số
-tín chỉ ở đây là tín chỉ mặc định; tín chỉ thực tế của từng học kỳ lấy từ BM4. Các qui định của QĐ2 đề (DT-01,
-DT-02) là ràng buộc của dữ liệu nền.
+Phòng Đào tạo thêm và sửa môn trong thẻ **Danh sách môn học**. Môn TH đi kèm ghi môn LT tương ứng
+và dùng mã LT thêm `TH`. Môn TH độc lập dùng mã riêng. Phòng Đào tạo nhập tín chỉ mặc định của
+từng môn, hệ thống tính số tiết theo DT-02. Tín chỉ thực tế của từng kỳ lấy từ BM4.
+
+Danh mục gồm nhóm môn tương đương, điều kiện **Tiên quyết** (phải đạt) và **Học trước** (phải có điểm).
+Hệ thống từ chối điều kiện tạo chu kỳ, kể cả chu kỳ qua các môn tương đương. Phòng Đào tạo chốt
+danh mục của kỳ trong giai đoạn Chuẩn bị. Kỳ chưa chốt tiếp tục ở Chuẩn bị khi tới mốc đăng ký.
+Có thể chọn kỳ để xem bản đã chốt. Danh mục và điều kiện của các kỳ đã chốt được giữ theo ADR-0026.
 
 ### 3.3. BM3 – Chương trình học
 
-Không thực hiện. Chương trình học không được dùng bởi qui định đăng ký hay học phí nào còn lại (ADR-0019).
+Phòng Đào tạo quản lý chương trình theo ngành, khóa tuyển sinh và hệ đào tạo. Mỗi dòng có môn BM2, học kỳ khuyến nghị và ghi chú. Bản BM3 theo kỳ được lưu cùng lúc chốt BM2 và dùng để tra cứu khi lập kế hoạch mở môn.
 
 ### 3.4. BM4 – Danh sách môn học mở (thời khoá biểu học kỳ)
 
@@ -432,7 +434,7 @@ Biểu mẫu liên quan: BM1 – Hồ sơ sinh viên.
 
 **Lập hồ sơ.**
 
-- **QĐ08.1** Chỉ Phòng Đào tạo được thêm, sửa, xoá hồ sơ, từng hồ sơ một (QV-01). Không có nhập hàng loạt.
+- **QĐ08.1** Chỉ Phòng Đào tạo được thêm, sửa hồ sơ, từng hồ sơ một (QV-01). Không có nhập hàng loạt.
 - **QĐ08.2** Hồ sơ gồm mã số sinh viên, họ tên, email, khoá tuyển sinh, hệ đào tạo và đối tượng ưu tiên, có thể
   không có đối tượng (QĐ1 đề, HS-11). Khoá chọn từ danh mục của YC09; hệ đào tạo chọn từ dữ liệu nền; đối tượng
   chọn từ danh mục đối tượng ưu tiên (mục 6).
@@ -449,7 +451,7 @@ Biểu mẫu liên quan: BM1 – Hồ sơ sinh viên.
 
 **Cập nhật hồ sơ.**
 
-- **QĐ08.6** Mã số sinh viên không sửa được. Nhập sai mã thì xoá hồ sơ rồi tạo lại (HS-12).
+- **QĐ08.6** Mã số sinh viên không sửa được sau khi tạo (HS-12).
 - **QĐ08.7** Sửa khoá, hệ đào tạo hoặc đối tượng ưu tiên thì **tính lại học phí** (HS-14, HP-12):
   - Nếu có học kỳ đang trong đợt đăng ký (giai đoạn Đăng ký hoặc Điều chỉnh): ghi dòng đảo cho mọi khoản nợ và
     giảm trừ của sinh viên trong học kỳ đó, rồi ghi lại học phí cố định, phụ thu và giảm trừ theo hồ sơ mới.
@@ -460,8 +462,7 @@ Biểu mẫu liên quan: BM1 – Hồ sơ sinh viên.
 
 **Xoá hồ sơ.**
 
-- **QĐ08.9** Chỉ xoá được hồ sơ khi sinh viên chưa có phiếu đăng ký và chưa có dòng sổ cái nào. Xoá hồ sơ thì xoá
-  luôn tài khoản (HS-12, HS-13).
+- **QĐ08.9** UI và API không cung cấp thao tác xóa hồ sơ, bảo toàn tài khoản và lịch sử (HS-12, ADR-0033).
 
 **Đặt lại mật khẩu.**
 
@@ -555,13 +556,15 @@ Biểu mẫu liên quan: BM4 – Danh sách môn học mở (thời khoá biểu
 
 Biểu mẫu liên quan: Không có biểu mẫu nghiệp vụ riêng.
 
-- **QĐ12.1** Ở giai đoạn Chuẩn bị, Phòng Đào tạo thêm, sửa, xoá lớp học phần, nhóm thực hành và buổi học tự do, theo
-  đúng các qui định QĐ11.6–QĐ11.10 (LHP-01).
+- **QĐ12.1** Ở giai đoạn Chuẩn bị, Phòng Đào tạo thêm, sửa lớp học phần, nhóm thực hành và buổi học tự do, theo đúng các
+  qui định QĐ11.6–QĐ11.10 (LHP-01).
 - **QĐ12.2** Từ giai đoạn Đăng ký trở đi chỉ được (LHP-02):
   - sửa sĩ số tối đa, không thấp hơn số sinh viên đã đăng ký;
   - điền giảng viên hoặc phòng còn trống.
 
-  Không thêm, không xoá lớp, không đổi lịch, không đổi hình thức thực hành (DT-11).
+  Không thêm lớp, không đổi lịch, không đổi hình thức thực hành (DT-11). Không có thao tác xoá lớp ở mọi giai đoạn;
+  trước khi giai đoạn Điều chỉnh bắt đầu, Phòng Đào tạo được **đóng lớp**: hệ thống huỷ mọi dòng đăng ký của lớp, trả
+  chỗ và ghi lý do. Đóng lớp LT đóng luôn các nhóm TH con (LHP-02, LHP-03).
 - **QĐ12.3** Mỗi lớp, kể cả nhóm thực hành, có sĩ số tối đa riêng và không bao giờ vượt. Thiếu chỗ thì sinh viên
   liên hệ Phòng Đào tạo để tăng sĩ số (DK-09).
 - **QĐ12.4** Cảnh báo trùng phòng, trùng giảng viên như QĐ11.10.
@@ -571,8 +574,8 @@ Biểu mẫu liên quan: Không có biểu mẫu nghiệp vụ riêng.
 - **QĐ12.6** Từ khi kết thúc Đăng ký đến trước khi bắt đầu Điều chỉnh, Phòng Đào tạo xem danh sách cụm dưới sĩ số tối
   thiểu và tự xác nhận huỷ từng cụm, kèm lý do bắt buộc (tối đa 500 ký tự). Hệ thống không tự huỷ. Ngoài khoảng này
   không huỷ được (LHP-02).
-- **QĐ12.7** Huỷ một cụm là huỷ lớp LT, mọi nhóm TH và mọi dòng đăng ký của cụm trong cùng một giao dịch: hoặc tất cả
-  thành công, hoặc không có gì thay đổi. Hệ thống trả chỗ, đảo phụ thu nếu có, giữ lại lớp và dòng đã huỷ để tra cứu
+- **QĐ12.7** Huỷ một cụm là đóng lớp LT, mọi nhóm TH còn mở và huỷ mọi dòng đăng ký của cụm trong cùng một giao dịch: hoặc tất cả
+  thành công, hoặc không có gì thay đổi. Hệ thống trả chỗ, đảo phụ thu nếu có, giữ lại lớp đã đóng và dòng đã huỷ để tra cứu
   và ghi nhật ký kiểm toán. Sinh viên thấy lý do trong mục "Đã huỷ" của phiếu (LHP-02, LHP-03).
 
 ### 5.13. YC13 – Xem danh sách sinh viên của lớp
@@ -595,14 +598,15 @@ Biểu mẫu liên quan: BM6 – Phiếu thu học phí.
 - **QĐ14.4** Bấm lập phiếu nhiều lần với cùng một yêu cầu chỉ tạo một phiếu thu (NFR-04).
 - **QĐ14.5** Phiếu thu không sửa, không xoá, không huỷ được (NFR-10, HP-13). Phiếu in được ngay sau khi lập.
 
-### 5.15. YC15 – Gán giao dịch chưa khớp
+### 5.15. YC15 – Bỏ qua giao dịch chưa khớp
 
-Biểu mẫu liên quan: BM6.
+Biểu mẫu liên quan: Không có biểu mẫu nghiệp vụ.
 
-- **QĐ15.1** Giao dịch có nội dung không đúng mã thanh toán thì vào hàng chờ của Phòng Tài vụ (TT-07).
-- **QĐ15.2** Phòng Tài vụ gán giao dịch cho một sinh viên và một học kỳ, hoặc đánh dấu bỏ qua.
-- **QĐ15.3** Gán giao dịch thì tạo phiếu thu với số tiền thực nhận. Thời điểm đóng là thời điểm giao dịch ngân
-  hàng, không phải lúc gán, để xác định đúng việc đóng trước hay sau hạn.
+- **QĐ15.1** Giao dịch không nhận ra mã thanh toán, hoặc mã không ứng với sinh viên hay học kỳ nào, thì ở trạng
+  thái chưa khớp để Phòng Tài vụ xem (TT-07).
+- **QĐ15.2** Phòng Tài vụ bỏ qua giao dịch chưa khớp và phải ghi lý do. Hệ thống lưu người bỏ qua và thời điểm.
+- **QĐ15.3** Không có thao tác gán giao dịch cho sinh viên. Khoản tiền cần hoàn hoặc chuyển lại được xử lý ngoài
+  hệ thống.
 
 ### 5.16. YC16 – Lập báo cáo sinh viên chưa đóng học phí
 
@@ -656,8 +660,8 @@ Biểu mẫu liên quan: Không có biểu mẫu nghiệp vụ.
 
 Biểu mẫu liên quan: BM6.
 
-- **QĐ20.1** Nội dung chuyển khoản đúng mã thanh toán (QĐ06.4) thì giao dịch tự khớp với sinh viên và học kỳ.
-  Không khớp thì vào hàng chờ của YC15.
+- **QĐ20.1** Nội dung chuyển khoản đúng mã thanh toán (QĐ06.4) thì giao dịch tự khớp với sinh viên và học kỳ,
+  kể cả khi quá hạn đóng hoặc học kỳ chưa ghi nợ. Không khớp thì ở trạng thái chưa khớp của YC15.
 - **QĐ20.2** Ghi có đúng số tiền thực nhận (TT-06):
   - Thiếu thì sinh viên còn nợ, và mã QR kế tiếp hiện phần còn lại.
   - Thừa thì thành số dư có.
@@ -695,7 +699,7 @@ Biểu mẫu liên quan: Không có biểu mẫu nghiệp vụ.
 
 - **QĐ23.1** Khi một thanh toán làm số tiền còn lại của sinh viên trong học kỳ chuyển từ lớn hơn 0 về 0 hoặc thấp
   hơn, hệ thống gửi một email đóng đủ tới email trong hồ sơ sinh viên (TT-10). Áp cho mọi kênh: thu tại quầy
-  (YC14), gán giao dịch (YC15), chuyển khoản (YC20), đối soát ghi bù (YC21).
+  (YC14), chuyển khoản (YC20), đối soát ghi bù (YC21).
 - **QĐ23.2** Thanh toán tiếp theo khi đã đóng đủ không gửi thêm email. Nếu tính lại học phí (QĐ08.7) làm số tiền
   còn lại lớn hơn 0 trở lại, lần đóng đủ sau sẽ gửi email mới.
 - **QĐ23.3** Email ghi học kỳ, số tiền phải đóng và tổng số tiền đã đóng.
@@ -759,7 +763,7 @@ ký hoặc dòng sổ cái lúc ghi (§10). Sơ đồ luồng dữ liệu của 
 | 1   | Hồ sơ và tài khoản sinh viên, đối tượng ưu tiên, khoá tuyển sinh | X    |              |              |
 | 2   | Mốc thời gian học kỳ, khung giờ đăng ký, giới hạn tín chỉ | X           |              |              |
 | 3   | Thời khoá biểu, lớp học phần, danh sách sinh viên của lớp | X           |              |              |
-| 4   | Bảng phí, đơn giá, tài khoản nhận, thu tiền, gán giao dịch, đối soát, BM7 |  | X       |              |
+| 4   | Bảng phí, đơn giá, tài khoản nhận, thu tiền, bỏ qua giao dịch, đối soát, BM7 |  | X       |              |
 | 5   | Đăng ký học phần, xem phiếu đăng ký, công nợ, phiếu thu |               |              | X (của mình) |
 
 Ngoài bảng phân quyền trên:
@@ -799,10 +803,10 @@ Ngoài bảng phân quyền trên:
 | ------------------------------------------------------ | -------------------------------------------------------------------------------- |
 | BM1 – Hồ sơ sinh viên                                  | YC08                                                       |
 | BM2 – Danh sách môn học                                | Dữ liệu nền, được đọc ở YC02, YC03, YC11                   |
-| BM3 – Chương trình học                                 | Không thực hiện                                            |
+| BM3 – Chương trình học                                 | Tham khảo khi lập thời khoá biểu                          |
 | BM4 – Danh sách môn học mở (thời khoá biểu học kỳ)     | YC11                                                       |
 | BM5 – Phiếu đăng ký học phần                           | YC03, YC04, YC05, YC18, YC22                               |
-| BM6 – Phiếu thu học phí                                | YC07, YC14, YC15, YC20                                     |
+| BM6 – Phiếu thu học phí                                | YC07, YC14, YC20                                           |
 | BM7 – Danh sách sinh viên chưa hoàn thành đóng học phí | YC16                                                       |
 | BB01 – Danh sách sinh viên của lớp học phần            | YC13                                                       |
 | BB02 – Thời khoá biểu tuần                             | YC05                                                       |
@@ -813,7 +817,7 @@ Ngoài bảng phân quyền trên:
 **Điểm lệch so với đề bài.** Nhóm thống nhất một số qui ước để làm rõ những chỗ đề bài không qui định chi tiết:
 
 - **Thu hẹp BM1–BM3** (ADR-0019). BM1 chỉ giữ các trường việc đăng ký và tính học phí cần, thêm email để gửi email
-  đóng đủ. BM2 là dữ liệu nền nạp sẵn. BM3 không thực hiện, nên không có môn tự do.
+  đóng đủ. BM2 và BM3 được bổ sung lại theo ADR-0026 và ADR-0025.
 - **Học phí lai thay cho QĐ5** (ADR-0003). Học phí gồm học phí cố định mỗi học kỳ chính theo khoá, cộng phụ thu
   theo tín chỉ cho học lại, cải thiện và học hè. Đơn giá 27.000đ/37.000đ của đề được giữ làm đơn giá phụ thu mặc
   định.

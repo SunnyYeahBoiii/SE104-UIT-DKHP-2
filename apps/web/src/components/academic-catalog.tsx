@@ -3,8 +3,23 @@
 import { AlertTriangle, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
-import { api, ApiError } from '@/lib/auth'
-import { Banner, Button, Card, Field, Input, Modal, PageHeader, tabClass, tabListClass } from './ui'
+import { SkeletonRows } from '@/components/skeletons/primitives'
+import { COHORT_COLUMNS, GROUP_COLUMNS } from '@/components/skeletons/staff'
+import { api } from '@/lib/auth'
+import { isTemporaryError, notifyApiError, notifySuccess } from '@/lib/notifications'
+import {
+  Banner,
+  Button,
+  Card,
+  ConfirmDialog,
+  Field,
+  Input,
+  LoadError,
+  Modal,
+  PageHeader,
+  tabClass,
+  tabListClass,
+} from './ui'
 
 type PriorityGroup = {
   id: number
@@ -55,6 +70,8 @@ export function AcademicCatalog() {
   const [loading, setLoading] = useState(true)
   const [drawer, setDrawer] = useState<Drawer>(null)
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  const [formError, setFormError] = useState('')
+  const [removing, setRemoving] = useState<PriorityGroup | null>(null)
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
@@ -84,7 +101,7 @@ export function AcademicCatalog() {
           }
         : EMPTY_FORM,
     )
-    setError('')
+    setFormError('')
     setDrawer({ kind: 'priorityGroup', id: group?.id })
   }
 
@@ -100,7 +117,7 @@ export function AcademicCatalog() {
           }
         : EMPTY_FORM,
     )
-    setError('')
+    setFormError('')
     setDrawer({ kind: 'cohort', id: cohort?.id })
   }
 
@@ -112,18 +129,18 @@ export function AcademicCatalog() {
     const priority = Number(form.priority)
     const year = Number(form.admissionYear)
     if (!code || (isGroup && !form.name.trim())) {
-      setError('Mã và tên không được để trống.')
+      setFormError('Mã và tên không được để trống.')
       return
     }
     if (
       isGroup &&
       (!Number.isInteger(rate) || rate < 0 || rate > 100 || !Number.isInteger(priority))
     ) {
-      setError('Tỉ lệ giảm phải là số nguyên từ 0 đến 100; độ ưu tiên phải là số nguyên.')
+      setFormError('Tỉ lệ giảm phải là số nguyên từ 0 đến 100; độ ưu tiên phải là số nguyên.')
       return
     }
     if (!isGroup && !Number.isInteger(year)) {
-      setError('Năm nhập học phải là số nguyên.')
+      setFormError('Năm nhập học phải là số nguyên.')
       return
     }
 
@@ -131,42 +148,49 @@ export function AcademicCatalog() {
       ? { code, name: form.name.trim(), discountRate: rate, priority }
       : { code, admissionYear: year }
     const path = isGroup ? 'priority-groups' : 'cohorts'
+    const subject = `${isGroup ? 'đối tượng' : 'khoá'} ${code}`
     setSaving(true)
+    setFormError('')
     try {
       await api(`/academic-catalog/${path}${drawer.id ? `/${drawer.id}` : ''}`, {
         method: drawer.id ? 'PATCH' : 'POST',
         body: JSON.stringify(body),
       })
       setDrawer(null)
+      notifySuccess(`${drawer.id ? 'Đã lưu' : 'Đã thêm'} ${subject}.`)
       await load()
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : 'Không lưu được. Vui lòng thử lại.')
+      setFormError(
+        notifyApiError(
+          cause,
+          () => void save(),
+          `Chưa ${drawer.id ? 'lưu' : 'thêm'} được ${subject}`,
+          true,
+        ),
+      )
     } finally {
       setSaving(false)
     }
   }
 
-  const remove = async (kind: 'priorityGroup' | 'cohort', id: number) => {
-    const path = kind === 'priorityGroup' ? 'priority-groups' : 'cohorts'
+  const remove = async (group: PriorityGroup) => {
+    setSaving(true)
     try {
-      await api(`/academic-catalog/${path}/${id}`, { method: 'DELETE' })
-      setError('')
+      await api(`/academic-catalog/priority-groups/${group.id}`, { method: 'DELETE' })
+      setRemoving(null)
+      notifySuccess(`Đã xoá đối tượng ${group.name}.`)
       await load()
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : 'Không xoá được. Vui lòng thử lại.')
+      notifyApiError(cause, () => void remove(group), `Chưa xoá được đối tượng ${group.name}`)
+      if (!isTemporaryError(cause)) setRemoving(null)
+    } finally {
+      setSaving(false)
     }
   }
 
   const duplicates = catalog.priorityGroups.filter((group) => group.duplicatePriority)
   const groupDeletionReason = (group: PriorityGroup) =>
     group.studentCount > 0 ? `Đang có ${group.studentCount} sinh viên thuộc đối tượng này.` : ''
-  const cohortDeletionReason = (cohort: Cohort) => {
-    const reasons: string[] = []
-    if (cohort.studentCount > 0) reasons.push(`${cohort.studentCount} sinh viên`)
-    if (cohort.feeScheduleCount > 0) reasons.push(`${cohort.feeScheduleCount} bảng phí`)
-    if (cohort.registrationSlotCount > 0) reasons.push(`${cohort.registrationSlotCount} khung giờ`)
-    return reasons.length ? `Đang có ${reasons.join(', ')}.` : ''
-  }
 
   return (
     <div className="space-y-4 lg:space-y-6">
@@ -185,8 +209,7 @@ export function AcademicCatalog() {
         }
       />
 
-      {error && !drawer ? <Banner tone="danger">{error}</Banner> : null}
-      {loading ? <p className="text-sm text-muted">Đang tải…</p> : null}
+      {error ? <LoadError onRetry={() => void load()}>{error}</LoadError> : null}
 
       {duplicates.length > 0 ? (
         <Banner tone="warning">
@@ -210,10 +233,7 @@ export function AcademicCatalog() {
               type="button"
               role="tab"
               aria-selected={tab === value}
-              onClick={() => {
-                setTab(value)
-                setError('')
-              }}
+              onClick={() => setTab(value)}
               className={tabClass(tab === value)}
             >
               {label}
@@ -234,6 +254,7 @@ export function AcademicCatalog() {
                 </tr>
               </thead>
               <tbody>
+                {loading ? <SkeletonRows columns={GROUP_COLUMNS} rows={6} cellClass={TD} /> : null}
                 {catalog.priorityGroups.map((group) => {
                   const reason = groupDeletionReason(group)
                   return (
@@ -268,7 +289,7 @@ export function AcademicCatalog() {
                             aria-label={`Xoá ${group.name}`}
                             title={reason || 'Xoá đối tượng'}
                             disabled={Boolean(reason)}
-                            onClick={() => void remove('priorityGroup', group.id)}
+                            onClick={() => setRemoving(group)}
                           >
                             <Trash2 size={16} /> Xoá
                           </Button>
@@ -292,8 +313,8 @@ export function AcademicCatalog() {
                 </tr>
               </thead>
               <tbody>
+                {loading ? <SkeletonRows columns={COHORT_COLUMNS} rows={5} cellClass={TD} /> : null}
                 {catalog.cohorts.map((cohort) => {
-                  const reason = cohortDeletionReason(cohort)
                   return (
                     <tr key={cohort.id} className="border-t border-line">
                       <td data-cell="title" className={TD}>
@@ -319,15 +340,6 @@ export function AcademicCatalog() {
                             onClick={() => openCohort(cohort)}
                           >
                             <Pencil size={16} /> Sửa
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            aria-label={`Xoá khoá ${cohort.code}`}
-                            title={reason || 'Xoá khoá'}
-                            disabled={Boolean(reason)}
-                            onClick={() => void remove('cohort', cohort.id)}
-                          >
-                            <Trash2 size={16} /> Xoá
                           </Button>
                         </div>
                       </td>
@@ -358,7 +370,7 @@ export function AcademicCatalog() {
           }
         >
           <div className="space-y-5">
-            {error ? <Banner tone="danger">{error}</Banner> : null}
+            {formError ? <Banner tone="danger">{formError}</Banner> : null}
             <Field label={drawer.kind === 'priorityGroup' ? 'Mã đối tượng' : 'Mã khoá'}>
               <Input
                 aria-label="Mã"
@@ -417,6 +429,17 @@ export function AcademicCatalog() {
             )}
           </div>
         </Modal>
+      ) : null}
+
+      {removing ? (
+        <ConfirmDialog
+          title="Xoá đối tượng ưu tiên"
+          message={`Xoá đối tượng ${removing.name} (${removing.code}) khỏi danh mục?`}
+          confirmLabel="Xoá đối tượng"
+          busy={saving}
+          onConfirm={() => void remove(removing)}
+          onCancel={() => setRemoving(null)}
+        />
       ) : null}
     </div>
   )

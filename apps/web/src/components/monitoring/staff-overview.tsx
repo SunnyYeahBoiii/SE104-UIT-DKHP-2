@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react'
 
 import { TermTimeline } from '@/components/terms/term-timeline'
 import { TodoList } from '@/components/todo-list'
-import { Banner, buttonClass, Card, PageHeader, StatCard, StatGrid } from '@/components/ui'
+import { StaffOverviewBody } from '@/components/skeletons/staff'
+import { buttonClass, Card, LoadError, PageHeader, StatCard, StatGrid } from '@/components/ui'
 import { api } from '@/lib/auth'
 import type { OverviewResponse } from '@/lib/monitor'
 import type { TermsResponse, TermView } from '@/lib/terms'
@@ -61,7 +62,8 @@ export function StaffOverview() {
   return (
     <div className="space-y-4 lg:space-y-6">
       <PageHeader title="Tổng quan" />
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? <LoadError>{error}</LoadError> : null}
+      {!overview && !error ? <StaffOverviewBody /> : null}
       {overview ? (
         <StatGrid label="Thống kê theo giai đoạn">
           {cardsFor(overview).map((card) => (
@@ -75,44 +77,46 @@ export function StaffOverview() {
         </StatGrid>
       ) : null}
       {/* Mobile and tablet read top to bottom, open work first; desktop puts it in a side column. */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="min-w-0 space-y-4 max-lg:order-2 lg:space-y-6">
-          {term ? (
-            <Card>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-semibold text-ink md:text-lg">
-                  Học kỳ {term.code} · {PHASE_LABELS[term.phase]}
+      {overview ? (
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="min-w-0 space-y-4 max-lg:order-2 lg:space-y-6">
+            {term ? (
+              <Card>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-semibold text-ink md:text-lg">
+                    Học kỳ {term.code} · {PHASE_LABELS[term.phase]}
+                  </h2>
+                  <Link href={`/staff/terms/${term.code}`} className={buttonClass('secondary')}>
+                    Xem mốc thời gian
+                  </Link>
+                </div>
+                <TermTimeline
+                  now={overview?.now ?? new Date().toISOString()}
+                  milestones={term.milestones}
+                  editable={term.editable}
+                  slots={term.slots}
+                  invalidRanges={[]}
+                />
+              </Card>
+            ) : null}
+            {inProgress.map((item) => (
+              <Card key={item.code}>
+                <h2 className="mb-3 text-base font-semibold text-ink md:text-lg">
+                  Học kỳ {item.code} · {PHASE_LABELS[item.phase]}
                 </h2>
-                <Link href={`/staff/terms/${term.code}`} className={buttonClass('secondary')}>
-                  Xem mốc thời gian
-                </Link>
-              </div>
-              <TermTimeline
-                now={overview?.now ?? new Date().toISOString()}
-                milestones={term.milestones}
-                editable={term.editable}
-                slots={term.slots}
-                invalidRanges={[]}
-              />
-            </Card>
-          ) : null}
-          {inProgress.map((item) => (
-            <Card key={item.code}>
-              <h2 className="mb-3 text-base font-semibold text-ink md:text-lg">
-                Học kỳ {item.code} · {PHASE_LABELS[item.phase]}
-              </h2>
-              <TermTimeline
-                now={overview?.now ?? new Date().toISOString()}
-                milestones={item.milestones}
-                editable={item.editable}
-                slots={item.slots}
-                invalidRanges={[]}
-              />
-            </Card>
-          ))}
+                <TermTimeline
+                  now={overview?.now ?? new Date().toISOString()}
+                  milestones={item.milestones}
+                  editable={item.editable}
+                  slots={item.slots}
+                  invalidRanges={[]}
+                />
+              </Card>
+            ))}
+          </div>
+          {overview ? <TodoList testId="staff-todos" todos={overview.todos} /> : null}
         </div>
-        {overview ? <TodoList testId="staff-todos" todos={overview.todos} /> : null}
-      </div>
+      ) : null}
     </div>
   )
 }

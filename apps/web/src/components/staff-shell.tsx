@@ -3,6 +3,7 @@
 import {
   Banknote,
   CalendarClock,
+  BookOpen,
   ChevronsLeft,
   ChevronsRight,
   FileBarChart2,
@@ -22,9 +23,13 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
+import { Line, times } from '@/components/skeletons/primitives'
+import { CustomDropdown } from '@/components/dropdown'
+import { Skeleton } from '@/components/ui'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 
 import { api, ROLE_LABELS, type AuthUser, type Role } from '@/lib/auth'
+import { notifyApiError } from '@/lib/notifications'
 import { LogoutButton } from './logout-button'
 import { SessionWatcher } from './session-watcher'
 import { buttonClass, Modal } from './ui'
@@ -47,6 +52,7 @@ const NAV: Record<'ACADEMIC_OFFICE' | 'FINANCE_OFFICE', NavItem[]> = {
       short: 'Đối tượng',
       icon: GraduationCap,
     },
+    { href: '/staff/curriculum', label: 'Chương trình học', short: 'Chương trình', icon: BookOpen },
     { href: '/staff/terms', label: 'Học kỳ và khung giờ', short: 'Học kỳ', icon: CalendarClock },
     { href: '/staff/sections', label: 'Thời khoá biểu và lớp', short: 'Lớp học', icon: Table2 },
     { href: '/staff/registration', label: 'Theo đăng ký', short: 'Đăng ký', icon: MonitorCheck },
@@ -59,7 +65,7 @@ const NAV: Record<'ACADEMIC_OFFICE' | 'FINANCE_OFFICE', NavItem[]> = {
     { href: '/staff/reconciliation', label: 'Đối soát', short: 'Đối soát', icon: Scale },
     { href: '/staff/receipts', label: 'Phiếu thu', short: 'Phiếu thu', icon: ReceiptText },
     { href: '/staff/fees', label: 'Bảng phí và tham số', short: 'Bảng phí', icon: Settings2 },
-    { href: '/staff/bm7', label: 'Báo cáo công nợ (BM7)', short: 'BM7', icon: FileBarChart2 },
+    { href: '/staff/bm7', label: 'Báo cáo công nợ', short: 'Báo cáo', icon: FileBarChart2 },
   ],
 }
 
@@ -70,6 +76,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
   const [user, setUser] = useState<AuthUser | null>(null)
+  const [failed, setFailed] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [query, setQuery] = useState('')
   const [term, setTerm] = useState('20262')
@@ -79,7 +86,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     void api<{ user: AuthUser }>('/auth/me')
       .then(({ user }) => setUser(user))
-      .catch(() => undefined)
+      .catch(() => setFailed(true))
   }, [])
 
   useEffect(() => {
@@ -100,11 +107,16 @@ export function StaffShell({ children }: { children: ReactNode }) {
   }, [user?.activeRole, pathname])
 
   const role = user?.activeRole
+  const navLoading = !user && !failed
   const items = role && role !== 'STUDENT' ? NAV[role] : []
   const switchRole = async (next: Role) => {
-    await api('/auth/switch-role', { method: 'POST', body: JSON.stringify({ role: next }) })
-    router.refresh()
-    window.location.reload()
+    try {
+      await api('/auth/switch-role', { method: 'POST', body: JSON.stringify({ role: next }) })
+      router.refresh()
+      window.location.reload()
+    } catch (error) {
+      notifyApiError(error, () => void switchRole(next), 'Chưa chuyển được vai trò')
+    }
   }
 
   const current = items.find(({ href }) => isActive(pathname, href))
@@ -121,7 +133,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
 
   const searchForm = (
     <form
-      className="flex min-w-0 flex-1 items-center gap-2 rounded-sm border border-line px-3 focus-within:border-brand-500 lg:max-w-md"
+      className="flex min-w-0 flex-1 items-center gap-2 rounded-sm border border-line px-3 outline-offset-2 outline-brand-500 has-[input:focus-visible]:outline-3 lg:max-w-md"
       action="/staff/students"
       onSubmit={search}
     >
@@ -140,18 +152,18 @@ export function StaffShell({ children }: { children: ReactNode }) {
     user?.roles && user.roles.length > 1 ? (
       <label className="flex items-center gap-2 text-sm text-muted">
         <span className="md:max-xl:sr-only">Vai trò</span>
-        <select
+        <CustomDropdown
           aria-label="Chuyển vai trò"
           value={role ?? ''}
-          onChange={(event) => void switchRole(event.target.value as Role)}
-          className="h-11 min-w-0 rounded-sm border border-brand-200 bg-surface px-2 text-base text-brand-700 max-md:flex-1 md:text-sm"
+          onValueChange={(value) => void switchRole(value as Role)}
+          className="text-brand-700 max-md:flex-1 md:w-auto"
         >
           {user.roles.map((item) => (
             <option key={item} value={item}>
               {ROLE_LABELS[item]}
             </option>
           ))}
-        </select>
+        </CustomDropdown>
       </label>
     ) : null
 
@@ -197,7 +209,19 @@ export function StaffShell({ children }: { children: ReactNode }) {
             <div className="flex">{searchForm}</div>
             {roleSwitch}
             <nav aria-label="Menu nhân viên">
-              <ul className="space-y-1">
+              <ul className="space-y-1" aria-busy={navLoading}>
+                {navLoading
+                  ? times(8).map((item) => (
+                      <li
+                        key={item}
+                        aria-hidden="true"
+                        className="flex min-h-12 items-center gap-3 px-3"
+                      >
+                        <Skeleton className="size-5 shrink-0 rounded-sm" />
+                        <Skeleton className={`h-3 rounded-sm ${item % 2 ? 'w-28' : 'w-40'}`} />
+                      </li>
+                    ))
+                  : null}
                 {items.map(({ href, label, icon: Icon }) => {
                   const active = isActive(pathname, href)
                   return (
@@ -252,7 +276,21 @@ export function StaffShell({ children }: { children: ReactNode }) {
           aria-label="Điều hướng nhân viên"
           className={`min-h-0 flex-1 overflow-y-auto p-2 ${collapsed ? '' : 'lg:p-3'}`}
         >
-          <ul className="space-y-1">
+          <ul className="space-y-1" aria-busy={navLoading}>
+            {navLoading
+              ? times(8).map((item) => (
+                  <li
+                    key={item}
+                    aria-hidden="true"
+                    className={`flex min-h-14 flex-col items-center justify-center gap-2 px-1 py-2 ${collapsed ? '' : 'lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3'}`}
+                  >
+                    <Skeleton className="size-5 shrink-0 rounded-sm" />
+                    <Skeleton
+                      className={`h-2.5 w-12 rounded-sm ${collapsed ? '' : `lg:h-3 ${item % 2 ? 'lg:w-24' : 'lg:w-32'}`}`}
+                    />
+                  </li>
+                ))
+              : null}
             {items.map(({ href, label, short, icon: Icon }) => {
               const active = isActive(pathname, href)
               return (
@@ -290,23 +328,28 @@ export function StaffShell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <SessionWatcher />
         <header className="hidden h-16 shrink-0 items-center gap-3 border-b border-line bg-surface px-6 md:flex xl:gap-4 xl:px-8">
-          <select
-            aria-label="Chọn học kỳ"
-            value={term}
-            onChange={(event) => setTerm(event.target.value)}
-            className="hidden h-11 rounded-sm border border-neutral-200 bg-surface px-2 text-sm text-ink xl:block"
-          >
-            <option value="20262">HK2 2026-2027 · 20262</option>
-            <option value="20261">HK1 2026-2027 · 20261</option>
-          </select>
+          <div className="hidden w-56 shrink-0 xl:block">
+            <CustomDropdown aria-label="Chọn học kỳ" value={term} onValueChange={setTerm}>
+              <option value="20262">HK2 2026-2027 · 20262</option>
+              <option value="20261">HK1 2026-2027 · 20261</option>
+            </CustomDropdown>
+          </div>
           {searchForm}
           {roleSwitch}
           <div className="ml-auto flex shrink-0 items-center gap-1">
             <div className="mr-2 hidden text-right lg:block">
               <p className="text-sm font-medium whitespace-nowrap">
-                {user?.fullName ?? 'Đang tải…'}
+                {user?.fullName ?? (failed ? '' : <Line className="ml-auto w-32" />)}
               </p>
-              <p className="text-xs text-muted">{role ? ROLE_LABELS[role] : ''}</p>
+              <p className="text-xs text-muted">
+                {role ? (
+                  ROLE_LABELS[role]
+                ) : failed ? (
+                  ''
+                ) : (
+                  <Line size="xs" className="ml-auto w-24" />
+                )}
+              </p>
             </div>
             <Link
               href="/change-password"

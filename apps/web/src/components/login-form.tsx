@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { api, ApiError, homeFor, safeReturnTo, withReturnTo, type AuthUser } from '@/lib/auth'
 import { AuthFrame } from '@/components/auth-frame'
 import { Banner, Button, Card, Field, Input, PasswordInput } from '@/components/ui'
-import { notifyApiError } from '@/lib/notifications'
+import { isTemporaryError, notifyApiError } from '@/lib/notifications'
 
 type LoginBody = { status: 'OK' | 'MUST_CHANGE_PASSWORD' | 'ROLE_SELECTION'; user: AuthUser }
 
@@ -34,14 +34,10 @@ export function LoginForm() {
         return router.replace(withReturnTo('/select-role', returnTo))
       router.replace(returnTo || homeFor(result.user.activeRole))
     } catch (caught) {
-      notifyApiError(caught, () => void submit(event), 'Không thể đăng nhập. Vui lòng thử lại.')
-      setError(
-        caught instanceof ApiError && caught.status < 500
-          ? caught.message
-          : caught instanceof ApiError
-            ? ''
-            : 'Không thể đăng nhập. Vui lòng thử lại.',
-      )
+      // Every refused login stays on the form, including a locked or disabled account.
+      if (caught instanceof ApiError && caught.status < 500 && !isTemporaryError(caught))
+        setError(caught.message)
+      else notifyApiError(caught, () => void submit(event), 'Chưa đăng nhập được')
     } finally {
       setLoading(false)
     }

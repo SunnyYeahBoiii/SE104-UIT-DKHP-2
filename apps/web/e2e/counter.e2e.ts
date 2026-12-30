@@ -109,7 +109,6 @@ test('D.4.2: bàn phím đầy đủ, cảnh báo thu thừa, in A5/80mm và t�
   await page.keyboard.press('Control+Enter')
   await page.getByTestId('counter-confirm-ok').click()
   await expect(page.getByTestId('counter-receipt')).toContainText('PT-20262-00045')
-  await expect(page.getByTestId('counter-shift-total')).toHaveText('5.500.000 đ')
   await expect(page.locator('[data-testid="bm6-print"]')).toHaveClass(/receipt-a5/)
 
   await page.evaluate(() => {

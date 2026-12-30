@@ -26,6 +26,11 @@ export class RegistrationController {
     return this.registration.overview(req.auth!.user.id, sectionFilters(query))
   }
 
+  @Get('calendar')
+  calendar(@Req() req: AuthRequest) {
+    return this.registration.calendar(req.auth!.user.id)
+  }
+
   /** B.4.3: student's own weekly timetable, for the term in progress or the one being registered. */
   @Get('timetable')
   timetable(@Req() req: AuthRequest, @Query('scope') scope: unknown) {

@@ -768,7 +768,7 @@ Người dùng: Phòng Đào tạo. Yêu cầu: YC11. Biểu mẫu: BM4. Qui đ�
 
 ### 17. Lập sơ đồ luồng dữ liệu cho yêu cầu Điều chỉnh lớp học phần
 
-Người dùng: Phòng Đào tạo. Yêu cầu: YC12. Qui định: QĐ12.1–QĐ12.4, LHP-01, LHP-02, DK-09.
+Người dùng: Phòng Đào tạo. Yêu cầu: YC12. Qui định: QĐ12.1–QĐ12.4, LHP-01, LHP-02, LHP-03, DK-09.
 
 **1) Sơ đồ:**
 
@@ -776,12 +776,13 @@ Người dùng: Phòng Đào tạo. Yêu cầu: YC12. Qui định: QĐ12.1–QĐ
 
 **2) Mô tả các luồng dữ liệu:**
 
-- **D1:** Thao tác (Thêm, Sửa, Xoá) trên lớp học phần, nhóm thực hành hoặc buổi học; các thông tin mới: Sĩ số tối
+- **D1:** Thao tác (Thêm, Sửa, Đóng lớp) trên lớp học phần, nhóm thực hành hoặc buổi học; các thông tin mới: Sĩ số tối
   đa, Giảng viên, Phòng, Lịch học, Hình thức thực hành, Hệ đào tạo, Khoá dành cho, Ngôn ngữ, Ghi chú.
 - **D2:** *Không có*
 - **D3:** Giai đoạn của học kỳ (`term`). Lớp và các buổi học hiện tại, Số đã đăng ký (`course_section`, `meeting`).
   Danh sách giảng viên, phòng, hệ đào tạo (dữ liệu nền). Các buổi học khác trong học kỳ, để tính cảnh báo.
-- **D4:** Lớp, nhóm thực hành hoặc buổi học sau khi thêm, sửa, xoá.
+- **D4:** Lớp, nhóm thực hành hoặc buổi học sau khi thêm, sửa. Khi đóng lớp: Thời điểm đóng, và các dòng đăng ký của lớp
+  chuyển sang Đã huỷ kèm lý do (`enrollment`).
 - **D5:** *Không có*
 - **D6:** Cảnh báo trùng phòng, trùng giảng viên (nếu có).
 
@@ -792,7 +793,8 @@ Người dùng: Phòng Đào tạo. Yêu cầu: YC12. Qui định: QĐ12.1–QĐ
 - **B3:** Đọc **D3** từ bộ nhớ phụ
 - **B4:** Nếu Giai đoạn (D3) là Chuẩn bị (LHP-01): kiểm tra dữ liệu mới theo đúng các qui định của mục 16 (QĐ11.6–
   QĐ11.9). Nếu không thoả đến **B9**
-- **B5:** Nếu Giai đoạn (D3) từ Đăng ký trở đi (LHP-02): Thao tác phải là Sửa và chỉ đổi Sĩ số tối đa, hoặc điền
+- **B5:** Nếu Thao tác là Đóng lớp: Giai đoạn phải là Chuẩn bị hoặc Đăng ký. Nếu Thao tác khác và Giai đoạn (D3) từ Đăng
+  ký trở đi (LHP-02): Thao tác phải là Sửa và chỉ đổi Sĩ số tối đa, hoặc điền
   Giảng viên, Phòng còn trống. Nếu không thoả đến **B9**
 - **B6:** Nếu đổi Sĩ số tối đa: kiểm tra Sĩ số tối đa mới (D1) ≥ Số đã đăng ký (D3)? Nếu không đến **B9**
 - **B7:** Lưu **D4** xuống bộ nhớ phụ. Câu lệnh sửa Sĩ số tối đa kèm điều kiện Sĩ số tối đa mới ≥ Số đã đăng ký tại
@@ -801,7 +803,7 @@ Người dùng: Phòng Đào tạo. Yêu cầu: YC12. Qui định: QĐ12.1–QĐ
 - **B9:** Đóng kết nối cơ sở dữ liệu
 - **B10:** Kết thúc
 
-> **Ghi chú:** Từ giai đoạn Đăng ký, không thêm, xoá lớp hay đổi lịch, vì sinh viên đã xếp thời khoá biểu theo lịch
+> **Ghi chú:** Từ giai đoạn Đăng ký, không thêm lớp hay đổi lịch, vì sinh viên đã xếp thời khoá biểu theo lịch
 > đó. Cách duy nhất để thêm chỗ là tăng Sĩ số tối đa (QĐ12.3). Điều kiện ở B7 chặn trường hợp sinh viên vừa đăng ký
 > thêm giữa B3 và B7.
 
@@ -889,46 +891,36 @@ HP-11, NFR-04.
 
 ---
 
-### 20. Lập sơ đồ luồng dữ liệu cho yêu cầu Gán giao dịch chưa khớp
+### 20. Lập sơ đồ luồng dữ liệu cho yêu cầu Bỏ qua giao dịch chưa khớp
 
-Người dùng: Phòng Tài vụ. Yêu cầu: YC15. Biểu mẫu: BM6. Qui định: QĐ15.1–QĐ15.3, TT-05, TT-07, TT-10.
+Người dùng: Phòng Tài vụ. Yêu cầu: YC15. Biểu mẫu: không có. Qui định: QĐ15.1–QĐ15.3, TT-07.
 
 **1) Sơ đồ:**
 
-![Sơ đồ luồng dữ liệu Gán giao dịch chưa khớp](./dfd/20-gan-giao-dich.svg)
+![Sơ đồ luồng dữ liệu Bỏ qua giao dịch chưa khớp](./dfd/20-bo-qua-giao-dich.svg)
 
 **2) Mô tả các luồng dữ liệu:**
 
-- **D1:** Giao dịch chưa khớp, Thao tác (Gán hoặc Bỏ qua), Mã số sinh viên, Học kỳ.
+- **D1:** Giao dịch chưa khớp, Lý do bỏ qua.
 - **D2:** *Không có*
 - **D3:** Giao dịch: Mã giao dịch SePay, Số tiền, Nội dung, Thời điểm giao dịch, Trạng thái (`bank_transaction`).
-  Hồ sơ sinh viên kèm Email. Danh sách học kỳ. Các dòng sổ cái của sinh viên trong Học kỳ.
-- **D4:**
-  - Thao tác Bỏ qua: Trạng thái giao dịch = Bỏ qua.
-  - Thao tác Gán: Trạng thái giao dịch = Đã gán; phiếu thu với Kênh = Chuyển khoản, Số tiền = Số tiền thực nhận,
-    Thời điểm đóng = Thời điểm giao dịch, Người thu = người gán; dòng ghi có Thanh toán; sự kiện email đóng đủ nếu
-    đóng đủ.
+- **D4:** Trạng thái giao dịch = Bỏ qua, Lý do bỏ qua, Thời điểm xử lý; dòng nhật ký với người bỏ qua.
 - **D5:** *Không có*
 - **D6:** *Không có*
 
 **3) Thuật toán:**
 
 - **B1:** Nhận **D1** từ người dùng
-- **B2:** Kết nối cơ sở dữ liệu
-- **B3:** Đọc **D3** từ bộ nhớ phụ
-- **B4:** Mở transaction, khoá giao dịch. Kiểm tra Trạng thái giao dịch (D3) là Chờ gán hay không? Nếu không đến
-  **B9**
-- **B5:** Nếu Thao tác là Bỏ qua thì đến **B8**
-- **B6:** Kiểm tra Mã số sinh viên (D1) có hồ sơ và Học kỳ (D1) có trong danh sách học kỳ (D3) hay không? Nếu không
-  đến **B9**
-- **B7:** Lập phiếu thu và dòng ghi có. Thêm sự kiện email đóng đủ theo cùng điều kiện như B8 mục 19
-- **B8:** Lưu **D4** xuống bộ nhớ phụ, kết thúc transaction
-- **B9:** Đóng kết nối cơ sở dữ liệu
-- **B10:** Kết thúc
+- **B2:** Kiểm tra Lý do bỏ qua (D1) có nội dung hay không? Nếu không đến **B8**
+- **B3:** Kết nối cơ sở dữ liệu
+- **B4:** Mở transaction, khoá giao dịch và đọc **D3** từ bộ nhớ phụ
+- **B5:** Kiểm tra Trạng thái giao dịch (D3) là Chưa khớp hay không? Nếu không đến **B7**
+- **B6:** Lưu **D4** xuống bộ nhớ phụ, kết thúc transaction
+- **B7:** Đóng kết nối cơ sở dữ liệu
+- **B8:** Kết thúc
 
-> **Ghi chú:** Thời điểm đóng là thời điểm giao dịch ngân hàng, không phải lúc gán (QĐ15.3), để xác định đúng việc
-> đóng trước hay sau hạn. Khoá giao dịch ở B4 đảm bảo một giao dịch chỉ tạo một phiếu thu (TT-05), kể cả khi hai
-> người cùng gán.
+> **Ghi chú:** Bỏ qua không tạo phiếu thu và không ghi sổ cái. Không có thao tác gán giao dịch cho sinh viên
+> (QĐ15.3): giao dịch có mã đúng đã được tự ghi nhận ở mục 25.
 
 ---
 
@@ -1113,7 +1105,7 @@ Người dùng: Hàng đợi. Yêu cầu: YC20. Biểu mẫu: BM6. Qui định: 
 - **D4:**
   - Khớp: Trạng thái giao dịch = Đã ghi nhận; phiếu thu với Kênh = Chuyển khoản, Số tiền = Số tiền thực nhận, Thời
     điểm đóng = Thời điểm giao dịch; dòng ghi có Thanh toán; sự kiện email đóng đủ nếu đóng đủ.
-  - Không khớp: Trạng thái giao dịch = Chờ gán.
+  - Không khớp: Trạng thái giao dịch = Chưa khớp.
 - **D5:** *Không có*
 - **D6:** *Không có*
 
@@ -1125,9 +1117,10 @@ Người dùng: Hàng đợi. Yêu cầu: YC20. Biểu mẫu: BM6. Qui định: 
 - **B4:** Mở transaction, khoá giao dịch. Kiểm tra Trạng thái giao dịch (D3) là Chờ xử lý hay không? Nếu không (đã
   xử lý ở lượt trước) đến **B8**
 - **B5:** Tìm Mã thanh toán dạng `HP` + Mã số sinh viên + Mã học kỳ trong Nội dung (D3) (TT-02). Kiểm tra Mã số sinh
-  viên và Mã học kỳ có tồn tại (D3) hay không? Nếu không thì Trạng thái = Chờ gán (TT-07) và đến **B7**
+  viên và Mã học kỳ có tồn tại (D3) hay không? Nếu không thì Trạng thái = Chưa khớp (TT-07) và đến
+  **B7**. Hạn đóng và việc học kỳ đã ghi nợ hay chưa không được xét
 - **B6:** Lập phiếu thu và dòng ghi có đúng Số tiền thực nhận (TT-06). Thêm sự kiện email đóng đủ theo cùng điều
-  kiện như B8 mục 19
+  kiện như B8 mục 19. Nếu thừa tiền và học kỳ kế tiếp đã mở đăng ký thì chuyển số dư sang học kỳ đó (HP-11)
 - **B7:** Lưu **D4** xuống bộ nhớ phụ, kết thúc transaction
 - **B8:** Đóng kết nối cơ sở dữ liệu
 - **B9:** Kết thúc

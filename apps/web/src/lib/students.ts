@@ -9,7 +9,18 @@ export type PriorityGroup = {
 export type Cohort = { id: number; code: string; admissionYear: number }
 export type TrainingSystem = { id: number; code: string; name: string }
 
+export type ProfileCatalog = {
+  provinces: { code: string; name: string }[]
+  districts: { code: string; name: string; provinceCode: string; isRemote: boolean }[]
+  faculties: { code: string; name: string }[]
+  majors: { code: string; name: string; facultyCode: string }[]
+}
+
 export type Student = {
+  dateOfBirth: string | null
+  gender: 'MALE' | 'FEMALE' | null
+  hometownDistrictCode: string | null
+  majorCode: string | null
   id: number
   studentCode: string
   fullName: string
@@ -22,7 +33,7 @@ export type Student = {
   updatedAt: string
 }
 
-export type Catalogs = {
+export type Catalogs = ProfileCatalog & {
   cohorts: Cohort[]
   trainingSystems: TrainingSystem[]
   priorityGroups: PriorityGroup[]
@@ -34,6 +45,7 @@ export type StudentDetailResponse = Catalogs & {
   item: Student
   registrationForms: {
     id: number
+    totalCredits: number
     term: string
     finalizedAt: string | null
     enrollments: {
@@ -44,21 +56,18 @@ export type StudentDetailResponse = Catalogs & {
       attemptType: string
       credits: number
       creditRate: number
-      surcharge: number
       cancelledAt: string | null
     }[]
   }[]
-  auditLogs: {
-    id: number
-    action: string
-    actorName: string
-    createdAt: string
-    payload: unknown
-  }[]
-  deleteBlocked: { reason: string | null; registrationForms: number; ledgerEntries: number }
 }
 
 export type StudentPayload = {
+  dateOfBirth?: string
+  gender?: 'MALE' | 'FEMALE'
+  hometownDistrictCode?: string
+  majorCode?: string
+  provinceCode?: string
+  facultyCode?: string
   studentCode: string
   fullName: string
   email: string
@@ -68,11 +77,10 @@ export type StudentPayload = {
 }
 
 export type BeforeAfterRow = {
-  baseTuition: number
-  surcharge: number
+  theoryAmount: number
+  practiceAmount: number
   discount: number
   netAmount: number
-  outstandingAmount: number
 }
 
 export type TuitionPreviewTerm = {
@@ -82,8 +90,8 @@ export type TuitionPreviewTerm = {
   reason: string
   before: BeforeAfterRow
   after: BeforeAfterRow
-  creditBalance: number
-  blocked: { code: string; message: string } | null
+  waitingBefore: boolean
+  waitingAfter: boolean
 }
 
 export type TuitionPreview = {
@@ -112,11 +120,10 @@ export function profileChanged(current: Student, proposed: StudentPayload): bool
 }
 
 const BEFORE_AFTER_FIELDS: [keyof BeforeAfterRow, string][] = [
-  ['baseTuition', 'Học phí cố định'],
-  ['surcharge', 'Phụ thu'],
+  ['theoryAmount', 'Tiền lý thuyết'],
+  ['practiceAmount', 'Tiền thực hành'],
   ['discount', 'Giảm trừ'],
-  ['netAmount', 'Số tiền phải đóng'],
-  ['outstandingAmount', 'Số tiền còn lại'],
+  ['netAmount', 'Dự kiến sau giảm'],
 ]
 
 export function beforeAfterRows(term: TuitionPreviewTerm) {

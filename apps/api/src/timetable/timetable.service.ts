@@ -1,6 +1,8 @@
 import { HttpException, Injectable, NotFoundException } from '@nestjs/common'
 
 import type { Actor } from '../academics/academics.service'
+import { lockCatalogTerm, lockCourseCatalog, readTermCatalog } from '../academics/course-catalog'
+import type { Prisma } from '../generated/prisma/client'
 import { TermPhase } from '../generated/prisma/enums'
 import { PrismaService } from '../prisma/prisma.service'
 import { parseWorkbook, type ImportIssue } from './timetable-parse'
@@ -63,8 +65,11 @@ function fileBytes(body: unknown): { bytes: Buffer; fileName: string | null } {
 export class TimetableService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async getTerm(code: string): Promise<TermRow> {
-    const term = await this.prisma.term.findUnique({
+  private async getTerm(
+    code: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<TermRow> {
+    const term = await db.term.findUnique({
       where: { termCode: code },
       select: { id: true, termCode: true, phase: true, startDate: true },
     })
@@ -88,15 +93,17 @@ export class TimetableService {
     }
   }
 
-  private async references(): Promise<ReferenceData> {
-    const [courses, lecturers, rooms, systems] = await Promise.all([
-      this.prisma.course.findMany({
-        select: { id: true, code: true, type: true, credits: true, companionTheoryCourseId: true },
-      }),
-      this.prisma.lecturer.findMany({ select: { id: true, lecturerCode: true } }),
-      this.prisma.room.findMany({ select: { code: true } }),
-      this.prisma.trainingSystem.findMany({ select: { id: true, code: true } }),
+  private async references(
+    termId: number,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<ReferenceData> {
+    const [catalog, lecturers, rooms, systems] = await Promise.all([
+      readTermCatalog(db, termId),
+      db.lecturer.findMany({ select: { id: true, lecturerCode: true } }),
+      db.room.findMany({ select: { code: true } }),
+      db.trainingSystem.findMany({ select: { id: true, code: true } }),
     ])
+    const { courses } = catalog.data
     const byId = new Map(courses.map((course) => [course.id, course.code]))
     const courseRefs = new Map<string, CourseRef>(
       courses.map((course) => [
@@ -126,17 +133,15 @@ export class TimetableService {
     }
   }
 
-  private async existingCounts(termId: number) {
+  private async existingCounts(termId: number, db: Prisma.TransactionClient = this.prisma) {
     const [offeredCourses, sections] = await Promise.all([
-      this.prisma.offeredCourse.count({ where: { termId } }),
-      this.prisma.courseSection.count({ where: { offeredCourse: { termId } } }),
+      db.offeredCourse.count({ where: { termId } }),
+      db.courseSection.count({ where: { offeredCourse: { termId } } }),
     ])
     return { offeredCourses, sections }
   }
 
-  /** Preview and import run the exact same validator, so a clean report always imports. */
-  private async analyze(code: string, body: unknown) {
-    const [term, refs] = await Promise.all([this.getTerm(code), this.references()])
+  private async workbook(body: unknown) {
     const { bytes, fileName } = fileBytes(body)
     let workbook: Awaited<ReturnType<typeof parseWorkbook>>
     try {
@@ -144,6 +149,14 @@ export class TimetableService {
     } catch {
       badRequest('FILE_INVALID', 'Tệp Excel không hợp lệ hoặc bị hỏng.')
     }
+    return { workbook, fileName }
+  }
+
+  private analyze(
+    workbook: Awaited<ReturnType<typeof parseWorkbook>>,
+    term: TermRow,
+    refs: ReferenceData,
+  ): ValidationResult {
     const fileIssues: ImportIssue[] = [...workbook.issues]
     if (fileIssues.length === 0 && workbook.rows.length === 0)
       fileIssues.push({
@@ -152,27 +165,29 @@ export class TimetableService {
         code: 'EMPTY_FILE',
         message: 'Tệp không có dòng dữ liệu thời khoá biểu.',
       })
-    const result: ValidationResult =
-      fileIssues.length > 0
-        ? {
-            offeredCourses: [],
-            sections: [],
-            errors: fileIssues,
-            warnings: [],
-            summary: { offeredCourses: 0, sections: 0, practiceGroups: 0, meetings: 0 },
-          }
-        : validateRows(workbook.rows, refs, term.startDate)
-    return { term, refs, fileName, rowCount: workbook.rows.length, result }
+    return fileIssues.length > 0
+      ? {
+          offeredCourses: [],
+          sections: [],
+          errors: fileIssues,
+          warnings: [],
+          summary: { offeredCourses: 0, sections: 0, practiceGroups: 0, meetings: 0 },
+        }
+      : validateRows(workbook.rows, refs, term.startDate)
   }
 
   async preview(code: string, body: unknown): Promise<PreviewView> {
-    const { term, fileName, rowCount, result } = await this.analyze(code, body)
+    const [term, { workbook, fileName }] = await Promise.all([
+      this.getTerm(code),
+      this.workbook(body),
+    ])
+    const result = this.analyze(workbook, term, await this.references(term.id))
     return {
       termCode: term.termCode,
       phase: term.phase,
       ...this.importPermission(term),
       fileName,
-      rowCount,
+      rowCount: workbook.rows.length,
       errors: result.errors,
       warnings: result.warnings,
       summary: result.summary,
@@ -181,139 +196,144 @@ export class TimetableService {
   }
 
   async import(code: string, body: unknown, actor: Actor) {
-    const { term, refs, result } = await this.analyze(code, body)
-    const permission = this.importPermission(term)
-    if (!permission.canImport)
-      throw new HttpException({ code: 'TERM_NOT_IMPORTABLE', message: permission.reason! }, 409)
-    if (result.errors.length > 0)
-      badRequest('IMPORT_VALIDATION_FAILED', 'Tệp còn lỗi; chưa ghi dữ liệu nào.', {
-        errors: result.errors,
-        warnings: result.warnings,
-      })
+    const { workbook } = await this.workbook(body)
+    return this.prisma.$transaction(
+      async (tx) => {
+        await lockCourseCatalog(tx)
+        const { id } = await this.getTerm(code, tx)
+        await lockCatalogTerm(tx, id)
+        const term = await this.getTerm(code, tx)
+        const refs = await this.references(term.id, tx)
+        const result = this.analyze(workbook, term, refs)
+        const permission = this.importPermission(term)
+        if (!permission.canImport)
+          throw new HttpException({ code: 'TERM_NOT_IMPORTABLE', message: permission.reason! }, 409)
+        if (result.errors.length > 0)
+          badRequest('IMPORT_VALIDATION_FAILED', 'Tệp còn lỗi; chưa ghi dữ liệu nào.', {
+            errors: result.errors,
+            warnings: result.warnings,
+          })
 
-    const existing = await this.existingCounts(term.id)
-    if ((body as { confirmReplace?: unknown })?.confirmReplace !== true && existing.sections > 0)
-      throw new HttpException(
-        {
-          code: 'REPLACE_CONFIRMATION_REQUIRED',
-          message: `Học kỳ đã có ${existing.offeredCourses} môn mở và ${existing.sections} lớp. Xác nhận thay toàn bộ thời khoá biểu?`,
-          existing,
-        },
-        409,
-      )
-
-    const enrolled = await this.prisma.enrollment.count({
-      where: { section: { offeredCourse: { termId: term.id } } },
-    })
-    if (enrolled > 0)
-      throw new HttpException(
-        {
-          code: 'TERM_HAS_REGISTRATIONS',
-          message: 'Học kỳ đã có đăng ký; không thay toàn bộ thời khoá biểu.',
-        },
-        409,
-      )
-
-    const counts = await this.prisma.$transaction(async (tx) => {
-      const oldSections = await tx.courseSection.findMany({
-        where: { offeredCourse: { termId: term.id } },
-        select: { id: true },
-      })
-      if (oldSections.length > 0) {
-        await tx.courseSection.updateMany({
-          where: { id: { in: oldSections.map((item) => item.id) } },
-          data: { parentSectionId: null },
-        })
-        await tx.courseSection.deleteMany({
-          where: { id: { in: oldSections.map((item) => item.id) } },
-        })
-      }
-      await tx.offeredCourse.deleteMany({ where: { termId: term.id } })
-
-      const offeredIds = new Map<string, number>()
-      for (const offering of result.offeredCourses) {
-        const created = await tx.offeredCourse.create({
-          data: {
-            termId: term.id,
-            courseId: refs.courseIds.get(offering.courseCode)!,
-            credits: offering.credits,
-          },
-        })
-        offeredIds.set(offering.courseCode, created.id)
-      }
-
-      const sectionIds = new Map<string, number>()
-      const parents = result.sections.filter((section) => !section.parentClassCode)
-      const groups = result.sections.filter((section) => section.parentClassCode)
-      for (const section of [...parents, ...groups]) {
-        const created = await tx.courseSection.create({
-          data: {
-            offeredCourseId: offeredIds.get(section.courseCode)!,
-            trainingSystemId: refs.systems.get(section.systemCode)!,
-            code: section.classCode,
-            lecturerId: section.lecturerCode
-              ? (refs.lecturers.get(section.lecturerCode) ?? null)
-              : null,
-            language: section.language,
-            reservedAdmissionYear: section.reservedAdmissionYear,
-            note: section.note,
-            capacity: section.capacity,
-            parentSectionId: section.parentClassCode
-              ? (sectionIds.get(section.parentClassCode) ?? null)
-              : null,
-            practiceMode: section.parentClassCode ? null : section.practiceMode,
-            meetings: {
-              create: section.meetings.map((meeting) => ({
-                dayOfWeek: meeting.dayOfWeek,
-                startSlot: meeting.startSlot,
-                endSlot: meeting.endSlot,
-                room: meeting.room ?? '',
-                weeks: meeting.weeks,
-              })),
+        const existing = await this.existingCounts(term.id, tx)
+        if (
+          (body as { confirmReplace?: unknown })?.confirmReplace !== true &&
+          existing.sections > 0
+        )
+          throw new HttpException(
+            {
+              code: 'REPLACE_CONFIRMATION_REQUIRED',
+              message: `Học kỳ đã có ${existing.offeredCourses} môn mở và ${existing.sections} lớp. Xác nhận thay toàn bộ thời khoá biểu?`,
+              existing,
             },
+            409,
+          )
+
+        const enrolled = await tx.enrollment.count({
+          where: { section: { offeredCourse: { termId: term.id } } },
+        })
+        if (enrolled > 0)
+          throw new HttpException(
+            {
+              code: 'TERM_HAS_REGISTRATIONS',
+              message: 'Học kỳ đã có đăng ký; không thay toàn bộ thời khoá biểu.',
+            },
+            409,
+          )
+
+        const oldSections = await tx.courseSection.findMany({
+          where: { offeredCourse: { termId: term.id } },
+          select: { id: true },
+        })
+        if (oldSections.length > 0) {
+          await tx.courseSection.updateMany({
+            where: { id: { in: oldSections.map((item) => item.id) } },
+            data: { parentSectionId: null },
+          })
+          await tx.courseSection.deleteMany({
+            where: { id: { in: oldSections.map((item) => item.id) } },
+          })
+        }
+        await tx.offeredCourse.deleteMany({ where: { termId: term.id } })
+
+        const offeredIds = new Map<string, number>()
+        for (const offering of result.offeredCourses) {
+          const created = await tx.offeredCourse.create({
+            data: {
+              termId: term.id,
+              courseId: refs.courseIds.get(offering.courseCode)!,
+              credits: offering.credits,
+            },
+          })
+          offeredIds.set(offering.courseCode, created.id)
+        }
+
+        const sectionIds = new Map<string, number>()
+        const parents = result.sections.filter((section) => !section.parentClassCode)
+        const groups = result.sections.filter((section) => section.parentClassCode)
+        for (const section of [...parents, ...groups]) {
+          const created = await tx.courseSection.create({
+            data: {
+              offeredCourseId: offeredIds.get(section.courseCode)!,
+              trainingSystemId: refs.systems.get(section.systemCode)!,
+              code: section.classCode,
+              lecturerId: section.lecturerCode
+                ? (refs.lecturers.get(section.lecturerCode) ?? null)
+                : null,
+              language: section.language,
+              reservedAdmissionYear: section.reservedAdmissionYear,
+              note: section.note,
+              capacity: section.capacity,
+              parentSectionId: section.parentClassCode
+                ? (sectionIds.get(section.parentClassCode) ?? null)
+                : null,
+              practiceMode: section.parentClassCode ? null : section.practiceMode,
+              meetings: {
+                create: section.meetings.map((meeting) => ({
+                  dayOfWeek: meeting.dayOfWeek,
+                  startSlot: meeting.startSlot,
+                  endSlot: meeting.endSlot,
+                  room: meeting.room ?? '',
+                  weeks: meeting.weeks,
+                })),
+              },
+            },
+          })
+          sectionIds.set(section.classCode, created.id)
+        }
+
+        await tx.auditLog.create({
+          data: {
+            actorId: actor.userId,
+            action: 'TIMETABLE_IMPORTED',
+            entityType: 'term',
+            entityId: String(term.id),
+            payload: {
+              termCode: term.termCode,
+              rowCount: result.sections.length,
+              ...result.summary,
+            },
+            requestId: actor.requestId,
+            ip: actor.ip,
           },
         })
-        sectionIds.set(section.classCode, created.id)
-      }
-
-      await tx.auditLog.create({
-        data: {
-          actorId: actor.userId,
-          action: 'TIMETABLE_IMPORTED',
-          entityType: 'term',
-          entityId: String(term.id),
-          payload: {
-            termCode: term.termCode,
-            rowCount: result.sections.length,
-            ...result.summary,
-          },
-          requestId: actor.requestId,
-          ip: actor.ip,
-        },
-      })
-      return result.summary
-    })
-
-    return {
-      termCode: term.termCode,
-      counts: counts,
-      warnings: result.warnings,
-    }
+        return { termCode: term.termCode, counts: result.summary, warnings: result.warnings }
+      },
+      { timeout: 30_000, maxWait: 15_000 },
+    )
   }
 
   /** Read model behind the post-import tables; clashes are derived from the stored meetings. */
   async overview(code: string) {
     const term = await this.getTerm(code)
-    const [offered, sections, lecturers] = await Promise.all([
+    const [offered, sections, lecturers, catalog] = await Promise.all([
       this.prisma.offeredCourse.findMany({
         where: { termId: term.id },
-        include: { course: true, sections: true },
-        orderBy: { course: { code: 'asc' } },
+        include: { sections: { where: { closedAt: null } } },
       }),
       this.prisma.courseSection.findMany({
         where: { offeredCourse: { termId: term.id } },
         include: {
-          offeredCourse: { include: { course: true } },
+          offeredCourse: true,
           trainingSystem: true,
           lecturer: true,
           parentSection: { select: { code: true } },
@@ -322,11 +342,12 @@ export class TimetableService {
         orderBy: { code: 'asc' },
       }),
       this.prisma.lecturer.findMany({ select: { id: true, lecturerCode: true } }),
+      readTermCatalog(this.prisma, term.id),
     ])
     const lecturerById = new Map(lecturers.map((item) => [item.id, item.lecturerCode]))
 
-    const running = sections.filter((section) => section.cancelledAt === null)
-    const clashItems = running.flatMap((section) =>
+    const openSections = sections.filter((section) => !section.closedAt)
+    const clashItems = openSections.flatMap((section) =>
       section.meetings.map((meeting) => ({
         sourceRow: section.id,
         classCode: section.code,
@@ -349,26 +370,31 @@ export class TimetableService {
       },
       counts: {
         offeredCourses: offered.length,
-        sections: sections.length,
-        practiceGroups: sections.filter((section) => section.parentSectionId !== null).length,
-        meetings: sections.reduce((sum, section) => sum + section.meetings.length, 0),
+        sections: openSections.length,
+        practiceGroups: openSections.filter((section) => section.parentSectionId !== null).length,
+        meetings: clashItems.length,
       },
       warnings,
-      offeredCourses: offered.map((item) => ({
-        id: item.id,
-        code: item.course.code,
-        name: item.course.name,
-        type: item.course.type,
-        credits: item.credits,
-        defaultCredits: item.course.credits,
-        sectionCount: item.sections.length,
-        totalCapacity: item.sections.reduce((sum, section) => sum + section.capacity, 0),
-      })),
+      offeredCourses: offered
+        .map((item) => {
+          const course = catalog.course(item.courseId)
+          return {
+            id: item.id,
+            code: course.code,
+            name: course.name,
+            type: course.type,
+            credits: item.credits,
+            defaultCredits: course.credits,
+            sectionCount: item.sections.length,
+            totalCapacity: item.sections.reduce((sum, section) => sum + section.capacity, 0),
+          }
+        })
+        .sort((left, right) => left.code.localeCompare(right.code)),
       sections: sections.map((section) => ({
         id: section.id,
         code: section.code,
-        courseCode: section.offeredCourse.course.code,
-        courseName: section.offeredCourse.course.name,
+        courseCode: catalog.course(section.offeredCourse.courseId).code,
+        courseName: catalog.course(section.offeredCourse.courseId).name,
         systemCode: section.trainingSystem.code,
         lecturerCode: section.lecturerId ? (lecturerById.get(section.lecturerId) ?? null) : null,
         capacity: section.capacity,

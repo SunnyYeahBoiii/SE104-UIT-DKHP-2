@@ -4,12 +4,12 @@ import {
   LedgerEntryType,
   PaymentChannel,
 } from '../../src/generated/prisma/enums'
-import type { EnrollmentRecord } from './academics'
+
 import type { Catalog } from './catalog'
-import { addHours, type Db, must, percentOf, vn } from './lib'
-import { BANK_ACCOUNT } from './parameters'
+import { addHours, type Db, must, percentOf } from './lib'
+import { MOCK_RECEIVING_ACCOUNT as BANK_ACCOUNT } from '../../src/payments/sepay.config'
 import type { People, StudentInfo } from './people'
-import { DEMO, DEMO_NOW } from './scenarios'
+import { DEMO, DEMO_NOW, UNKNOWN_STUDENT_CODE } from './scenarios'
 import { IN_PROGRESS_TERM, OPEN_TERM, type TermInfo } from './terms'
 
 /** A.7 fee table. K20 · CLC is deliberately absent so the missing-schedule warning has a case. */
@@ -30,7 +30,6 @@ export async function seedTuition(
   catalog: Catalog,
   people: People,
   terms: Map<string, TermInfo>,
-  enrollments: EnrollmentRecord[],
 ) {
   const fees = new Map<string, { base: bigint; theory: bigint; practice: bigint }>()
   for (const [cohort, system, base, theory, practice] of FEES) {
@@ -189,54 +188,35 @@ export async function seedTuition(
     return receipt
   }
 
-  // HP-02: fixed tuition is posted when each main term enters REGISTRATION.
-  for (const termCode of [IN_PROGRESS_TERM, OPEN_TERM]) {
-    const term = must(terms, termCode)
-    for (const student of people.students.values()) {
-      const schedule = feeFor(student)
-      if (!schedule) continue // K20 · CLC: no fee schedule on purpose.
-      await debit(
-        student,
-        termCode,
-        LedgerEntryType.BASE_TUITION,
-        schedule.base,
-        `Học phí cố định ${termCode === IN_PROGRESS_TERM ? 'HK1' : 'HK2'} 2026–2027`,
-        { createdAt: term.registrationStartAt },
-      )
-    }
+  // Historical charges and receipts remain available for BM7 and payment scenarios.
+  const previous = must(terms, IN_PROGRESS_TERM)
+  for (const student of people.students.values()) {
+    const schedule = feeFor(student)
+    if (!schedule) continue // K20 · CLC: no fee schedule on purpose.
+    await debit(
+      student,
+      IN_PROGRESS_TERM,
+      LedgerEntryType.BASE_TUITION,
+      schedule.base,
+      'Học phí cố định HK1 2026–2027',
+      { createdAt: previous.registrationStartAt },
+    )
   }
 
-  // HP-03..05: surcharges at registration, reversed (with their discount) when a line is cancelled.
-  for (const record of enrollments) {
-    if (record.surcharge <= 0n) continue
-    const student = must(people.students, record.studentCode)
-    const posted = await debit(
-      student,
-      record.termCode,
-      LedgerEntryType.SURCHARGE,
-      record.surcharge,
-      `Phụ thu ${record.courseCode} (${record.attemptType})`,
-      { enrollmentId: record.id, createdAt: record.registeredAt },
-    )
-    if (!record.cancelledAt) continue
-    const reversal = { enrollmentId: record.id, createdAt: record.cancelledAt }
-    await post(
-      record.studentCode,
-      record.termCode,
-      LedgerEntryType.SURCHARGE_REVERSAL,
-      LedgerDirection.CREDIT,
-      posted.entry.amount,
-      {
-        ...reversal,
-        relatedEntryId: posted.entry.id,
-        description: `Huỷ ${record.courseCode}: đảo phụ thu`,
-      },
-    )
-  }
+  const open = must(terms, OPEN_TERM)
+  await db.term.update({ where: { id: open.id }, data: { feeLockedAt: open.registrationStartAt } })
+  await db.termFee.createMany({
+    data: FEES.map(([cohort, system, , theoryCreditRate, practiceCreditRate]) => ({
+      termId: open.id,
+      cohortId: must(catalog.cohorts, cohort).id,
+      trainingSystemId: must(catalog.systems, system),
+      theoryCreditRate,
+      practiceCreditRate,
+    })),
+  })
 
   // HP-11: the 500.000đ overpayment in 20261 becomes a credit in the open term.
-  const previous = must(terms, IN_PROGRESS_TERM)
-  const next = must(terms, OPEN_TERM)
+
   const carryOut = await post(
     DEMO.overpaid,
     IN_PROGRESS_TERM,
@@ -244,7 +224,7 @@ export async function seedTuition(
     LedgerDirection.DEBIT,
     OVERPAYMENT,
     {
-      createdAt: next.registrationStartAt,
+      createdAt: open.registrationStartAt,
       description: `Chuyển số dư có sang HK2 2026–2027`,
     },
   )
@@ -256,7 +236,7 @@ export async function seedTuition(
     OVERPAYMENT,
     {
       relatedEntryId: carryOut.id,
-      createdAt: next.registrationStartAt,
+      createdAt: open.registrationStartAt,
       description: 'Số dư có chuyển từ HK1 2026–2027',
     },
   )
@@ -271,32 +251,19 @@ export async function seedTuition(
     } else {
       const net = schedule.base - percentOf(schedule.base, student.discountRate)
       const amount = student.code === DEMO.overpaid ? schedule.base + OVERPAYMENT : net
+      // Both receipts used by the reconciliation demo belong to the billed term.
       const channel =
-        student.code === DEMO.overpaid ? PaymentChannel.BANK_TRANSFER : PaymentChannel.COUNTER
+        student.code === DEMO.overpaid || student.code === DEMO.discount80
+          ? PaymentChannel.BANK_TRANSFER
+          : PaymentChannel.COUNTER
       await pay(student.code, IN_PROGRESS_TERM, amount, channel, paidAt)
     }
   }
 
-  // 20262: two settled examples; every other A.7 student still has a QR to pay.
-  await pay(
-    DEMO.discount80,
-    OPEN_TERM,
-    3_000_000n,
-    PaymentChannel.BANK_TRANSFER,
-    vn('2027-01-06', '09:00'),
-  )
-  await pay(
-    DEMO.twoGroups,
-    OPEN_TERM,
-    4_500_000n,
-    PaymentChannel.COUNTER,
-    vn('2027-01-06', '09:30'),
-  )
-
-  // TT-07: transfers the worker could not match wait in the finance office's queue. One uses the A.7
-  // sample payment code HP2452000120262; the other has no readable code.
+  // TT-07: transfers the worker could not match. One names a student that does not exist, the other has
+  // no readable code.
   const unmatched: [code: string | null, content: string, amount: bigint][] = [
-    ['HP2452000120262', 'HP2452000120262 nop hoc phi', 1_000_000n],
+    [UNKNOWN_STUDENT_CODE, `${UNKNOWN_STUDENT_CODE} nop hoc phi`, 1_000_000n],
     [null, 'chuyen tien hoc phi cho em', 2_000_000n],
   ]
   for (const [index, [code, content, amount]] of unmatched.entries()) {

@@ -1,9 +1,10 @@
 'use client'
 
-import { Copy } from 'lucide-react'
+import { Check, Copy } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 
-import { Banner, Button, Field, fieldClass, Input, Modal } from '@/components/ui'
+import { CustomDropdown } from '@/components/dropdown'
+import { Banner, Button, Field, Input, Modal } from '@/components/ui'
 import {
   beforeAfterRows,
   formatMoney,
@@ -32,6 +33,16 @@ export function StudentForm({
 }) {
   const [studentCode, setStudentCode] = useState(initial?.studentCode ?? '')
   const [fullName, setFullName] = useState(initial?.fullName ?? '')
+  const [dateOfBirth, setDateOfBirth] = useState(initial?.dateOfBirth ?? '')
+  const [gender, setGender] = useState(initial?.gender ?? '')
+  const [districtCode, setDistrictCode] = useState(initial?.hometownDistrictCode ?? '')
+  const [majorCode, setMajorCode] = useState(initial?.majorCode ?? '')
+  const [provinceCode, setProvinceCode] = useState(
+    catalogs.districts.find((row) => row.code === districtCode)?.provinceCode ?? '',
+  )
+  const [facultyCode, setFacultyCode] = useState(
+    catalogs.majors.find((row) => row.code === majorCode)?.facultyCode ?? '',
+  )
   const [email, setEmail] = useState(initial?.email ?? '')
   const [cohortId, setCohortId] = useState(String(initial?.cohort.id ?? ''))
   const [systemId, setSystemId] = useState(String(initial?.trainingSystem.id ?? ''))
@@ -42,14 +53,23 @@ export function StudentForm({
 
   const checkDuplicate = async (code: string) => {
     if (!editing && /^\d{8}$/.test(code)) {
-      const { exists } = await (await fetch(`/api/students/exists/${code}`)).json()
-      setDuplicate(Boolean(exists))
+      try {
+        const { exists } = await (await fetch(`/api/students/exists/${code}`)).json()
+        setDuplicate(Boolean(exists))
+      } catch {
+        // Only an early hint: saving checks the code again.
+        setDuplicate(false)
+      }
     }
   }
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     onSubmit({
+      ...(dateOfBirth ? { dateOfBirth } : {}),
+      ...(gender ? { gender: gender as 'MALE' | 'FEMALE' } : {}),
+      ...(districtCode ? { hometownDistrictCode: districtCode, provinceCode } : {}),
+      ...(majorCode ? { majorCode, facultyCode } : {}),
       studentCode,
       fullName,
       email,
@@ -59,7 +79,9 @@ export function StudentForm({
     })
   }
 
-  const applied = catalogs.priorityGroups.find((group) => groupIds.includes(group.id))
+  const applied = catalogs.priorityGroups
+    .filter((group) => groupIds.includes(group.id))
+    .sort((a, b) => b.priority - a.priority || b.discountRate - a.discountRate)[0]
   const toggle = (id: number) =>
     setGroupIds((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
@@ -98,6 +120,98 @@ export function StudentForm({
           required
         />
       </Field>
+      <Field label="Ngày sinh">
+        <Input
+          type="date"
+          aria-label="Ngày sinh"
+          value={dateOfBirth}
+          onChange={(event) => setDateOfBirth(event.target.value)}
+          required={!editing || Boolean(initial?.dateOfBirth)}
+        />
+      </Field>
+      <Field label="Giới tính">
+        <CustomDropdown
+          aria-label="Giới tính"
+          value={gender}
+          onValueChange={(value) => setGender(value as typeof gender)}
+          required={!editing || Boolean(initial?.gender)}
+        >
+          <option value="">Chưa bổ sung</option>
+          <option value="MALE">Nam</option>
+          <option value="FEMALE">Nữ</option>
+        </CustomDropdown>
+      </Field>
+      <Field label="Tỉnh">
+        <CustomDropdown
+          aria-label="Tỉnh"
+          value={provinceCode}
+          onValueChange={(value) => {
+            setProvinceCode(value)
+            setDistrictCode('')
+          }}
+          required={!editing || Boolean(initial?.hometownDistrictCode)}
+        >
+          <option value="">Chọn tỉnh</option>
+          {catalogs.provinces.map((row) => (
+            <option key={row.code} value={row.code}>
+              {row.name}
+            </option>
+          ))}
+        </CustomDropdown>
+      </Field>
+      <Field label="Huyện">
+        <CustomDropdown
+          aria-label="Huyện"
+          value={districtCode}
+          onValueChange={(value) => setDistrictCode(value)}
+          required={!editing || Boolean(provinceCode) || Boolean(initial?.hometownDistrictCode)}
+        >
+          <option value="">Chọn huyện</option>
+          {catalogs.districts
+            .filter((row) => row.provinceCode === provinceCode)
+            .map((row) => (
+              <option key={row.code} value={row.code}>
+                {row.name}
+                {row.isRemote ? ' · Vùng sâu, vùng xa' : ''}
+              </option>
+            ))}
+        </CustomDropdown>
+      </Field>
+      <Field label="Khoa">
+        <CustomDropdown
+          aria-label="Khoa"
+          value={facultyCode}
+          onValueChange={(value) => {
+            setFacultyCode(value)
+            setMajorCode('')
+          }}
+          required={!editing || Boolean(initial?.majorCode)}
+        >
+          <option value="">Chọn khoa</option>
+          {catalogs.faculties.map((row) => (
+            <option key={row.code} value={row.code}>
+              {row.name}
+            </option>
+          ))}
+        </CustomDropdown>
+      </Field>
+      <Field label="Ngành">
+        <CustomDropdown
+          aria-label="Ngành"
+          value={majorCode}
+          onValueChange={(value) => setMajorCode(value)}
+          required={!editing || Boolean(facultyCode) || Boolean(initial?.majorCode)}
+        >
+          <option value="">Chọn ngành</option>
+          {catalogs.majors
+            .filter((row) => row.facultyCode === facultyCode)
+            .map((row) => (
+              <option key={row.code} value={row.code}>
+                {row.name}
+              </option>
+            ))}
+        </CustomDropdown>
+      </Field>
       <Field label="Email">
         <Input
           name="email"
@@ -108,12 +222,11 @@ export function StudentForm({
         />
       </Field>
       <Field label="Khoá tuyển sinh">
-        <select
+        <CustomDropdown
           name="cohortId"
           aria-label="Khoá tuyển sinh"
-          className={fieldClass}
           value={cohortId}
-          onChange={(event) => setCohortId(event.target.value)}
+          onValueChange={(value) => setCohortId(value)}
           required
         >
           <option value="">Chọn khoá</option>
@@ -122,15 +235,14 @@ export function StudentForm({
               {cohort.code} · {cohort.admissionYear}
             </option>
           ))}
-        </select>
+        </CustomDropdown>
       </Field>
       <Field label="Hệ đào tạo">
-        <select
+        <CustomDropdown
           name="trainingSystemId"
           aria-label="Hệ đào tạo"
-          className={fieldClass}
           value={systemId}
-          onChange={(event) => setSystemId(event.target.value)}
+          onValueChange={(value) => setSystemId(value)}
           required
         >
           <option value="">Chọn hệ đào tạo</option>
@@ -139,7 +251,7 @@ export function StudentForm({
               {system.code} · {system.name}
             </option>
           ))}
-        </select>
+        </CustomDropdown>
       </Field>
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-medium text-ink">Đối tượng ưu tiên</legend>
@@ -198,11 +310,21 @@ export function OneTimeSecretDialog({
   onClose: () => void
 }) {
   const [saved, setSaved] = useState(false)
+  const [copy, setCopy] = useState<'idle' | 'done' | 'failed'>('idle')
+  const copyPassword = async () => {
+    try {
+      await navigator.clipboard.writeText(password)
+      setCopy('done')
+    } catch {
+      setCopy('failed')
+    }
+  }
   return (
-    // No onClose: the password is shown once, so Escape must not throw it away.
+    // The password is shown once, so nothing dismisses the dialog until it has been saved.
     <Modal
       label="Mật khẩu ban đầu"
       title="Mật khẩu ban đầu"
+      onClose={saved ? onClose : undefined}
       footer={
         <Button type="button" disabled={!saved} onClick={onClose}>
           Đóng
@@ -221,14 +343,16 @@ export function OneTimeSecretDialog({
             value={password}
             className="h-11 w-full min-w-0 rounded-sm border border-neutral-200 bg-neutral-50 px-3 font-mono text-base text-ink"
           />
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => void navigator.clipboard?.writeText(password)}
-          >
-            <Copy size={16} /> Sao chép
+          <Button type="button" variant="secondary" onClick={() => void copyPassword()}>
+            {copy === 'done' ? <Check size={16} /> : <Copy size={16} />}{' '}
+            {copy === 'done' ? 'Đã sao chép' : 'Sao chép'}
           </Button>
         </div>
+        {copy === 'failed' ? (
+          <p role="alert" className="text-sm text-danger-700">
+            Trình duyệt không cho sao chép. Hãy chọn mật khẩu trong ô rồi sao chép thủ công.
+          </p>
+        ) : null}
         <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
           <input
             type="checkbox"
@@ -243,7 +367,7 @@ export function OneTimeSecretDialog({
   )
 }
 
-/** A.3.5 BeforeAfter: the five tuition figures the officer compares before confirming HP-12. */
+/** A.3.5 BeforeAfter: the four tuition figures the officer compares before confirming HP-12. */
 export function BeforeAfter({ term }: { term: TuitionPreviewTerm }) {
   return (
     <div className="overflow-x-auto rounded-sm border border-line">
@@ -282,85 +406,5 @@ export function BeforeAfter({ term }: { term: TuitionPreviewTerm }) {
         </tbody>
       </table>
     </div>
-  )
-}
-
-export function NoticeDialog({
-  title,
-  message,
-  onClose,
-}: {
-  title: string
-  message: ReactNode
-  onClose: () => void
-}) {
-  return (
-    <Modal
-      label={title}
-      title={title}
-      onClose={onClose}
-      footer={
-        <Button type="button" onClick={onClose}>
-          Đã hiểu
-        </Button>
-      }
-    >
-      <Banner tone="warning">{message}</Banner>
-    </Modal>
-  )
-}
-
-export function ConfirmDialog({
-  title,
-  message,
-  confirmLabel,
-  requireCode,
-  busy,
-  tone = 'danger',
-  onConfirm,
-  onCancel,
-}: {
-  title: string
-  message: ReactNode
-  confirmLabel: string
-  requireCode?: string
-  busy: boolean
-  tone?: 'primary' | 'danger'
-  onConfirm: () => void
-  onCancel: () => void
-}) {
-  const [typed, setTyped] = useState('')
-  const ready = !requireCode || typed === requireCode
-  return (
-    <Modal
-      label={title}
-      title={title}
-      onClose={onCancel}
-      footer={
-        <>
-          <Button type="button" variant="secondary" onClick={onCancel}>
-            Huỷ
-          </Button>
-          <Button type="button" variant={tone} disabled={!ready} loading={busy} onClick={onConfirm}>
-            {confirmLabel}
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <div className="text-sm text-ink">{message}</div>
-        {requireCode ? (
-          <Field label="Gõ lại MSSV để xác nhận">
-            <Input
-              aria-label="Gõ lại MSSV để xác nhận"
-              className="font-mono"
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-              placeholder={requireCode}
-            />
-          </Field>
-        ) : null}
-      </div>
-    </Modal>
   )
 }

@@ -1,8 +1,14 @@
 'use client'
 
-import type { ButtonHTMLAttributes, ComponentProps, InputHTMLAttributes, ReactNode } from 'react'
-import { Eye, EyeOff, X } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import type {
+  ButtonHTMLAttributes,
+  ComponentProps,
+  InputHTMLAttributes,
+  MouseEvent,
+  ReactNode,
+} from 'react'
+import { CircleAlert, Eye, EyeOff, TriangleAlert, X } from 'lucide-react'
+import { createContext, useLayoutEffect, useRef, useState } from 'react'
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'link'
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -21,7 +27,7 @@ const BUTTON_STYLES: Record<ButtonVariant, string> = {
 
 /** Button look for links, so an `<a>` next to a `<Button>` has the same height and shape. */
 export const buttonClass = (variant: ButtonVariant = 'primary') =>
-  `inline-flex min-h-11 items-center justify-center gap-2 rounded-sm px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_STYLES[variant]}`
+  `action inline-flex min-h-11 items-center justify-center gap-2 rounded-sm px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_STYLES[variant]}`
 
 /** Select and date controls: 16px text on mobile so iOS does not zoom in on focus. */
 export const fieldClass =
@@ -33,7 +39,7 @@ export const tabClass = (active: boolean) =>
   `min-h-11 shrink-0 border-b-2 px-3 text-sm whitespace-nowrap ${active ? 'border-brand-500 font-semibold text-brand-700 dark:text-brand-300' : 'border-transparent text-muted hover:text-ink'}`
 
 export const chipClass = (active: boolean) =>
-  `min-h-11 min-w-11 shrink-0 rounded-sm border px-3 text-sm font-medium whitespace-nowrap ${active ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-200' : 'border-line bg-surface text-muted hover:text-ink'}`
+  `chip min-h-11 min-w-11 shrink-0 rounded-sm border px-3 text-sm font-medium whitespace-nowrap ${active ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-200' : 'border-line bg-surface text-muted hover:text-ink'}`
 
 /** Links inside table cells: compact on desktop, a 44px target on touch tiers. */
 export const cellLinkClass =
@@ -50,6 +56,7 @@ export function Button({
   return (
     <button
       {...rest}
+      aria-busy={loading}
       disabled={disabled || loading}
       className={`${buttonClass(variant)} ${className}`}
     >
@@ -99,11 +106,15 @@ export function Card({
 }) {
   return (
     <div
-      className={`rounded-md border border-line bg-surface shadow-sm ${flush ? 'overflow-hidden' : 'p-4 md:p-5 xl:p-6'} ${className}`}
+      className={`panel rounded-md border border-line bg-surface shadow-sm ${flush ? 'overflow-hidden' : 'p-4 md:p-5 xl:p-6'} ${className}`}
     >
       {children}
     </div>
   )
+}
+
+export function Skeleton({ className = '' }: { className?: string }) {
+  return <span aria-hidden="true" className={`skeleton block rounded-md ${className}`} />
 }
 
 export function PageHeader({
@@ -118,7 +129,7 @@ export function PageHeader({
   return (
     <header className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-start md:justify-between md:gap-4">
       <div className="min-w-0">
-        <h1 className="text-xl font-bold text-ink md:text-2xl">{title}</h1>
+        <h1 className="text-2xl font-bold text-ink md:text-3xl">{title}</h1>
         {description ? <div className="mt-1 text-sm text-muted">{description}</div> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -131,7 +142,7 @@ export function StatGrid({ children, label }: { children: ReactNode; label?: str
   return (
     <section
       aria-label={label}
-      className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] md:max-lg:has-[>:nth-child(4):last-child]:grid-cols-2 lg:gap-4 max-md:[&>:last-child:nth-child(odd)]:col-span-2"
+      className="stat-grid grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] md:max-lg:has-[>:nth-child(4):last-child]:grid-cols-2 lg:gap-4 max-md:[&>:last-child:nth-child(odd)]:col-span-2"
     >
       {children}
     </section>
@@ -152,7 +163,7 @@ export function StatCard({
   return (
     <div
       data-testid={testId}
-      className="rounded-md border border-line bg-surface p-3 shadow-sm md:p-4 xl:p-5"
+      className="metric rounded-md border border-line bg-surface p-3 shadow-sm md:p-4 xl:p-5"
     >
       <p className="text-xs font-medium text-muted md:text-sm">{label}</p>
       <p className="mt-1 text-[clamp(1rem,4.8vw,1.25rem)] font-semibold whitespace-nowrap text-ink tabular-nums md:text-xl xl:text-2xl">
@@ -166,7 +177,8 @@ export function StatCard({
 /**
  * Native modal dialog: focus trap, Escape and an inert page come from the browser.
  * `center` is a bottom sheet on mobile and a centred dialog from tablet up; `right` is full screen
- * on mobile and a side drawer from tablet up. Without `onClose` it cannot be dismissed by keyboard.
+ * on mobile and a side drawer from tablet up. Escape and a click on the grey backdrop both call
+ * `onClose`; without it (a request is running, for example) the dialog cannot be dismissed.
  */
 export function Modal({
   label,
@@ -192,17 +204,36 @@ export function Modal({
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const pressedBackdrop = useRef(false)
+
+  /** The backdrop belongs to the dialog element, so only the pointer position tells them apart. */
+  const onBackdrop = (event: MouseEvent) => {
+    if (event.target !== ref.current) return false
+    const box = ref.current.getBoundingClientRect()
+    return (
+      event.clientX < box.left ||
+      event.clientX > box.right ||
+      event.clientY < box.top ||
+      event.clientY > box.bottom
+    )
+  }
 
   useLayoutEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
-    return () => dialog?.close()
+    window.dispatchEvent(new Event('dkhp:modal'))
+    return () => {
+      dialog?.close()
+      window.dispatchEvent(new Event('dkhp:modal'))
+    }
   }, [])
 
   const shape =
-    placement === 'right'
-      ? `drawer my-0 mr-0 ml-auto h-dvh ${wide ? 'md:w-[min(56rem,92vw)]' : 'md:w-[min(36rem,85vw)]'} md:border-l md:border-line`
-      : `sheet mx-0 mt-auto mb-0 max-h-[92dvh] rounded-t-lg md:m-auto md:max-h-[86dvh] md:rounded-lg ${wide ? 'md:max-w-3xl' : 'md:max-w-lg'}`
+    role === 'alertdialog' && placement === 'center'
+      ? 'sheet m-auto max-h-[88dvh] max-w-[min(92vw,30rem)] rounded-lg'
+      : placement === 'right'
+        ? `drawer max-w-none my-0 mr-0 ml-auto h-dvh ${wide ? 'md:w-[min(56rem,92vw)]' : 'md:w-[min(36rem,85vw)]'} md:border-l md:border-line`
+        : `sheet max-w-none mx-0 mt-auto mb-0 max-h-[92dvh] rounded-t-lg md:m-auto md:max-h-[86dvh] md:rounded-lg ${wide ? 'md:max-w-3xl' : 'md:max-w-lg'}`
 
   return (
     <dialog
@@ -211,6 +242,14 @@ export function Modal({
       aria-modal="true"
       aria-label={label}
       data-testid={testId}
+      onPointerDown={(event) => {
+        // A text selection dragged out of the dialog also ends on the backdrop: check both ends.
+        pressedBackdrop.current = onBackdrop(event)
+      }}
+      onClick={(event) => {
+        if (pressedBackdrop.current && onBackdrop(event)) onClose?.()
+        pressedBackdrop.current = false
+      }}
       onCancel={(event) => {
         if (event.target !== ref.current) return
         event.preventDefault()
@@ -222,7 +261,7 @@ export function Modal({
         if (onClose) onClose()
         else ref.current.showModal()
       }}
-      className={`w-full max-w-none flex-col overflow-hidden bg-surface p-0 text-ink shadow-lg backdrop:bg-neutral-950/50 open:flex ${placement === 'right' ? 'max-h-none' : ''} ${shape}`}
+      className={`w-full flex-col overflow-hidden bg-surface p-0 text-ink shadow-lg backdrop:bg-neutral-950/50 open:flex ${placement === 'right' ? 'max-h-none' : ''} ${shape}`}
     >
       {title ? (
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line py-2 pr-2 pl-4 md:pl-6">
@@ -250,6 +289,83 @@ export function Modal({
   )
 }
 
+/** Short message that needs an answer: what happened, why, and what to do next. */
+export function AlertDialog({
+  title,
+  tone = 'danger',
+  onClose,
+  footer,
+  children,
+}: {
+  title: string
+  tone?: 'danger' | 'warning'
+  onClose?: () => void
+  footer: ReactNode
+  children: ReactNode
+}) {
+  const Icon = tone === 'danger' ? CircleAlert : TriangleAlert
+  return (
+    <Modal role="alertdialog" label={title} onClose={onClose} footer={footer}>
+      <div className="flex items-start gap-3 md:gap-4">
+        <span
+          aria-hidden="true"
+          className={`flex size-10 shrink-0 items-center justify-center rounded-full ${tone === 'danger' ? 'bg-danger-50 text-danger-700' : 'bg-warning-50 text-warning-700'}`}
+        >
+          <Icon size={22} />
+        </span>
+        <div className="min-w-0 flex-1 pt-1.5">
+          <h2 className="text-lg leading-snug font-semibold wrap-break-word text-ink">{title}</h2>
+          <div className="mt-2 text-sm leading-relaxed wrap-anywhere whitespace-pre-line text-muted">
+            {children}
+          </div>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+/** Asks before a change that is hard to undo. The safe choice comes first and gets the focus. */
+export function ConfirmDialog({
+  title,
+  message,
+  confirmLabel,
+  busy,
+  tone = 'danger',
+  onConfirm,
+  onCancel,
+}: {
+  title: string
+  message: ReactNode
+  confirmLabel: string
+  busy: boolean
+  tone?: 'primary' | 'danger'
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  return (
+    <AlertDialog
+      title={title}
+      tone={tone === 'danger' ? 'danger' : 'warning'}
+      onClose={busy ? undefined : onCancel}
+      footer={
+        <>
+          <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
+            Huỷ
+          </Button>
+          <Button type="button" variant={tone} loading={busy} onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
+        </>
+      }
+    >
+      {message}
+    </AlertDialog>
+  )
+}
+
+/** Name of the surrounding `Field`, for controls whose accessible name is not read from a label. */
+export const FieldLabelContext = createContext<string | undefined>(undefined)
+
 export function Field({
   label,
   hint,
@@ -262,7 +378,7 @@ export function Field({
   return (
     <label className="block space-y-2">
       <span className="block text-sm font-medium text-ink">{label}</span>
-      {children}
+      <FieldLabelContext value={label}>{children}</FieldLabelContext>
       {hint ? <span className="block text-xs text-muted">{hint}</span> : null}
     </label>
   )
@@ -290,6 +406,26 @@ export function Banner({
       <span className="min-w-0">{children}</span>
       {action}
     </div>
+  )
+}
+
+/** A page or section that could not load: always offers a way forward (ADR-0032). */
+export function LoadError({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
+  return (
+    <Banner
+      tone="danger"
+      action={
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={onRetry ?? (() => window.location.reload())}
+        >
+          Thử lại
+        </Button>
+      }
+    >
+      {children}
+    </Banner>
   )
 }
 

@@ -10,7 +10,6 @@ import { environmentApiKey, MOCK_SEPAY_API_KEY, sepayProvider } from './sepay.co
 import {
   parsePaymentCode,
   SEPAY_API_KEY_PARAMETER,
-  isWithinTuitionWindow,
   sepayPayload,
   verifyApiKey,
   type SepayPayload,
@@ -59,7 +58,7 @@ export class SepayService {
         { code: 'INVALID_TRANSFER_TYPE', message: 'Giao dịch không phải tiền vào.' },
         400,
       )
-    if (!(await this.accounts.accepts(input.accountNumber)))
+    if (!this.accounts.accepts(input.accountNumber))
       throw new HttpException(
         { code: 'INVALID_ACCOUNT', message: 'Giao dịch không đúng tài khoản nhận học phí.' },
         400,
@@ -103,6 +102,10 @@ export class SepayService {
     }
   }
 
+  /**
+   * TT-07: a transfer whose code names a real student and term is always posted to that student, late or
+   * not (ADR-0036). Only a transfer without such a code is left unmatched.
+   */
   async process(transactionId: number): Promise<'matched' | 'unmatched' | 'skipped'> {
     const transaction = await this.prisma.bankTransaction.findUnique({
       where: { id: transactionId },
@@ -117,11 +120,7 @@ export class SepayService {
       ? await this.prisma.term.findUnique({ where: { termCode: match.termCode } })
       : null
 
-    if (
-      !student ||
-      !term ||
-      !isWithinTuitionWindow(transaction.transactionDate, term.tuitionDeadline)
-    ) {
+    if (!student || !term) {
       await this.prisma.bankTransaction.update({
         where: { id: transaction.id },
         data: { status: BankTransactionStatus.UNMATCHED, processedAt: new Date() },

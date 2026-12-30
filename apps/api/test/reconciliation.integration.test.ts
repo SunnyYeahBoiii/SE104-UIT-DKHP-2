@@ -9,7 +9,7 @@ import { Queue } from 'bullmq'
 import type { AddressInfo } from 'node:net'
 
 import { AppModule } from '../src/app.module'
-import { BANK_ACCOUNT_KEY } from '../src/finance/receiving-account.service'
+import { ReceivingAccountService } from '../src/finance/receiving-account.service'
 import {
   BankTransactionStatus,
   LedgerDirection,
@@ -142,10 +142,7 @@ describe('daily reconciliation (integration: Postgres dkhp_w56 + fake SePay API)
     relay = app.get(OutboxRelay)
     queue = new Queue(SEPAY_QUEUE, { connection: sepayQueueConnection() })
 
-    const account = await prisma.systemParameter.findUniqueOrThrow({
-      where: { key: BANK_ACCOUNT_KEY },
-    })
-    accountNumber = (account.value as { accountNumber: string }).accountNumber
+    accountNumber = app.get(ReceivingAccountService).current().accountNumber
 
     const academicYear = await prisma.academicYear.create({ data: { startYear: year } })
     academicYearId = academicYear.id
@@ -289,7 +286,7 @@ describe('daily reconciliation (integration: Postgres dkhp_w56 + fake SePay API)
       body: JSON.stringify(stored.rawPayload),
     })
     expect(response.status).toBe(200)
-    expect(((await response.json()) as { duplicate: boolean }).duplicate).toBe(true)
+    expect(await response.json()).toEqual({ success: true })
     expect(await sepay.process(stored.id)).toBe('skipped')
     expect(await prisma.receipt.count({ where: { bankTransactionId: stored.id } })).toBe(1)
     expect(await prisma.bankTransaction.count({ where: { sepayId: stored.sepayId } })).toBe(1)

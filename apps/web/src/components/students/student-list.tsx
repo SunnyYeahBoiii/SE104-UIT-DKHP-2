@@ -4,14 +4,22 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 
-import { Banner, Button, Card, cellLinkClass, fieldClass, PageHeader } from '@/components/ui'
+import { SkeletonRows } from '@/components/skeletons/primitives'
+import { STUDENT_COLUMNS } from '@/components/skeletons/staff'
+import { CustomDropdown } from '@/components/dropdown'
+import { Button, Card, cellLinkClass, fieldClass, LoadError, PageHeader } from '@/components/ui'
 import { Drawer, OneTimeSecretDialog, StudentForm } from './student-ui'
 import { api, ApiError } from '@/lib/auth'
+import { notifyApiError, notifySuccess } from '@/lib/notifications'
 import type { Catalogs, Student, StudentListResponse, StudentPayload } from '@/lib/students'
 
 export function StudentList({ initialQuery }: { initialQuery: string }) {
-  const [items, setItems] = useState<Student[]>([])
+  const [items, setItems] = useState<Student[] | null>(null)
   const [catalogs, setCatalogs] = useState<Catalogs>({
+    provinces: [],
+    districts: [],
+    faculties: [],
+    majors: [],
     cohorts: [],
     trainingSystems: [],
     priorityGroups: [],
@@ -21,6 +29,7 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
   const [systemId, setSystemId] = useState('')
   const [groupId, setGroupId] = useState('')
   const [error, setError] = useState('')
+  const [formError, setFormError] = useState('')
   const [creating, setCreating] = useState(false)
   const [busy, setBusy] = useState(false)
   const [secret, setSecret] = useState<string | null>(null)
@@ -36,6 +45,10 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
       const data = await api<StudentListResponse>(`/students?${params.toString()}`)
       setItems(data.items)
       setCatalogs({
+        provinces: data.provinces,
+        districts: data.districts,
+        faculties: data.faculties,
+        majors: data.majors,
         cohorts: data.cohorts,
         trainingSystems: data.trainingSystems,
         priorityGroups: data.priorityGroups,
@@ -62,7 +75,7 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
 
   const create = async (value: StudentPayload) => {
     setBusy(true)
-    setError('')
+    setFormError('')
     try {
       const result = await api<{ temporaryPassword: string }>('/students', {
         method: 'POST',
@@ -70,9 +83,12 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
       })
       setCreating(false)
       setSecret(result.temporaryPassword)
+      notifySuccess(`Đã tạo hồ sơ ${value.studentCode}.`)
       await reload()
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Không tạo được hồ sơ.')
+      setFormError(
+        notifyApiError(caught, () => void create(value), 'Chưa tạo được hồ sơ sinh viên', true),
+      )
     } finally {
       setBusy(false)
     }
@@ -83,9 +99,18 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
       <PageHeader
         title="Danh sách sinh viên"
         description="Quản lý hồ sơ và tài khoản của Phòng Đào tạo."
-        actions={<Button onClick={() => setCreating(true)}>Thêm sinh viên</Button>}
+        actions={
+          <Button
+            onClick={() => {
+              setFormError('')
+              setCreating(true)
+            }}
+          >
+            Thêm sinh viên
+          </Button>
+        }
       />
-      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {error ? <LoadError onRetry={() => void reload()}>{error}</LoadError> : null}
 
       {/* One field per row on mobile, search over three filters on tablet, one line on desktop. */}
       <form
@@ -104,11 +129,10 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
         </label>
         <label className="min-w-0 space-y-1 text-sm">
           <span className="block font-medium text-ink">Lọc theo khoá</span>
-          <select
+          <CustomDropdown
             aria-label="Lọc theo khoá"
             value={cohortId}
-            onChange={(event) => setCohortId(event.target.value)}
-            className={fieldClass}
+            onValueChange={(value) => setCohortId(value)}
           >
             <option value="">Tất cả khoá</option>
             {catalogs.cohorts.map((cohort) => (
@@ -116,15 +140,14 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
                 {cohort.code} · {cohort.admissionYear}
               </option>
             ))}
-          </select>
+          </CustomDropdown>
         </label>
         <label className="min-w-0 space-y-1 text-sm">
           <span className="block font-medium text-ink">Lọc theo hệ đào tạo</span>
-          <select
+          <CustomDropdown
             aria-label="Lọc theo hệ đào tạo"
             value={systemId}
-            onChange={(event) => setSystemId(event.target.value)}
-            className={fieldClass}
+            onValueChange={(value) => setSystemId(value)}
           >
             <option value="">Tất cả hệ</option>
             {catalogs.trainingSystems.map((system) => (
@@ -132,15 +155,14 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
                 {system.code} · {system.name}
               </option>
             ))}
-          </select>
+          </CustomDropdown>
         </label>
         <label className="min-w-0 space-y-1 text-sm">
           <span className="block font-medium text-ink">Lọc theo đối tượng ưu tiên</span>
-          <select
+          <CustomDropdown
             aria-label="Lọc theo đối tượng ưu tiên"
             value={groupId}
-            onChange={(event) => setGroupId(event.target.value)}
-            className={fieldClass}
+            onValueChange={(value) => setGroupId(value)}
           >
             <option value="">Tất cả đối tượng</option>
             {catalogs.priorityGroups.map((group) => (
@@ -148,7 +170,7 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
                 {group.name} · {group.discountRate}%
               </option>
             ))}
-          </select>
+          </CustomDropdown>
         </label>
         <Button
           type="submit"
@@ -173,15 +195,25 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
               </tr>
             </thead>
             <tbody>
-              {items.length === 0 ? (
+              {!items && !error ? (
+                <SkeletonRows columns={STUDENT_COLUMNS} rows={10} cellClass="p-3" />
+              ) : null}
+              {items?.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="p-6 text-center text-muted">
                     Không có sinh viên phù hợp.
                   </td>
                 </tr>
               ) : (
-                items.map((student) => (
-                  <tr key={student.id} className="border-t border-line">
+                items?.map((student) => (
+                  <tr
+                    key={student.id}
+                    className="cursor-pointer border-t border-line hover:bg-brand-50"
+                    onClick={(event) => {
+                      if (!(event.target as HTMLElement).closest('a'))
+                        router.push(`/staff/students/${student.studentCode}`)
+                    }}
+                  >
                     <td data-label="MSSV" className="p-3 font-mono">
                       <Link
                         href={`/staff/students/${student.studentCode}`}
@@ -225,7 +257,7 @@ export function StudentList({ initialQuery }: { initialQuery: string }) {
           <StudentForm
             catalogs={catalogs}
             busy={busy}
-            error={error}
+            error={formError}
             onSubmit={create}
             onCancel={() => setCreating(false)}
           />

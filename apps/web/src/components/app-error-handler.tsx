@@ -1,22 +1,23 @@
 'use client'
 
 import { useEffect } from 'react'
-import { toast } from 'sonner'
 
-/** Converts unexpected browser errors into a visible temporary-error notification. */
+import { ApiError } from '@/lib/auth'
+import { notifyUnexpectedError } from '@/lib/notifications'
+
+/** Last resort for errors no page handled. The browser still logs them to the console. */
 export function AppErrorHandler() {
   useEffect(() => {
     const onError = (event: ErrorEvent) => {
-      toast.error('Đã xảy ra lỗi tạm thời. Vui lòng thử lại.', {
-        action: { label: 'Tải lại', onClick: () => window.location.reload() },
-      })
-      event.preventDefault()
+      // No error object: a ResizeObserver notice or a cross-origin script such as an extension.
+      if (event.error) notifyUnexpectedError()
     }
     const onRejection = (event: PromiseRejectionEvent) => {
-      toast.error('Không thể hoàn tất thao tác. Vui lòng thử lại.', {
-        action: { label: 'Tải lại', onClick: () => window.location.reload() },
-      })
-      event.preventDefault()
+      const { reason } = event
+      if (reason instanceof DOMException && reason.name === 'AbortError') return
+      // `api()` is already leaving the page for these two.
+      if (reason instanceof ApiError && [401, 403].includes(reason.status)) return
+      notifyUnexpectedError()
     }
     window.addEventListener('error', onError)
     window.addEventListener('unhandledrejection', onRejection)

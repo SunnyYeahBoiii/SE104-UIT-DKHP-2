@@ -1,14 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  ParseIntPipe,
-  Patch,
-  Post,
-  Req,
-} from '@nestjs/common'
+import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Req } from '@nestjs/common'
 
 import type { Actor } from '../academics/academics.service'
 import { Role } from '../generated/prisma/enums'
@@ -53,13 +43,13 @@ export class SectionsController {
     return this.sections.update(code, id, body, this.actor(req))
   }
 
-  @Delete(':code/sections/:id')
-  remove(
+  @Post(':code/sections/:id/close')
+  close(
     @Param('code') code: string,
     @Param('id', ParseIntPipe) id: number,
     @Req() req: AuthRequest,
   ) {
-    return this.sections.remove(code, id, this.actor(req))
+    return this.sections.close(code, id, this.actor(req))
   }
 
   @Patch(':code/offered-courses/:id/credits')

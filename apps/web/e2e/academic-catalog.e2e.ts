@@ -45,11 +45,7 @@ test('C.4.4: hai tab, cột bắt buộc, xoá bị khoá và ghi chú không h�
     await expect(page.getByRole('columnheader', { name: column })).toBeVisible()
   }
   const k18 = page.getByRole('row', { name: /K18/ })
-  await expect(k18.getByRole('button', { name: 'Xoá khoá K18' })).toBeDisabled()
-  await expect(k18.getByRole('button', { name: 'Xoá khoá K18' })).toHaveAttribute(
-    'title',
-    /sinh viên.*bảng phí.*khung giờ/,
-  )
+  await expect(k18.getByRole('button', { name: 'Xoá khoá K18' })).toHaveCount(0)
 })
 
 test('C.4.4: trùng độ ưu tiên chỉ cảnh báo; thêm sửa xoá khoá rỗi', async ({ page }) => {
@@ -67,6 +63,10 @@ test('C.4.4: trùng độ ưu tiên chỉ cảnh báo; thêm sửa xoá khoá r�
   const added = page.getByRole('row', { name: /Nhóm cảnh báo/ })
   await expect(added).toContainText('30%')
   await added.getByRole('button', { name: 'Xoá Nhóm cảnh báo' }).click()
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Xoá đối tượng', exact: true })
+    .click()
   await expect(page.getByRole('row', { name: /Nhóm cảnh báo/ })).toHaveCount(0)
 
   await page.getByRole('tab', { name: 'Khoá tuyển sinh' }).click()
@@ -82,6 +82,5 @@ test('C.4.4: trùng độ ưu tiên chỉ cảnh báo; thêm sửa xoá khoá r�
   await page.getByRole('button', { name: 'Lưu' }).click()
   await expect(page.getByRole('row', { name: new RegExp(code) })).toContainText('2028')
 
-  await page.getByRole('button', { name: `Xoá khoá ${code}` }).click()
-  await expect(page.getByRole('row', { name: new RegExp(code) })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: `Xoá khoá ${code}` })).toHaveCount(0)
 })
