@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
-import { AttemptType, PrerequisiteType } from '../generated/prisma/enums'
+import { PrerequisiteType } from '../academics/course-catalog'
+import { AttemptType } from '../generated/prisma/enums'
 import {
   attemptTypeOf,
   checkPrerequisites,

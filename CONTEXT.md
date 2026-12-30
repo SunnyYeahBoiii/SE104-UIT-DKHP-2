@@ -57,7 +57,7 @@ thống, trừ các môn đã học: phần này là dữ liệu nền, chỉ đ
 Ngành đào tạo thuộc một khoa. Mỗi sinh viên theo học một ngành theo BM1.
 
 **Chương trình học** (`Curriculum`):
-Danh sách môn học sắp theo học kỳ đề xuất, xác định bởi bộ ngành × khoá tuyển sinh × hệ đào tạo (ADR-0025). Chương trình chỉ dùng để tra cứu và lập kế hoạch mở môn, không ràng buộc đăng ký. Khi chốt danh mục môn học, hệ thống lưu một bản chỉ đọc theo học kỳ.
+Danh sách môn học sắp theo học kỳ đề xuất, xác định bởi bộ ngành × khoá tuyển sinh × hệ đào tạo (ADR-0025). Chương trình chỉ dùng để tra cứu và lập kế hoạch mở môn, không ràng buộc đăng ký.
 
 **Quê quán**:
 Cặp tỉnh và huyện ghi trong hồ sơ sinh viên theo BM1. Tỉnh/huyện và khoa/ngành dùng danh mục mẫu tĩnh tại `apps/api/src/students/profile-catalog.ts`, dùng chung cho seed và API. Hồ sơ lưu mã huyện và mã ngành. Thông tin huyện thuộc vùng sâu, vùng xa giúp Phòng Đào tạo đối chiếu khi xét diện ưu tiên.
@@ -100,6 +100,11 @@ _Tránh_: phòng kế toán, PTV (chỉ dùng khi viết tắt trong văn bản)
 Đơn vị kiến thức trong danh mục của trường, có mã môn, tên, loại môn và số tín chỉ. Mỗi môn chỉ có một loại (LT
 hoặc TH). Một học phần có cả lý thuyết lẫn thực hành được tách thành hai môn.
 _Tránh_: học phần (khi nói về danh mục), subject
+
+**Danh sách môn học** (BM2):
+Các môn học của một học kỳ, kèm loại môn, số tín chỉ, môn LT đi kèm, môn tương đương và điều kiện tiên quyết. Mỗi học
+kỳ có một danh sách riêng, được chốt trước khi học kỳ vào giai đoạn Đăng ký (ADR-0039).
+_Tránh_: danh mục hiện hành
 
 **Loại môn** (`CourseType`):
 **Lý thuyết** (`THEORY`) hoặc **Thực hành** (`PRACTICE`).

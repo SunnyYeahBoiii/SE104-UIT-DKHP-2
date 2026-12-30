@@ -135,8 +135,10 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | E22 | Theo dõi đăng ký, Học kỳ = 20261 → tab **Dưới tín chỉ tối thiểu** | Dòng 24520003 có số tín chỉ 3; xuất Excel được | |
 | E23 | Kỳ 20263 (Chuẩn bị) → **Thêm lớp** LT, nhập **Sĩ số tối thiểu của cụm** | Lưu được. Nhập lớn hơn sĩ số tối đa thì báo lỗi. Form nhóm TH không có ô này; kỳ 20262 ô bị khoá | |
 | E24 | Theo dõi đăng ký kỳ 20262, đồng hồ demo 06/01/2027 | Không có tab "Dưới sĩ số tối thiểu" và không có nút huỷ cụm | |
-| E31 | **Chương trình học** (`/staff/curriculum`) → thẻ **Danh sách môn học** | Kỳ 20262 đang Đăng ký nên có thông báo "Học kỳ 20262 đang trong đợt đăng ký học phần…"; **Thêm môn** và mọi nút **Sửa** bị khoá. Thẻ **Chương trình học** vẫn thêm, sửa được | |
+| E31 | **Chương trình học** (`/staff/curriculum`) → thẻ **Danh sách môn học** | Ô **Học kỳ** mặc định "20263 · Chuẩn bị"; **Thêm môn**, **Sửa** và **Chốt danh sách môn** dùng được dù kỳ 20262 đang Đăng ký. Đổi sang 20262: thông báo "Đã chốt danh sách môn học kỳ 20262 lúc…", **Thêm môn** bị khoá, không có nút **Sửa**. Bấm danh sách tương đương dài (`· +6`) thì hiện ô nổi, các dòng của bảng không xê dịch | |
 | E32 | **Đối tượng ưu tiên và khoá**, kỳ 20263 → **Chốt đối tượng ưu tiên** → **Xác nhận chốt** | Trước khi chốt có thông báo "Kỳ 20263 chờ chốt đối tượng ưu tiên để mở đăng ký…". Chốt xong hiện "Đã chốt đối tượng ưu tiên học kỳ 20263.", nút chốt và thông báo chờ biến mất, bảng của kỳ 20263 chỉ để xem. Bản chốt không bỏ được, nên làm ca này sau E08 và E10 | |
+| E33 | Kỳ 20263: thêm một môn mã `TEST1`, rồi đổi ô **Học kỳ** sang 20262 và tìm `TEST1` | Môn chỉ có ở kỳ 20263. **Chốt danh sách môn** → **Xác nhận chốt** thì chỉ kỳ 20263 chuyển sang chỉ để xem. Bản chốt không bỏ được, nên làm phần chốt sau cùng | |
+| E34 | Thẻ **Chương trình học**: chọn Khoa, Ngành → **Xoá** một chương trình → **Xoá chương trình** | Không còn ô "Phiên bản chương trình". Có hộp xác nhận; **Huỷ** thì giữ nguyên. Xoá xong dòng biến mất, các môn trong thẻ Danh sách môn học còn nguyên | |
 
 Các case sau cần đặt `DKHP_REGISTRATION_NOW=2027-01-10T10:00:00+07:00` rồi khởi động lại API (đã hết Đăng ký, chưa tới
 Điều chỉnh). **Huỷ cụm không hoàn tác được**; seed lại DB sau khi test.
@@ -162,7 +164,7 @@ Các case sau cần đặt `DKHP_REGISTRATION_NOW=2027-01-10T10:00:00+07:00` r�
 | F06 | Ctrl+Enter lần nữa → xác nhận | Có phiếu `PT-…`, tổng ca tăng, bản in A5; **Ctrl+P** in; có nút "In (80 mm)"; **Esc** về form trống | |
 | F07 | Đăng nhập 24520011 → Học phí kỳ 20261 | Số còn nợ giảm đúng số vừa thu; phiếu mới có trong danh sách phiếu thu | |
 | F08 | **Công nợ sinh viên** (`/staff/debts`): "Mã số sinh viên" = 24520013 → **Xem công nợ** | Sổ cái hiện, chú giải đủ 10 loại dòng; heading có 24520013; có số dư có; **không** có nút Sửa/Xoá/Tạo dòng | |
-| F09 | Xem công nợ 24520005 kỳ 20261 | Sổ cái có liên kết `PT-20261-…` và liên kết "Giao dịch" | |
+| F09 | Xem công nợ 24520005 kỳ 20261, bấm số phiếu `PT-20261-…` | Phiếu thu mở trong hộp thoại ngay trên trang, đóng lại vẫn đang xem sinh viên đó. Có liên kết "Giao dịch" | |
 | F10 | **Giao dịch ngân hàng** (`/staff/bank`) | Badge trên sidebar = số giao dịch chưa khớp; tab Lịch sử nhận tiền / Chưa khớp / Bỏ qua lọc đúng | |
 | F11 | Bấm một giao dịch chưa khớp | Mở drawer: JSON gốc, lịch sử thao tác; **không** có chỗ gán cho sinh viên | |
 | F12 | Tab Lịch sử nhận tiền → bấm một giao dịch đã khớp | Dòng trong bảng có MSSV · học kỳ và số phiếu `PT-…`; drawer không có ô nhập lý do bỏ qua | |

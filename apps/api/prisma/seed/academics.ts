@@ -1,10 +1,6 @@
-import {
-  AttemptType,
-  CourseType,
-  EnrollmentStatus,
-  PracticeMode,
-} from '../../src/generated/prisma/enums'
-import type { Catalog, CourseInfo } from './catalog'
+import { type CatalogCourse, CourseType } from '../../src/academics/course-catalog'
+import { AttemptType, EnrollmentStatus, PracticeMode } from '../../src/generated/prisma/enums'
+import type { Catalog } from './catalog'
 import { type Db, must, range, toScore, vn, weeksMask } from './lib'
 import type { People } from './people'
 import { DEMO, LAST_ACTIVITY } from './scenarios'
@@ -299,7 +295,7 @@ const SECTIONS: SectionSeed[] = [
   ]),
 ]
 
-type SectionInfo = { id: number; code: string; course: CourseInfo }
+type SectionInfo = { id: number; code: string; course: CatalogCourse }
 
 type RegistrationSeed = {
   student: string
@@ -447,7 +443,7 @@ function registrations(terms: Map<string, TermInfo>): RegistrationSeed[] {
   ]
 }
 
-const rateOf = (course: CourseInfo) =>
+const rateOf = (course: CatalogCourse) =>
   course.type === CourseType.THEORY ? THEORY_RATE : PRACTICE_RATE
 
 export async function seedAcademics(

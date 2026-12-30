@@ -1,7 +1,7 @@
 import { HttpException, Injectable, Logger } from '@nestjs/common'
 
 import { Clock } from '../academics/clock'
-import { readTermCatalog, type CourseCatalog } from '../academics/course-catalog'
+import { CourseType, readTermCatalog, type CourseCatalog } from '../academics/course-catalog'
 import {
   formatVnDateTime,
   termPhase,
@@ -10,7 +10,6 @@ import {
 } from '../academics/term-policy'
 import {
   AttemptType,
-  CourseType,
   EnrollmentStatus,
   Prisma,
   type AcademicYear,

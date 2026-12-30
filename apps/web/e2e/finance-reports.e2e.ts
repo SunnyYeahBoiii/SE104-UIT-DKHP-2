@@ -47,9 +47,15 @@ test('D.4.3: ledger covers all ledger types, links receipts and has no write but
   await page.getByRole('button', { name: 'Xem công nợ' }).click()
   await expect(page.getByRole('heading', { name: /24520005/ })).toBeVisible()
   await choose(page.getByLabel('Học kỳ công nợ'), '20261')
-  await expect(
-    page.getByTestId('debt-ledger').getByRole('link', { name: /PT-20261-/ }),
-  ).toBeVisible()
+  // A receipt opens on this page, so the student being looked up is not lost.
+  const receipt = page.getByTestId('debt-ledger').getByRole('button', { name: /PT-20261-/ })
+  const number = (await receipt.textContent()) ?? ''
+  await receipt.click()
+  await expect(page.getByTestId('receipt-dialog')).toContainText(number)
+  await expect(page).toHaveURL(/\/staff\/debts$/)
+  await page.getByTestId('receipt-dialog-close').click()
+  await expect(page.getByTestId('receipt-dialog')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: /24520005/ })).toBeVisible()
   await expect(
     page.getByTestId('debt-ledger').getByRole('link', { name: /Giao dịch/ }),
   ).toBeVisible()

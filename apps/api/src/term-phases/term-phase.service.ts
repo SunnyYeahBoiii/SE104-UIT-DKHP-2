@@ -77,7 +77,7 @@ export class TermPhaseService {
                 id: term.id,
                 phase,
                 ...(next === 'REGISTRATION' && {
-                  catalogSnapshot: { isNot: null },
+                  catalogSnapshot: { is: { lockedAt: { not: null } } },
                   feeLockedAt: { not: null },
                   priorityGroupsLockedAt: { not: null },
                   registrationStartAt: term.registrationStartAt,
@@ -115,13 +115,13 @@ export class TermPhaseService {
         phase: true,
         feeLockedAt: true,
         priorityGroupsLockedAt: true,
-        catalogSnapshot: { select: { termId: true } },
+        catalogSnapshot: { select: { lockedAt: true } },
       },
     })
     // Another worker may have opened it between our read and the conditional update.
     if (current?.phase !== 'PREPARATION') return
     const missing = [
-      ...(current.catalogSnapshot ? [] : ['chưa chốt danh mục môn học BM2']),
+      ...(current.catalogSnapshot?.lockedAt ? [] : ['chưa chốt danh sách môn học BM2']),
       ...(current.feeLockedAt ? [] : ['chưa khóa bảng phí']),
       ...(current.priorityGroupsLockedAt ? [] : ['chưa chốt đối tượng ưu tiên']),
     ]

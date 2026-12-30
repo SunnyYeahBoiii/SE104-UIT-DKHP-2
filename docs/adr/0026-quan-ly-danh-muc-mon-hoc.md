@@ -1,5 +1,8 @@
 # 0026. Phòng Đào tạo quản lý danh mục môn học BM2
 
+> [ADR-0039](./0039-danh-sach-mon-hoc-theo-hoc-ky.md) thay danh mục hiện hành dùng chung bằng danh sách riêng của từng
+> học kỳ. Việc khoá sửa môn chỉ xét học kỳ đang chọn.
+
 Để cập nhật môn cho BM3 và BM4, Phòng Đào tạo quản lý môn học, môn TH đi kèm, môn tương đương và điều kiện tiên quyết ngay trên thẻ Danh sách môn học. Quyết định này thay thế phần danh mục môn học chỉ đọc trong [ADR-0019](./0019-thu-hep-pham-vi-du-lieu-nen.md).
 
 Phòng Đào tạo nhập **số tín chỉ** của môn. Hệ thống tính số tiết từ tín chỉ (× 15 với LT, × 30 với TH) và chỉ

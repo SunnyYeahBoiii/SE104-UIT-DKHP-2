@@ -1,5 +1,7 @@
 # 0025. Phòng Đào tạo quản lý chương trình học BM3
 
+> [ADR-0039](./0039-danh-sach-mon-hoc-theo-hoc-ky.md) đã bỏ bản BM3 lưu theo học kỳ và cho phép xoá chương trình.
+
 Nhóm đưa chương trình học BM3 trở lại phạm vi đồ án, thay thế phần loại bỏ BM3 trong [ADR-0019](./0019-thu-hep-pham-vi-du-lieu-nen.md). Phòng Đào tạo thêm, sửa chương trình và các dòng môn theo học kỳ đề xuất để lập kế hoạch mở môn. Khoa và ngành là danh mục nạp sẵn, chỉ đọc.
 
 Mỗi chương trình xác định bởi bộ ngành × khóa tuyển sinh × hệ đào tạo. Khoa được xác định từ ngành.

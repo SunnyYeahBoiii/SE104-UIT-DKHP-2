@@ -169,17 +169,10 @@ describe('LHP-02/03/04: cancelling under-filled LT–TH clusters (integration: P
       })
     ).map((student) => student.id)
     const theory = await prisma.course.create({
-      data: { code, name: 'LT huỷ cụm', type: 'THEORY', totalPeriods: 45, credits: 3 },
+      data: { code, name: 'LT huỷ cụm' },
     })
     const practice = await prisma.course.create({
-      data: {
-        code: `${code}TH`,
-        name: 'TH huỷ cụm',
-        type: 'PRACTICE',
-        totalPeriods: 30,
-        credits: 1,
-        companionTheoryCourseId: theory.id,
-      },
+      data: { code: `${code}TH`, name: 'TH huỷ cụm' },
     })
     theoryOffered = (
       await prisma.offeredCourse.create({ data: { termId, courseId: theory.id, credits: 3 } })
@@ -187,7 +180,10 @@ describe('LHP-02/03/04: cancelling under-filled LT–TH clusters (integration: P
     practiceOffered = (
       await prisma.offeredCourse.create({ data: { termId, courseId: practice.id, credits: 1 } })
     ).id
-    restoreSnapshot = await addCoursesToFixtureSnapshot(prisma, termId, [theory.id, practice.id])
+    restoreSnapshot = await addCoursesToFixtureSnapshot(prisma, termId, [
+      theory,
+      { ...practice, type: 'PRACTICE', credits: 1, companionTheoryCourseId: theory.id },
+    ])
   })
 
   afterEach(() => {

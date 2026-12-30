@@ -1,4 +1,9 @@
-import { CourseType, PrerequisiteType } from '../../src/generated/prisma/enums'
+import {
+  type CatalogCourse,
+  CourseType,
+  PrerequisiteType,
+  sortCourses,
+} from '../../src/academics/course-catalog'
 import { type Db, must } from './lib'
 import uit from './uit-courses.json'
 import timetable from './uit-timetable.json'
@@ -68,13 +73,6 @@ for (const row of uit.courses) {
     if (codes.has(other)) PREREQUISITES.push([code, other, PrerequisiteType.REQUIRED_ATTEMPT])
 }
 
-export type CourseInfo = {
-  id: number
-  code: string
-  type: CourseType
-  credits: number
-}
-
 /** Written once per term by `seedTerms`; the seed gives every term the same table. */
 export type PriorityGroupInfo = { id: number; name: string; discountRate: number }
 
@@ -82,7 +80,8 @@ export type Catalog = {
   systems: Map<string, number>
   cohorts: Map<string, { id: number; admissionYear: number }>
   priorityGroups: Map<string, PriorityGroupInfo>
-  courses: Map<string, CourseInfo>
+  /** The course list every term starts with; `seedTerms` writes it into each of them. */
+  courses: Map<string, CatalogCourse>
 }
 
 export async function seedCatalog(db: Db): Promise<Catalog> {
@@ -106,44 +105,43 @@ export async function seedCatalog(db: Db): Promise<Catalog> {
     priorityGroups.set(group.code, { ...group, id })
   }
 
-  const courses = new Map<string, CourseInfo>()
-  const base = await db.course.createManyAndReturn({
-    data: uit.courses.map(({ code, name, theoryCredits, practiceCredits }) => ({
+  const rows = [
+    ...uit.courses.map(({ code, name, theoryCredits, practiceCredits }) => ({
       code,
       name,
       type: theoryCredits ? CourseType.THEORY : CourseType.PRACTICE,
       credits: theoryCredits || practiceCredits,
-      totalPeriods: theoryCredits ? theoryCredits * 15 : practiceCredits * 30,
+      companionOf: null,
     })),
-  })
-  for (const course of base) courses.set(course.code, course)
-
-  const paired = await db.course.createManyAndReturn({
-    data: uit.courses
+    ...uit.courses
       .filter((row) => row.theoryCredits && row.practiceCredits)
       .map(({ code, name, practiceCredits }) => ({
         code: code + 'TH',
         name: name + ' - Thực hành',
         type: CourseType.PRACTICE,
         credits: practiceCredits,
-        totalPeriods: practiceCredits * 30,
-        companionTheoryCourseId: must(courses, code).id,
+        companionOf: code,
       })),
+  ]
+  const created = await db.course.createManyAndReturn({
+    data: rows.map(({ code, name }) => ({ code, name })),
+    select: { id: true, code: true },
   })
-  for (const course of paired) courses.set(course.code, course)
-  await db.courseEquivalence.createMany({
-    data: equivalents.map(([code, other]) => ({
-      courseId: must(courses, code).id,
-      equivalentCourseId: must(courses, other).id,
+  const ids = new Map(created.map(({ id, code }) => [code, id]))
+  const list = sortCourses(
+    rows.map(({ companionOf, ...row }) => ({
+      ...row,
+      id: must(ids, row.code),
+      totalPeriods: row.credits * (row.type === CourseType.THEORY ? 15 : 30),
+      companionTheoryCourseId: companionOf ? must(ids, companionOf) : null,
+      equivalentCourseIds: equivalents
+        .filter(([course]) => course === row.code)
+        .map(([, equivalent]) => must(ids, equivalent)),
+      prerequisites: PREREQUISITES.filter(([course]) => course === row.code).map(
+        ([, prerequisite, type]) => ({ prerequisiteCourseId: must(ids, prerequisite), type }),
+      ),
     })),
-  })
-
-  await db.prerequisite.createMany({
-    data: PREREQUISITES.map(([course, prerequisite, type]) => ({
-      courseId: must(courses, course).id,
-      prerequisiteCourseId: must(courses, prerequisite).id,
-      type,
-    })),
-  })
+  )
+  const courses = new Map(list.map((course) => [course.code, course]))
   return { systems, cohorts, priorityGroups, courses }
 }

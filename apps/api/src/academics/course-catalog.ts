@@ -1,14 +1,35 @@
-import { HttpException } from '@nestjs/common'
-
-import type { Course, Prisma, PrerequisiteType } from '../generated/prisma/client'
-import { TermPhase } from '../generated/prisma/enums'
+import type { Prisma } from '../generated/prisma/client'
 
 type Db = Prisma.TransactionClient
-export type CatalogCourse = Pick<
-  Course,
-  'id' | 'code' | 'name' | 'type' | 'totalPeriods' | 'credits' | 'companionTheoryCourseId'
-> & {
+
+export const CourseType = { THEORY: 'THEORY', PRACTICE: 'PRACTICE' } as const
+export type CourseType = (typeof CourseType)[keyof typeof CourseType]
+
+export const PrerequisiteType = {
+  /** The prerequisite course must be passed. */
+  REQUIRED_PASS: 'REQUIRED_PASS',
+  /** The prerequisite course must have been taken and graded, pass or fail. */
+  REQUIRED_ATTEMPT: 'REQUIRED_ATTEMPT',
+} as const
+export type PrerequisiteType = (typeof PrerequisiteType)[keyof typeof PrerequisiteType]
+
+/**
+ * DT-01/DT-02: one type per course; credits = totalPeriods / 15 (THEORY) or / 30 (PRACTICE). A course
+ * with both parts is two courses (ADR-0002): the PRACTICE course points at its companion THEORY course,
+ * and a THEORY course has at most one PRACTICE course. A standalone PRACTICE course (e.g. CE119) has no
+ * companion.
+ */
+export type CatalogCourse = {
+  id: number
+  code: string
+  name: string
+  type: CourseType
+  totalPeriods: number
+  credits: number
+  companionTheoryCourseId: number | null
+  /** Direct, directed substitutions. Do not infer transitive equivalence. */
   equivalentCourseIds: number[]
+  /** DT-05: the graph must be acyclic; `assertAcyclic` checks it on every write. */
   prerequisites: { prerequisiteCourseId: number; type: PrerequisiteType }[]
 }
 
@@ -52,34 +73,9 @@ export class CourseCatalog {
   }
 }
 
-export async function readDraftCatalog(db: Db): Promise<CatalogData> {
-  const courses = await db.course.findMany({
-    select: {
-      id: true,
-      code: true,
-      name: true,
-      type: true,
-      totalPeriods: true,
-      credits: true,
-      companionTheoryCourseId: true,
-      equivalents: {
-        select: { equivalentCourseId: true },
-        orderBy: { equivalentCourseId: 'asc' },
-      },
-      prerequisites: {
-        select: { prerequisiteCourseId: true, type: true },
-        orderBy: { prerequisiteCourseId: 'asc' },
-      },
-    },
-    orderBy: { code: 'asc' },
-  })
-  return {
-    courses: courses.map(({ equivalents, ...course }) => ({
-      ...course,
-      equivalentCourseIds: equivalents.map((row) => row.equivalentCourseId),
-    })),
-  }
-}
+/** Saved lists stay ordered by code, so every screen reads them in the same order. */
+export const sortCourses = (courses: CatalogCourse[]): CatalogCourse[] =>
+  [...courses].sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0))
 
 export function decodeCatalog(snapshot: Prisma.JsonValue): CatalogData {
   // Preserve locked terms without rewriting their original group-based JSON.
@@ -101,8 +97,8 @@ export function decodeCatalog(snapshot: Prisma.JsonValue): CatalogData {
 }
 
 export async function readTermCatalog(db: Db, termId: number): Promise<CourseCatalog> {
-  const locked = await db.termCourseCatalog.findUnique({ where: { termId } })
-  return new CourseCatalog(locked ? decodeCatalog(locked.snapshot) : await readDraftCatalog(db))
+  const { snapshot } = await db.termCourseCatalog.findUniqueOrThrow({ where: { termId } })
+  return new CourseCatalog(decodeCatalog(snapshot))
 }
 
 /**
@@ -111,27 +107,6 @@ export async function readTermCatalog(db: Db, termId: number): Promise<CourseCat
  */
 export async function lockCourseCatalog(tx: Db): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(104, 61)`
-}
-
-/**
- * DT-18: the course list is read-only while a term is open. The lock taken here is the one a term takes
- * before it opens, so no edit can slip past the opening.
- */
-export async function lockEditableCourses(tx: Db): Promise<void> {
-  await lockCourseCatalog(tx)
-  const open = await tx.term.findFirst({
-    where: { phase: { in: [TermPhase.REGISTRATION, TermPhase.ADJUSTMENT] } },
-    select: { termCode: true },
-  })
-  if (open)
-    throw new HttpException(
-      {
-        code: 'COURSES_LOCKED',
-        message: `Học kỳ ${open.termCode} đang trong đợt đăng ký học phần. Chỉ thêm, sửa môn học được sau khi đợt đăng ký kết thúc.`,
-        termCode: open.termCode,
-      },
-      409,
-    )
 }
 
 export async function lockCatalogTerm(tx: Db, termId: number): Promise<void> {

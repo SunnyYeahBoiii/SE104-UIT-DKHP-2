@@ -3,7 +3,6 @@ import 'reflect-metadata'
 process.env.REGISTRATION_REDIS_URL = 'redis://localhost:6379/14'
 
 import { HttpException } from '@nestjs/common'
-import { readDraftCatalog } from '../src/academics/course-catalog'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import Redis from 'ioredis'
@@ -26,6 +25,7 @@ import { RegistrationIdempotency } from '../src/registration/idempotency'
 import { TermPhaseService } from '../src/term-phases/term-phase.service'
 import { TuitionRegistrationHook } from '../src/tuition/tuition-registration.hook'
 import { TuitionService } from '../src/tuition/tuition.service'
+import { addCoursesToFixtureSnapshot } from './fixtures/course-catalog'
 import { clearRegistrationRateLimits } from './fixtures/rate-limit'
 
 const vn = (date: string, time = '00:00') => new Date(`${date}T${time}:00+07:00`)
@@ -292,13 +292,7 @@ describe('tuition writes (integration: Postgres dkhp_w51, isolated fixtures)', (
     // A retake line: the failed attempt makes attemptType RETAKE, and LIET_SI freezes an 80% discount.
     const debt = await makeStudent(`90${suffix}02`, 'Sinh viên học lại', ['LIET_SI'])
     const course = await prisma.course.create({
-      data: {
-        code: `ZZ${suffix}`,
-        name: 'Môn thử nghiệm học phí',
-        type: 'THEORY',
-        totalPeriods: 45,
-        credits: 3,
-      },
+      data: { code: `ZZ${suffix}`, name: 'Môn thử nghiệm học phí' },
     })
     courseIds.push(course.id)
     const offered = await prisma.offeredCourse.create({
@@ -339,9 +333,10 @@ describe('tuition writes (integration: Postgres dkhp_w51, isolated fixtures)', (
     })
     slotIds.push(slot.id)
     await redis.del(`dkhp:rate:registration:${debt.user.id}`)
-    const snapshot = await readDraftCatalog(prisma)
-    await prisma.termCourseCatalog.createMany({
-      data: created.map((termId) => ({ termId, snapshot })),
+    for (const termId of created) await addCoursesToFixtureSnapshot(prisma, termId, [course])
+    await prisma.termCourseCatalog.updateMany({
+      where: { termId: { in: created } },
+      data: { lockedAt: vn('2026-08-01') },
     })
   })
 
@@ -581,11 +576,6 @@ describe('tuition writes (integration: Postgres dkhp_w51, isolated fixtures)', (
     expect(await due(mainTermId)).toBe(-100_000)
     expect(await due(summerTermId)).toBe(0)
 
-    // The live course changes after the term locked its catalog; the bill keeps the locked type.
-    await prisma.course.update({
-      where: { id: courseIds[0]! },
-      data: { type: 'PRACTICE', totalPeriods: 90 },
-    })
     const schedule = await finance.saveFeeSchedule(
       { ...pair, theoryCreditRate: 27000, practiceCreditRate: 37000 },
       undefined,

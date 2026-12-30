@@ -59,7 +59,7 @@ function usePopupContainer() {
   return { container, anchorRef }
 }
 
-const popupClass =
+export const popupClass =
   'max-w-(--available-width) min-w-(--anchor-width) origin-(--transform-origin) overflow-hidden rounded-md border border-line bg-surface text-ink shadow-[0_12px_32px_rgb(17_24_39/0.18)] outline-hidden transition-[scale,opacity] duration-100 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0'
 
 const listClass =

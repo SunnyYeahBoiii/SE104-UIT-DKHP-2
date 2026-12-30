@@ -4,7 +4,6 @@ import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test'
 import { Logger } from '@nestjs/common'
 import type { Queue } from 'bullmq'
 
-import { readDraftCatalog } from '../src/academics/course-catalog'
 import { Clock } from '../src/academics/clock'
 import { EnrollmentStatus, Role, TermPhase, TermType } from '../src/generated/prisma/enums'
 import { PrismaService } from '../src/prisma/prisma.service'
@@ -61,9 +60,9 @@ describe('term phase job (integration: Postgres dkhp_w43, moving fake clock)', (
 
     const cohort = await prisma.cohort.findFirstOrThrow()
     const system = await prisma.trainingSystem.findFirstOrThrow()
-    const cs106 = await prisma.course.findUniqueOrThrow({ where: { code: 'CS106' } })
-    const ss003 = await prisma.course.findUniqueOrThrow({ where: { code: 'SS003' } })
-    expect([cs106.credits, ss003.credits]).toEqual([3, 2])
+    const find = (code: string) => prisma.course.findUniqueOrThrow({ where: { code } })
+    const cs106 = { ...(await find('CS106')), credits: 3 }
+    const ss003 = { ...(await find('SS003')), credits: 2 }
 
     // HK-04: only one term may be open at a time. Park the seeded open term(s) while this fixture
     // walks its own timeline; afterAll puts them back exactly as found.
@@ -207,12 +206,13 @@ describe('term phase job (integration: Postgres dkhp_w43, moving fake clock)', (
       expect((await service.advance({ termId })).transitions).toEqual([])
       expect((await service.advance({ termId })).transitions).toEqual([])
       expect(warn).toHaveBeenCalledTimes(1)
-      expect(warn.mock.calls[0]?.[0]).toContain('chưa chốt danh mục môn học BM2')
+      expect(warn.mock.calls[0]?.[0]).toContain('chưa chốt danh sách môn học BM2')
       expect(warn.mock.calls[0]?.[0]).toContain('chưa chốt đối tượng ưu tiên')
 
       // ADR-0038: BM2 and the fees are locked, but the priority groups alone still hold the term back.
-      await prisma.termCourseCatalog.create({
-        data: { termId, snapshot: await readDraftCatalog(prisma) },
+      await prisma.termCourseCatalog.update({
+        where: { termId },
+        data: { lockedAt: clock.now() },
       })
       expect((await service.advance({ termId })).transitions).toEqual([])
       expect(warn).toHaveBeenCalledTimes(2)
