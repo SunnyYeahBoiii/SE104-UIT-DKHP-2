@@ -891,46 +891,36 @@ HP-11, NFR-04.
 
 ---
 
-### 20. Lập sơ đồ luồng dữ liệu cho yêu cầu Gán giao dịch chưa khớp
+### 20. Lập sơ đồ luồng dữ liệu cho yêu cầu Bỏ qua giao dịch chưa khớp
 
-Người dùng: Phòng Tài vụ. Yêu cầu: YC15. Biểu mẫu: BM6. Qui định: QĐ15.1–QĐ15.3, TT-05, TT-07, TT-10.
+Người dùng: Phòng Tài vụ. Yêu cầu: YC15. Biểu mẫu: không có. Qui định: QĐ15.1–QĐ15.3, TT-07.
 
 **1) Sơ đồ:**
 
-![Sơ đồ luồng dữ liệu Gán giao dịch chưa khớp](./dfd/20-gan-giao-dich.svg)
+![Sơ đồ luồng dữ liệu Bỏ qua giao dịch chưa khớp](./dfd/20-bo-qua-giao-dich.svg)
 
 **2) Mô tả các luồng dữ liệu:**
 
-- **D1:** Giao dịch chưa khớp, Thao tác (Gán hoặc Bỏ qua), Mã số sinh viên, Học kỳ.
+- **D1:** Giao dịch chưa khớp, Lý do bỏ qua.
 - **D2:** *Không có*
 - **D3:** Giao dịch: Mã giao dịch SePay, Số tiền, Nội dung, Thời điểm giao dịch, Trạng thái (`bank_transaction`).
-  Hồ sơ sinh viên kèm Email. Danh sách học kỳ. Các dòng sổ cái của sinh viên trong Học kỳ.
-- **D4:**
-  - Thao tác Bỏ qua: Trạng thái giao dịch = Bỏ qua.
-  - Thao tác Gán: Trạng thái giao dịch = Đã gán; phiếu thu với Kênh = Chuyển khoản, Số tiền = Số tiền thực nhận,
-    Thời điểm đóng = Thời điểm giao dịch, Người thu = người gán; dòng ghi có Thanh toán; sự kiện email đóng đủ nếu
-    đóng đủ.
+- **D4:** Trạng thái giao dịch = Bỏ qua, Lý do bỏ qua, Thời điểm xử lý; dòng nhật ký với người bỏ qua.
 - **D5:** *Không có*
 - **D6:** *Không có*
 
 **3) Thuật toán:**
 
 - **B1:** Nhận **D1** từ người dùng
-- **B2:** Kết nối cơ sở dữ liệu
-- **B3:** Đọc **D3** từ bộ nhớ phụ
-- **B4:** Mở transaction, khoá giao dịch. Kiểm tra Trạng thái giao dịch (D3) là Chờ gán hay không? Nếu không đến
-  **B9**
-- **B5:** Nếu Thao tác là Bỏ qua thì đến **B8**
-- **B6:** Kiểm tra Mã số sinh viên (D1) có hồ sơ và Học kỳ (D1) có trong danh sách học kỳ (D3) hay không? Nếu không
-  đến **B9**
-- **B7:** Lập phiếu thu và dòng ghi có. Thêm sự kiện email đóng đủ theo cùng điều kiện như B8 mục 19
-- **B8:** Lưu **D4** xuống bộ nhớ phụ, kết thúc transaction
-- **B9:** Đóng kết nối cơ sở dữ liệu
-- **B10:** Kết thúc
+- **B2:** Kiểm tra Lý do bỏ qua (D1) có nội dung hay không? Nếu không đến **B8**
+- **B3:** Kết nối cơ sở dữ liệu
+- **B4:** Mở transaction, khoá giao dịch và đọc **D3** từ bộ nhớ phụ
+- **B5:** Kiểm tra Trạng thái giao dịch (D3) là Chưa khớp hay không? Nếu không đến **B7**
+- **B6:** Lưu **D4** xuống bộ nhớ phụ, kết thúc transaction
+- **B7:** Đóng kết nối cơ sở dữ liệu
+- **B8:** Kết thúc
 
-> **Ghi chú:** Thời điểm đóng là thời điểm giao dịch ngân hàng, không phải lúc gán (QĐ15.3), để xác định đúng việc
-> đóng trước hay sau hạn. Khoá giao dịch ở B4 đảm bảo một giao dịch chỉ tạo một phiếu thu (TT-05), kể cả khi hai
-> người cùng gán.
+> **Ghi chú:** Bỏ qua không tạo phiếu thu và không ghi sổ cái. Không có thao tác gán giao dịch cho sinh viên
+> (QĐ15.3): giao dịch có mã đúng đã được tự ghi nhận ở mục 25.
 
 ---
 
@@ -1115,7 +1105,7 @@ Người dùng: Hàng đợi. Yêu cầu: YC20. Biểu mẫu: BM6. Qui định: 
 - **D4:**
   - Khớp: Trạng thái giao dịch = Đã ghi nhận; phiếu thu với Kênh = Chuyển khoản, Số tiền = Số tiền thực nhận, Thời
     điểm đóng = Thời điểm giao dịch; dòng ghi có Thanh toán; sự kiện email đóng đủ nếu đóng đủ.
-  - Không khớp: Trạng thái giao dịch = Chờ gán.
+  - Không khớp: Trạng thái giao dịch = Chưa khớp.
 - **D5:** *Không có*
 - **D6:** *Không có*
 
@@ -1127,9 +1117,10 @@ Người dùng: Hàng đợi. Yêu cầu: YC20. Biểu mẫu: BM6. Qui định: 
 - **B4:** Mở transaction, khoá giao dịch. Kiểm tra Trạng thái giao dịch (D3) là Chờ xử lý hay không? Nếu không (đã
   xử lý ở lượt trước) đến **B8**
 - **B5:** Tìm Mã thanh toán dạng `HP` + Mã số sinh viên + Mã học kỳ trong Nội dung (D3) (TT-02). Kiểm tra Mã số sinh
-  viên và Mã học kỳ có tồn tại (D3) hay không? Nếu không thì Trạng thái = Chờ gán (TT-07) và đến **B7**
+  viên và Mã học kỳ có tồn tại (D3) hay không? Nếu không thì Trạng thái = Chưa khớp (TT-07) và đến
+  **B7**. Hạn đóng và việc học kỳ đã ghi nợ hay chưa không được xét
 - **B6:** Lập phiếu thu và dòng ghi có đúng Số tiền thực nhận (TT-06). Thêm sự kiện email đóng đủ theo cùng điều
-  kiện như B8 mục 19
+  kiện như B8 mục 19. Nếu thừa tiền và học kỳ kế tiếp đã mở đăng ký thì chuyển số dư sang học kỳ đó (HP-11)
 - **B7:** Lưu **D4** xuống bộ nhớ phụ, kết thúc transaction
 - **B8:** Đóng kết nối cơ sở dữ liệu
 - **B9:** Kết thúc

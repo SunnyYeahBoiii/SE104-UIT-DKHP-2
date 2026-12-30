@@ -25,6 +25,7 @@ import { clearPaymentLedger } from './fixtures/payment-ledger'
 const stamp = Number(String(Date.now()).slice(-8))
 const year = 9000 + (stamp % 1000)
 const termCode = `${year}2`
+const nextTermCode = `${year}3`
 const serial = stamp % 1_000_000
 const codes = [
   `8${String(serial).padStart(7, '0')}`,
@@ -45,6 +46,7 @@ describe('SePay webhook (integration: Postgres dkhp_w54 + Redis DB 5)', () => {
   let baseUrl: string
   let accountNumber: string
   let termId: number
+  let nextTermId: number | undefined
   let academicYearId: number
   const studentIds: number[] = []
   const userIds: number[] = []
@@ -92,8 +94,8 @@ describe('SePay webhook (integration: Postgres dkhp_w54 + Redis DB 5)', () => {
       (event) => (event.payload as { termCode?: string }).termCode === termCode,
     )
 
-  const outstanding = async (studentId: number) => {
-    const rows = await prisma.ledgerEntry.findMany({ where: { studentId, termId } })
+  const outstanding = async (studentId: number, inTerm = termId) => {
+    const rows = await prisma.ledgerEntry.findMany({ where: { studentId, termId: inTerm } })
     return rows.reduce(
       (sum, row) =>
         sum + (row.direction === LedgerDirection.DEBIT ? Number(row.amount) : -Number(row.amount)),
@@ -177,6 +179,7 @@ describe('SePay webhook (integration: Postgres dkhp_w54 + Redis DB 5)', () => {
   })
 
   afterAll(async () => {
+    await clearPaymentLedger(prisma, nextTermId)
     await clearPaymentLedger(prisma, termId)
     await prisma.outboxEvent.deleteMany({
       where: { id: { in: (await settledEvents()).map((event) => event.id) } },
@@ -187,6 +190,8 @@ describe('SePay webhook (integration: Postgres dkhp_w54 + Redis DB 5)', () => {
     })
     await prisma.student.deleteMany({ where: { id: { in: studentIds } } })
     await prisma.user.deleteMany({ where: { id: { in: userIds } } })
+    if (nextTermId !== undefined)
+      await prisma.term.delete({ where: { id: nextTermId } }).catch(() => undefined)
     await prisma.term.delete({ where: { id: termId } }).catch(() => undefined)
     await prisma.academicYear.delete({ where: { id: academicYearId } }).catch(() => undefined)
     await app.close()
@@ -263,7 +268,7 @@ describe('SePay webhook (integration: Postgres dkhp_w54 + Redis DB 5)', () => {
     ).toBe(1)
   })
 
-  it('TT-20: a transfer whose code does not match goes to the unmatched queue', async () => {
+  it('TT-20: a transfer whose code names no student is left unmatched', async () => {
     const { id: transactionId } = await sendAccepted(webhook(sepayId(), 'HP9999999920262', 500_000))
     expect(await sepay.process(transactionId)).toBe<PaymentResult>('unmatched')
     const stored = await prisma.bankTransaction.findUniqueOrThrow({ where: { id: transactionId } })
@@ -293,5 +298,63 @@ describe('SePay webhook (integration: Postgres dkhp_w54 + Redis DB 5)', () => {
     expect(payload.studentCode).toBe(codes[2]!)
     expect(payload.paidAmount).toBe(5_500_000)
     expect(payload.creditBalance).toBe(500_000)
+  })
+
+  it('TT-07: a transfer made after the tuition deadline is still credited, dated by the bank', async () => {
+    const before = await outstanding(studentIds[0]!)
+    const stored = await sendAccepted(
+      webhook(sepayId(), paymentCode(codes[0]!), 1_000_000, {
+        transactionDate: '2028-03-15 08:00:00',
+      }),
+    )
+    expect(await sepay.process(stored.id)).toBe<PaymentResult>('matched')
+    expect(await outstanding(studentIds[0]!)).toBe(before - 1_000_000)
+    const receipt = await prisma.receipt.findUniqueOrThrow({
+      where: { bankTransactionId: stored.id },
+    })
+    expect(receipt.paidAt.toISOString()).toBe('2028-03-15T01:00:00.000Z')
+  })
+
+  it('TT-07/HP-11: a late surplus moves on to the term that has already opened', async () => {
+    const next = await prisma.term.create({
+      data: {
+        academicYearId,
+        type: TermType.SUMMER,
+        termCode: nextTermCode,
+        // Prices are locked but no form is billed yet, so the counter would refuse this term.
+        phase: TermPhase.IN_PROGRESS,
+        feeLockedAt: new Date('2028-06-01T00:00:00.000Z'),
+        startDate: new Date('2028-06-20T00:00:00.000Z'),
+        registrationStartAt: new Date('2028-06-01T01:00:00.000Z'),
+        registrationEndAt: new Date('2028-06-05T10:00:00.000Z'),
+        adjustmentStartAt: new Date('2028-06-20T01:00:00.000Z'),
+        adjustmentEndAt: new Date('2028-06-25T10:00:00.000Z'),
+        tuitionDeadline: new Date('2028-07-10T10:00:00.000Z'),
+        finalExamStartAt: new Date('2028-08-10T00:00:00.000Z'),
+        minCredits: 0,
+        maxCredits: 12,
+      },
+    })
+    nextTermId = next.id
+    const debt = await outstanding(studentIds[1]!)
+    expect(debt).toBeGreaterThan(0)
+    const stored = await sendAccepted(
+      webhook(sepayId(), paymentCode(codes[1]!), debt + 700_000, {
+        transactionDate: '2028-06-02 08:00:00',
+      }),
+    )
+    expect(await sepay.process(stored.id)).toBe<PaymentResult>('matched')
+    expect(await outstanding(studentIds[1]!)).toBe(0)
+    expect(await outstanding(studentIds[1]!, next.id)).toBe(-700_000)
+  })
+
+  it('TT-07: a transfer for a term that is not billed yet waits as a credit balance', async () => {
+    const stored = await sendAccepted(
+      webhook(sepayId(), `HP${codes[0]}${nextTermCode}`, 900_000, {
+        transactionDate: '2028-06-03 08:00:00',
+      }),
+    )
+    expect(await sepay.process(stored.id)).toBe<PaymentResult>('matched')
+    expect(await outstanding(studentIds[0]!, nextTermId)).toBe(-900_000)
   })
 })

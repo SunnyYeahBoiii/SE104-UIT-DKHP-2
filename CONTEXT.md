@@ -87,7 +87,7 @@ chỉ, danh mục môn học, chương trình học, thời khoá biểu và l�
 _Tránh_: PĐT (chỉ dùng khi viết tắt trong văn bản)
 
 **Phòng Tài vụ** (vai trò `FINANCE_OFFICE`):
-Bộ phận quản lý bảng phí, thu tiền tại quầy, gán giao dịch chưa khớp, xem đối soát và báo cáo công nợ (BM7).
+Bộ phận quản lý bảng phí, thu tiền tại quầy, xem và bỏ qua giao dịch chưa khớp, xem đối soát và báo cáo công nợ (BM7).
 Hạn đóng học phí do Phòng Đào tạo đặt, cùng các mốc thời gian khác của học kỳ.
 _Tránh_: phòng kế toán, PTV (chỉ dùng khi viết tắt trong văn bản)
 
@@ -397,7 +397,7 @@ Một khoản tiền vào tài khoản của trường, được SePay báo về
 Tài khoản ngân hàng được cấu hình bằng biến môi trường của hệ thống và dùng để tạo QR, kiểm tra webhook và đối soát SePay. Phòng Tài vụ không quản lý hoặc sửa tài khoản này trong ứng dụng.
 
 **Giao dịch chưa khớp** (`UnmatchedTransaction`):
-Giao dịch ngân hàng không xác định được sinh viên và học kỳ. Chờ Phòng Tài vụ gán thủ công.
+Giao dịch ngân hàng không xác định được sinh viên và học kỳ. Phòng Tài vụ xem và bỏ qua kèm lý do, không gán cho sinh viên.
 
 **Đối soát** (`Reconciliation`):
 Việc so danh sách giao dịch ngân hàng với sổ cái để tìm chỗ lệch. Hệ thống tự chạy hằng ngày, tự ghi các giao

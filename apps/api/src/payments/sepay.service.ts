@@ -5,13 +5,11 @@ import type { Queue } from 'bullmq'
 import { ReceivingAccountService } from '../finance/receiving-account.service'
 import { BankTransactionStatus, PaymentChannel, Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import { paymentReady } from '../tuition/credit-pricing'
 import { PaymentService } from './payment.service'
 import { environmentApiKey, MOCK_SEPAY_API_KEY, sepayProvider } from './sepay.config'
 import {
   parsePaymentCode,
   SEPAY_API_KEY_PARAMETER,
-  isWithinTuitionWindow,
   sepayPayload,
   verifyApiKey,
   type SepayPayload,
@@ -104,6 +102,10 @@ export class SepayService {
     }
   }
 
+  /**
+   * TT-07: a transfer whose code names a real student and term is always posted to that student, late or
+   * not (ADR-0036). Only a transfer without such a code is left unmatched.
+   */
   async process(transactionId: number): Promise<'matched' | 'unmatched' | 'skipped'> {
     const transaction = await this.prisma.bankTransaction.findUnique({
       where: { id: transactionId },
@@ -118,12 +120,7 @@ export class SepayService {
       ? await this.prisma.term.findUnique({ where: { termCode: match.termCode } })
       : null
 
-    if (
-      !student ||
-      !term ||
-      !(await paymentReady(this.prisma, term, student.id)) ||
-      !isWithinTuitionWindow(transaction.transactionDate, term.tuitionDeadline)
-    ) {
+    if (!student || !term) {
       await this.prisma.bankTransaction.update({
         where: { id: transaction.id },
         data: { status: BankTransactionStatus.UNMATCHED, processedAt: new Date() },

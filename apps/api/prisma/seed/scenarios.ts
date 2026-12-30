@@ -40,3 +40,6 @@ export const DEMO = {
   /** K20 profile just created, never logged in, must change password (NFR-08). */
   newProfile: '25520010',
 } as const
+
+/** A well-formed payment code naming a student that does not exist, so the transfer stays unmatched (TT-07). */
+export const UNKNOWN_STUDENT_CODE = 'HP9999999920262'

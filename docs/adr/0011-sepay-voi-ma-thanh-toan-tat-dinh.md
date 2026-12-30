@@ -23,6 +23,7 @@ viên được đóng nhiều lần (QĐ6), và có thể chuyển thiếu, chuy
   - tạo phiếu thu (BM6) kênh `BANK_TRANSFER`
   - ghi outbox để gửi thông báo
 - Không khớp được mã thì vào hàng chờ gán thủ công của Phòng Tài vụ.
+  > [ADR-0036](./0036-tu-ghi-nhan-chuyen-khoan-bo-gan-thu-cong.md) đã bỏ bước gán: Phòng Tài vụ chỉ xem và bỏ qua kèm lý do.
 - Đối soát hằng ngày bằng API SePay.
 - Thu tại quầy dùng cùng cấu trúc phiếu thu, kênh `COUNTER`.
 

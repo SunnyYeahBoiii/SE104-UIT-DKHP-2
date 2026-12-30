@@ -22,6 +22,8 @@ Worker chuyển kỳ chỉ mở đăng ký khi kỳ đã khóa. Nếu một cặ
 
 Khi kết thúc Điều chỉnh, worker chốt hồ sơ tính phí trên phiếu, kể cả phiếu chờ giá. Mỗi phiếu có tiền học tạo một dòng `CREDIT_TUITION` và tối đa một dòng `DISCOUNT`. Giảm trừ được làm tròn xuống trên tổng tiền trước giảm. Mốc `billed_at` ngăn ghi trùng. Trước khi đủ điều kiện, giao dịch SePay được giữ ở trạng thái chưa khớp, thu tại quầy và gán giao dịch bị chặn.
 
+> [ADR-0036](./0036-tu-ghi-nhan-chuyen-khoan-bo-gan-thu-cong.md) đã đổi câu cuối: giao dịch SePay có mã đúng luôn được ghi ngay, thành số dư có nếu học kỳ chưa ghi nợ. Chỉ thu tại quầy còn bị chặn.
+
 ## Chuyển dữ liệu cũ
 
 Sao lưu cơ sở dữ liệu và tạm dừng các tiến trình ghi khi triển khai. Chạy `bun run --cwd apps/api db:generate` và `bun run --cwd apps/api db:deploy` từ thư mục gốc, sau đó khởi động lại API và worker. Không cần seed lại.

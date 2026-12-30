@@ -3,7 +3,7 @@ import { HttpException, Injectable } from '@nestjs/common'
 import type { AuthRequest } from '../auth/auth.guard'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import { carryAfterLateBilling } from '../tuition/balance-carry'
+import { carryToOpenedTerms } from '../tuition/balance-carry'
 import { billFinalized } from '../tuition/credit-pricing'
 import {
   creditRateInput,
@@ -338,7 +338,7 @@ export class FinanceService {
             409,
           )
         if (!term.feeLockedAt) await tx.term.update({ where: { id }, data: { feeLockedAt: now } })
-        if (finalized) await carryAfterLateBilling(tx, term, await billFinalized(tx, id, now))
+        if (finalized) await carryToOpenedTerms(tx, term, await billFinalized(tx, id, now))
         await this.audit(
           tx,
           actor,

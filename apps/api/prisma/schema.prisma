@@ -673,7 +673,7 @@ enum BankTransactionStatus {
   /// Stored by the webhook, waiting for the worker.
   PENDING
   MATCHED
-  /// No student/term matched the payment code; waits in the finance office's manual queue (TT-07).
+  /// The transfer names no real student and term; the finance office can only dismiss it (TT-07).
   UNMATCHED
   /// Not a tuition payment, dismissed by the finance office.
   IGNORED

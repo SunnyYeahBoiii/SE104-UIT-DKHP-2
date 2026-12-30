@@ -19,7 +19,7 @@ Hệ thống phục vụ ba nghiệp vụ:
    ký; giới hạn tín chỉ; nhập thời khoá biểu học kỳ (BM4) từ tệp Excel của trường; điều chỉnh lớp học phần; danh
    sách sinh viên của lớp (BB01).
 3. **Phòng Tài vụ quản lý đóng học phí:** bảng phí và đơn giá, công nợ theo sổ cái, thu tại quầy
-   và chuyển khoản qua SePay (BM6), gán giao dịch chưa khớp, đối soát, báo cáo sinh viên chưa đóng học phí (BM7).
+   và chuyển khoản qua SePay (BM6), xem và bỏ qua giao dịch chưa khớp, đối soát, báo cáo sinh viên chưa đóng học phí (BM7).
 
 Dữ liệu mà ba nghiệp vụ trên cần đọc nhưng không quản lý là **dữ liệu nền**: nạp sẵn bằng seed, hệ thống chỉ đọc
 (HS-09, [ADR-0019](./adr/0019-thu-hep-pham-vi-du-lieu-nen.md)).
@@ -66,7 +66,7 @@ Có ba vai trò. Tài khoản Phòng Đào tạo và Phòng Tài vụ là dữ l
 |---|---|---|
 | Sinh viên | `STUDENT` | Tra cứu lớp, đăng ký và huỷ lớp của chính mình. Xem phiếu đăng ký, thời khoá biểu, công nợ, QR học phí, phiếu thu. |
 | Phòng Đào tạo | `ACADEMIC_OFFICE` | Hồ sơ và tài khoản sinh viên, đối tượng ưu tiên, khoá tuyển sinh, danh sách môn học (BM2), chương trình học (BM3). Mốc thời gian học kỳ, khung giờ đăng ký, giới hạn tín chỉ. Thời khoá biểu học kỳ (BM4), điều chỉnh lớp học phần. Danh sách sinh viên của lớp. |
-| Phòng Tài vụ | `FINANCE_OFFICE` | Đơn giá và bảng phí. Thu tại quầy (BM6). Gán giao dịch chưa khớp. Xem đối soát. Báo cáo BM7. Tài khoản nhận học phí do môi trường triển khai cấu hình. |
+| Phòng Tài vụ | `FINANCE_OFFICE` | Đơn giá và bảng phí. Thu tại quầy (BM6). Xem và bỏ qua giao dịch chưa khớp. Xem đối soát. Báo cáo BM7. Tài khoản nhận học phí do môi trường triển khai cấu hình. |
 
 | Mã | Quy tắc | Nguồn |
 |---|---|---|
@@ -198,7 +198,7 @@ Xem [ADR-0003](./adr/0003-mo-hinh-hoc-phi-lai.md) và [ADR-0004](./adr/0004-so-c
 | HP-08 | Tiền lưu dưới dạng số nguyên đồng (VND), không dùng số thực. | Mở rộng |
 | HP-09 | BM7: Số tiền đăng ký = tổng ghi nợ trước giảm. Số tiền phải đóng = Số tiền đăng ký − giảm trừ. Số tiền còn lại = Số tiền phải đóng − đã thanh toán. Luôn có Số tiền phải đóng ≤ Số tiền đăng ký. | QĐ7 |
 | HP-10 | Báo cáo BM7 liệt kê sinh viên có số tiền còn lại > 0 của một học kỳ, xuất được Excel và PDF. | BM7 |
-| HP-11 | Đóng thừa tạo số dư có, tự trừ vào học kỳ kế tiếp. Không có hoàn tiền. | Mở rộng |
+| HP-11 | Đóng thừa tạo số dư có, tự trừ vào học kỳ kế tiếp, kể cả khi tiền về sau lúc học kỳ kế tiếp đã mở đăng ký. Không có hoàn tiền. | Mở rộng |
 | HP-12 | Khi sửa khoá, hệ hoặc đối tượng ưu tiên trong đợt đăng ký, hệ thống cập nhật học phí dự kiến. Sau khi phiếu đã chốt, khoản nợ đã ghi không tự đổi; thay đổi sau đó chỉ áp dụng cho học kỳ sau. | Mở rộng, ADR-0020 |
 | HP-13 | Không có khoản điều chỉnh, không huỷ phiếu thu. Ngoài phiếu thu tại quầy, mọi dòng sổ cái do hệ thống sinh theo quy tắc. Sai sót công nợ được sửa ngoài hệ thống. | Mở rộng, ADR-0019 |
 
@@ -214,10 +214,10 @@ Xem [ADR-0011](./adr/0011-sepay-voi-ma-thanh-toan-tat-dinh.md).
 | TT-04 | Webhook SePay: kiểm tra header `Authorization: Apikey`, `transferType = in` và số tài khoản nhận. Lưu giao dịch với ràng buộc duy nhất trên `id` của SePay rồi trả 200 ngay. Xử lý ghi sổ ở worker. | Mở rộng |
 | TT-05 | Một giao dịch SePay chỉ tạo tối đa một phiếu thu, dù webhook đến bao nhiêu lần. | Mở rộng |
 | TT-06 | Ghi có đúng số tiền thực nhận. Thiếu thì còn nợ, và QR kế tiếp hiện phần còn lại. Thừa thì thành số dư có. | QĐ6 |
-| TT-07 | Giao dịch không khớp mã thanh toán vào hàng chờ gán thủ công của Phòng Tài vụ. | Mở rộng |
+| TT-07 | Giao dịch có mã thanh toán đúng được tự ghi vào tài khoản sinh viên, kể cả khi quá hạn đóng hoặc học kỳ chưa ghi nợ. Giao dịch không nhận ra mã, hoặc mã không ứng với sinh viên hay học kỳ nào, ở trạng thái chưa khớp để Phòng Tài vụ xem và bỏ qua kèm lý do. Không có thao tác gán thủ công. | Mở rộng |
 | TT-08 | Đối soát hằng ngày với API SePay: tự ghi giao dịch có trên ngân hàng mà webhook bỏ sót; các chỗ lệch còn lại chỉ để Phòng Tài vụ xem, không có thao tác sửa. | Mở rộng |
 | TT-09 | Thu tại quầy dùng cùng cấu trúc phiếu thu với kênh `COUNTER`. | QĐ6 |
-| TT-10 | Khi một thanh toán (mọi kênh, kể cả gán thủ công và đối soát ghi bù) làm số tiền còn lại của học kỳ về 0 hoặc thấp hơn, hệ thống gửi email đóng đủ tới email trong hồ sơ sinh viên. Email đi qua outbox, gửi lỗi không ảnh hưởng việc ghi sổ. | Mở rộng |
+| TT-10 | Khi một thanh toán (mọi kênh, kể cả đối soát ghi bù) làm số tiền còn lại của học kỳ về 0 hoặc thấp hơn, hệ thống gửi email đóng đủ tới email trong hồ sơ sinh viên. Email đi qua outbox, gửi lỗi không ảnh hưởng việc ghi sổ. | Mở rộng |
 | TT-11 | Sau khi thu tại quầy thành công, Phòng Tài vụ xem và in được phiếu thu BM6 vừa lập ngay tại quầy. Màn hình Thu tại quầy bỏ khối “Phiếu thu ca này”. | Biên bản họp, BM6 |
 | TT-12 | Trên trang Phiếu thu, Phòng Tài vụ bấm vào một dòng để xem BM6 ngay bên dưới danh sách, giữ nguyên bộ lọc. Chọn dòng khác sẽ thay nội dung bằng phiếu tương ứng. Có thể in hoặc tải trực tiếp bản PDF của riêng phiếu đang xem, áp dụng cho cả thu tại quầy và chuyển khoản. | Biên bản họp, BM6 |
 | TT-13 | Khi thu tại quầy lỗi do mạng hoặc lỗi tạm thời, Sonner có hành động Thử lại. Form giữ MSSV, học kỳ, số tiền, ghi chú và khóa chống lặp. Gửi lại cùng khóa không tạo phiếu thu trùng. Lỗi nghiệp vụ hoặc quyền dùng hành động riêng và không retry mù. | ADR-0032 |

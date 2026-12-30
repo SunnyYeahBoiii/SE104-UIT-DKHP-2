@@ -92,8 +92,3 @@ export function verifyApiKey(header: string | undefined, expected: string): bool
     difference |= supplied.charCodeAt(index) ^ expected.charCodeAt(index)
   return difference === 0
 }
-
-/** Bank transfers are auto-posted only while the tuition deadline is still open. */
-export function isWithinTuitionWindow(transactionDate: Date, tuitionDeadline: Date): boolean {
-  return transactionDate.getTime() <= tuitionDeadline.getTime()
-}
