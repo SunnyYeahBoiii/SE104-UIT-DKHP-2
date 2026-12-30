@@ -13,6 +13,7 @@ import {
   assertCreditsPreparation,
   assertOpen,
   assertPreparation,
+  assertReachableMinimum,
   canClose,
   datesFromWeeks,
   parseSectionInput,
@@ -75,7 +76,9 @@ export type EditorSection = {
   lecturerCode: string | null
   lecturerName: string | null
   capacity: number
+  minEnrollment: number | null
   enrolledCount: number
+  cancellationReason: string | null
   reservedAdmissionYear: number | null
   language: string | null
   note: string | null
@@ -176,7 +179,7 @@ export class SectionsService {
     }
   }
 
-  /** Clashes are derived from all meetings in the term and stay non-blocking (QĐ11.10/QĐ12.4). */
+  /** Clashes come from every class still running and stay non-blocking (QĐ11.10/QĐ12.4). */
   private async clashWarnings(termId: number): Promise<ClashWarning[]> {
     const meetings = await this.prisma.meeting.findMany({
       where: { section: { offeredCourse: { termId }, closedAt: null } },
@@ -265,7 +268,9 @@ export class SectionsService {
         lecturerCode: section.lecturer?.lecturerCode ?? null,
         lecturerName: section.lecturer?.fullName ?? null,
         capacity: section.capacity,
+        minEnrollment: section.minEnrollment,
         enrolledCount: section.enrolledCount,
+        cancellationReason: section.cancellationReason,
         reservedAdmissionYear: section.reservedAdmissionYear,
         language: section.language,
         note: section.note,
@@ -359,6 +364,7 @@ export class SectionsService {
     section: {
       code: string
       capacity: number
+      minEnrollment: number | null
       reservedAdmissionYear: number | null
       language: string | null
       note: string | null
@@ -384,6 +390,7 @@ export class SectionsService {
       systemCode: section.trainingSystem.code,
       lecturerCode: section.lecturer?.lecturerCode ?? null,
       capacity: section.capacity,
+      minEnrollment: section.minEnrollment,
       reservedAdmissionYear: section.reservedAdmissionYear,
       language: section.language,
       note: section.note,
@@ -433,6 +440,7 @@ export class SectionsService {
           (await tx.room.findMany({ select: { code: true } })).map((r) => r.code),
         )
         const input = parseSectionInput(body, term.startDate, (room) => rooms.has(room))
+        assertReachableMinimum(input)
         const refs = await this.references(term.id, tx)
         const parent = input.parentCode
           ? refs.sections.find(
@@ -490,6 +498,7 @@ export class SectionsService {
             reservedAdmissionYear: input.reservedAdmissionYear,
             note: input.note,
             capacity: input.capacity,
+            minEnrollment: input.minEnrollment,
             parentSectionId: resolved.parentSectionId,
             practiceMode: parent ? null : input.practiceMode,
             meetings: { create: input.meetings.map((meeting) => this.meetingData(meeting)) },
@@ -543,6 +552,7 @@ export class SectionsService {
             )
           : undefined
         if (term.phase === TermPhase.PREPARATION) {
+          assertReachableMinimum(input)
           if (input.parentCode && !parent)
             fail('PARENT_NOT_FOUND', 'Lớp lý thuyết cha không tồn tại.', 400, {
               parentCode: 'Không tìm thấy lớp cha.',
@@ -588,6 +598,7 @@ export class SectionsService {
           reservedAdmissionYear: input.reservedAdmissionYear,
           note: input.note,
           capacity: input.capacity,
+          minEnrollment: input.minEnrollment,
           parentSectionId: resolved.parentSectionId,
           practiceMode: parent ? null : input.practiceMode,
         }

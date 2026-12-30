@@ -9,6 +9,7 @@ import Redis from 'ioredis'
 import type { Prisma } from '../src/generated/prisma/client'
 import { AttemptType } from '../src/generated/prisma/enums'
 import { Clock } from '../src/academics/clock'
+import { ClusterCancellationService } from '../src/monitoring/cluster-cancellation.service'
 import { MonitoringService } from '../src/monitoring/monitoring.service'
 import { RegistrationIdempotency } from '../src/registration/idempotency'
 import { RegistrationClock, RegistrationService } from '../src/registration/registration.service'
@@ -694,7 +695,11 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
 
       expect(await codeOf(sections.update('20262', groupOne, {}, actor))).toBe('SECTION_CLOSED')
       expect(await codeOf(sections.close('20262', groupOne, actor))).toBe('SECTION_CLOSED')
-      const monitoring = new MonitoringService(prisma, new Clock())
+      const monitoring = new MonitoringService(
+        prisma,
+        new Clock(),
+        new ClusterCancellationService(prisma, new FakeClock(), service),
+      )
       expect(await codeOf(monitoring.setCapacity('20262', groupOne, { capacity: 9 }, actor))).toBe(
         'SECTION_CLOSED',
       )

@@ -274,6 +274,15 @@ sĩ số. Mọi dòng đăng ký còn hiệu lực của lớp bị huỷ kèm l
 đóng một nhóm thực hành chỉ đóng nhóm đó. Lớp đã đóng vẫn được lưu, không mở lại được.
 _Tránh_: xoá lớp, huỷ lớp (là thao tác của sinh viên trên dòng đăng ký)
 
+**Huỷ cụm lớp do không đủ sĩ số**:
+Thao tác của Phòng Đào tạo sau khi kết thúc Đăng ký đầu và trước khi bắt đầu Điều chỉnh: đóng cả cụm LT–TH dưới sĩ số
+tối thiểu trong một lần, kèm lý do bắt buộc. Kết quả là các lớp đã đóng như Đóng lớp. Không tự động và không mở lại.
+
+**Sĩ số tối thiểu** (`minEnrollment`):
+Số sinh viên khác nhau ít nhất mà một cụm LT–TH cần có, đặt ở lớp LT trước khi mở đăng ký. Khác với sĩ số tối đa
+(`capacity`), vốn riêng cho từng lớp LT và từng nhóm TH.
+_Tránh_: ngưỡng Đạt (là ngưỡng điểm)
+
 **Đăng ký có điều kiện** (`pendingPrerequisite`):
 Dòng đăng ký được chấp nhận trong khi lần học của môn tiên quyết chưa có điểm. Khi điểm về là Không đạt: nếu còn
 trong đợt đăng ký thì hệ thống tự huỷ dòng; nếu đã chốt thì dòng giữ nguyên. Không có thông báo.

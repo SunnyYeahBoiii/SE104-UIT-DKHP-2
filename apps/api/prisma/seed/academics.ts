@@ -50,6 +50,8 @@ type SectionSeed = {
   code: string
   system: string
   capacity: number
+  /** LHP-04: set on the LT only; the other classes stay without a minimum. */
+  minEnrollment?: number
   lecturer?: string
   language?: string
   parent?: string
@@ -85,6 +87,7 @@ const SECTIONS: SectionSeed[] = [
     code: 'SE104.P21',
     system: 'CQUI',
     capacity: 80,
+    minEnrollment: 20,
     lecturer: 'GV001',
     practiceMode: PracticeMode.SCHEDULED,
     meetings: [weekly(2, 1, 3, 'B1.14')],
@@ -154,6 +157,7 @@ const SECTIONS: SectionSeed[] = [
     code: 'IT002.P21',
     system: 'CQUI',
     capacity: 80,
+    minEnrollment: 1,
     lecturer: 'GV002',
     practiceMode: PracticeMode.SCHEDULED,
     meetings: [weekly(5, 1, 3, 'B3.06')],
@@ -213,6 +217,7 @@ const SECTIONS: SectionSeed[] = [
     code: 'SE113.P21',
     system: 'CQUI',
     capacity: 80,
+    minEnrollment: 20,
     lecturer: 'GV005',
     practiceMode: PracticeMode.SCHEDULED,
     meetings: [weekly(4, 1, 3, 'A2.08')],
@@ -477,6 +482,7 @@ export async function seedAcademics(
         lecturerId: seed.lecturer ? must(people.lecturers, seed.lecturer) : null,
         language: seed.language ?? null,
         capacity: seed.capacity,
+        minEnrollment: seed.minEnrollment ?? null,
         parentSectionId: parent?.id ?? null,
         practiceMode: seed.practiceMode ?? null,
         meetings: { create: seed.meetings ?? [] },

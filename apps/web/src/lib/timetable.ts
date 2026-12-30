@@ -91,6 +91,8 @@ export type SectionDraft = {
   systemCode: string
   lecturerCode: string | null
   capacity: number
+  /** LHP-04: minimum distinct students of the LT–TH cluster; only on the LT, null = not set. */
+  minEnrollment: number | null
   reservedAdmissionYear: number | null
   language: string | null
   note: string | null
@@ -124,6 +126,8 @@ export type EditorSection = Omit<SectionDraft, 'meetings'> & {
   canEdit: boolean
   /** ADR-0035: set once the class is closed; it then takes no edits and no registrations. */
   closedAt: string | null
+  /** ADR-0027: why, when the class was closed with its under-filled cluster. */
+  cancellationReason: string | null
 }
 
 export type EditorOffering = {
@@ -198,6 +202,7 @@ export function emptyDraft(options: EditorOptions): SectionDraft {
     systemCode: options.systems[0] ?? '',
     lecturerCode: null,
     capacity: 30,
+    minEnrollment: null,
     reservedAdmissionYear: null,
     language: 'VN',
     note: null,
@@ -214,6 +219,7 @@ export function draftFromSection(section: EditorSection): SectionDraft {
     systemCode: section.systemCode,
     lecturerCode: section.lecturerCode,
     capacity: section.capacity,
+    minEnrollment: section.minEnrollment,
     reservedAdmissionYear: section.reservedAdmissionYear,
     language: section.language,
     note: section.note,

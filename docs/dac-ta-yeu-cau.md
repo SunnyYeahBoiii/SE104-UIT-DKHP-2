@@ -568,6 +568,15 @@ Biểu mẫu liên quan: Không có biểu mẫu nghiệp vụ riêng.
 - **QĐ12.3** Mỗi lớp, kể cả nhóm thực hành, có sĩ số tối đa riêng và không bao giờ vượt. Thiếu chỗ thì sinh viên
   liên hệ Phòng Đào tạo để tăng sĩ số (DK-09).
 - **QĐ12.4** Cảnh báo trùng phòng, trùng giảng viên như QĐ11.10.
+- **QĐ12.5** Mỗi cụm LT–TH có một sĩ số tối thiểu, đặt ở lớp lý thuyết trong giai đoạn Chuẩn bị, không lớn hơn sĩ số
+  tối đa của lớp đó. Hệ thống đếm sinh viên khác nhau trong cả cụm: sinh viên có cả dòng LT và dòng TH chỉ tính một
+  lần (LHP-04).
+- **QĐ12.6** Từ khi kết thúc Đăng ký đến trước khi bắt đầu Điều chỉnh, Phòng Đào tạo xem danh sách cụm dưới sĩ số tối
+  thiểu và tự xác nhận huỷ từng cụm, kèm lý do bắt buộc (tối đa 500 ký tự). Hệ thống không tự huỷ. Ngoài khoảng này
+  không huỷ được (LHP-02).
+- **QĐ12.7** Huỷ một cụm là đóng lớp LT, mọi nhóm TH còn mở và huỷ mọi dòng đăng ký của cụm trong cùng một giao dịch: hoặc tất cả
+  thành công, hoặc không có gì thay đổi. Hệ thống trả chỗ, đảo phụ thu nếu có, giữ lại lớp đã đóng và dòng đã huỷ để tra cứu
+  và ghi nhật ký kiểm toán. Sinh viên thấy lý do trong mục "Đã huỷ" của phiếu (LHP-02, LHP-03).
 
 ### 5.13. YC13 – Xem danh sách sinh viên của lớp
 

@@ -21,6 +21,43 @@ export type MonitorResponse = {
   sections: MonitorSection[]
 }
 
+export type UnderfilledCluster = {
+  id: number
+  code: string
+  courseCode: string
+  courseName: string
+  minEnrollment: number
+  /** Distinct students: one holding both the LT and a TH group counts once. */
+  students: number
+  sections: { id: number; code: string; capacity: number; enrolledCount: number }[]
+}
+
+/** LHP-02: `clusters` is empty unless the window between registration and ADJUSTMENT is open. */
+export type UnderfilledResponse = {
+  now: string
+  term: { code: string; phase: MonitorPhase }
+  window: { state: 'NOT_YET' | 'OPEN' | 'CLOSED'; opensAt: string; closesAt: string }
+  withoutMinimum: number
+  clusters: UnderfilledCluster[]
+}
+
+export type ClusterCancellation = {
+  code: string
+  sectionCodes: string[]
+  students: number
+  cancelledEnrollments: number
+  closedAt: string
+  reason: string
+}
+
+export type MonitorTab = 'sections' | 'underfilled' | 'under'
+
+/** The overview's to-do links open the matching tab. */
+export function monitorTab(param: string | null): MonitorTab {
+  if (param === 'underfilled') return 'underfilled'
+  return param === 'under-credits' ? 'under' : 'sections'
+}
+
 export type RosterRow = {
   stt: number
   studentCode: string

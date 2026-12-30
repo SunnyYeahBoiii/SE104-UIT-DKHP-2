@@ -228,6 +228,8 @@ tính và không hiển thị bảng điểm (ADR-0018).
     sau khi nhập tệp; và được đóng lớp trước giai đoạn Điều chỉnh, khi đó lớp tự rời khỏi phiếu của sinh viên.
 82. Là Phòng Đào tạo, tôi muốn từ giai đoạn Đăng ký trở đi chỉ sửa được sĩ số (không thấp hơn số đã đăng ký) và điền
     giảng viên hay phòng còn trống, để không làm hỏng phiếu của sinh viên đã đăng ký.
+    Riêng cụm LT–TH chưa đủ sĩ số tối thiểu (đặt ở giai đoạn Chuẩn bị): sau khi hết giai đoạn Đăng ký và
+    trước Điều chỉnh, tôi xem danh sách và tự xác nhận huỷ kèm lý do, để không mở lớp quá ít người (LHP-02, LHP-04).
 83. Là Phòng Đào tạo, tôi muốn xem danh sách sinh viên của từng lớp (BB01) và xuất ra Excel, để gửi giảng viên và các
     phòng liên quan.
 
@@ -353,6 +355,9 @@ Các module dưới đây gói nhiều quy tắc sau một giao diện hẹp. Ch
   - partial unique index một môn mỗi phiếu, không tính dòng đã huỷ.
 - Sửa sĩ số từ giai đoạn Đăng ký trở đi (LHP-02) dùng cùng khoá hàng lớp với giành chỗ, nên không hạ sĩ số xuống dưới
   số đã đăng ký được.
+- Huỷ cụm dưới sĩ số tối thiểu (ADR-0027) khoá theo cùng thứ tự: học kỳ (để giai đoạn không đổi và không có lượt đăng ký chen vào),
+  các phiếu, các sinh viên rồi các lớp, mỗi loại theo id tăng dần. Thao tác này dùng chung
+  đường huỷ dòng đăng ký với Đóng lớp (ADR-0035), và các lớp của cụm trở thành lớp đã đóng.
 - Khoá chống lặp lưu trong Redis 24 giờ.
 - Transaction đăng ký có timeout 5 giây và maxWait 2 giây.
 

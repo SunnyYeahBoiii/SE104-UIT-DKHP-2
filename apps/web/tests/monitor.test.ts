@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
-import { filterSections, secondsSince, updatedLabel, type MonitorSection } from '../src/lib/monitor'
+import {
+  filterSections,
+  monitorTab,
+  secondsSince,
+  updatedLabel,
+  type MonitorSection,
+} from '../src/lib/monitor'
 
 const section = (over: Partial<MonitorSection>): MonitorSection => ({
   id: 1,
@@ -55,6 +61,13 @@ describe('monitoring filters', () => {
       'CS106.P21',
       'IT004.P21',
     ])
+  })
+
+  it('opens the tab named by the overview to-do links', () => {
+    expect(monitorTab('underfilled')).toBe('underfilled')
+    expect(monitorTab('under-credits')).toBe('under')
+    expect(monitorTab(null)).toBe('sections')
+    expect(monitorTab('khac')).toBe('sections')
   })
 
   it('combines the class-size chip with the course and system selects', () => {

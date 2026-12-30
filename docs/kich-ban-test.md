@@ -132,6 +132,20 @@ Kịch bản này dùng cho bản deploy trên máy `sunny`. Các bước và k�
 | E20 | Lọc **Tất cả**, sửa "Sĩ số CS106.P21" = 0 | Lỗi ngay trong ô: "Không được nhỏ hơn 1" | |
 | E21 | Mở `/staff/sections/SE104.P21?term=20262` (BB01) | Có cột "Hình thức học"; dòng 24520001 ghi "Lần đầu". Bấm **Xuất Excel BB01** tải file `.xlsx` | |
 | E22 | Theo dõi đăng ký, Học kỳ = 20261 → tab **Dưới tín chỉ tối thiểu** | Dòng 24520003 có số tín chỉ 3; xuất Excel được | |
+| E23 | Kỳ 20263 (Chuẩn bị) → **Thêm lớp** LT, nhập **Sĩ số tối thiểu của cụm** | Lưu được. Nhập lớn hơn sĩ số tối đa thì báo lỗi. Form nhóm TH không có ô này; kỳ 20262 ô bị khoá | |
+| E24 | Theo dõi đăng ký kỳ 20262, đồng hồ demo 06/01/2027 | Không có tab "Dưới sĩ số tối thiểu" và không có nút huỷ cụm | |
+
+Các case sau cần đặt `DKHP_REGISTRATION_NOW=2027-01-10T10:00:00+07:00` rồi khởi động lại API (đã hết Đăng ký, chưa tới
+Điều chỉnh). **Huỷ cụm không hoàn tác được**; seed lại DB sau khi test.
+
+| ID | Bước | Kết quả mong đợi | KQ |
+|---|---|---|---|
+| E25 | Mở **Tổng quan** | Việc cần xử lý có "… cụm lớp chưa đủ sĩ số tối thiểu", bấm vào mở đúng tab | |
+| E26 | Tab **Dưới sĩ số tối thiểu** | SE104.P21 ghi "1 / 20" (24520001 có cả LT và TH nhưng tính một lần), kèm sĩ số riêng của từng lớp | |
+| E27 | **Huỷ cụm** SE104.P21, để trống lý do | Nút **Xác nhận huỷ cụm** bị khoá | |
+| E28 | Nhập lý do → **Xác nhận huỷ cụm** | Thông báo xanh; tab Lớp học phần ghi "Đã đóng" và "Không đủ sĩ số: …" ở cả ba lớp, số đã đăng ký về 0; Theo dõi đăng ký không còn ba lớp này | |
+| E29 | 24520001 mở trang Đăng ký → mục **Đã huỷ** | SE104.P21 và SE104.P21.1 kèm lý do; hai lớp không còn trong danh sách đăng ký | |
+| E30 | Đặt đồng hồ `2027-01-18T08:00:00+07:00`, mở lại Theo dõi đăng ký | Tab "Dưới sĩ số tối thiểu" biến mất (đã bắt đầu Điều chỉnh) | |
 
 ## F. Phòng Tài vụ (`tv.lan`)
 

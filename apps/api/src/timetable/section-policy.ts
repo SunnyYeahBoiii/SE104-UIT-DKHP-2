@@ -22,6 +22,8 @@ export type SectionInput = {
   systemCode: string
   lecturerCode: string | null
   capacity: number
+  /** LHP-04: minimum distinct students of the LT–TH cluster; null on groups and when not set. */
+  minEnrollment: number | null
   reservedAdmissionYear: number | null
   language: string | null
   note: string | null
@@ -204,6 +206,18 @@ export function parseSectionInput(
     invalid('CAPACITY_INVALID', 'Sĩ số phải là số nguyên lớn hơn 0.', {
       capacity: 'Sĩ số phải lớn hơn 0.',
     })
+  const minEnrollment = item.minEnrollment ?? null
+  if (
+    minEnrollment !== null &&
+    (typeof minEnrollment !== 'number' || !Number.isInteger(minEnrollment) || minEnrollment <= 0)
+  )
+    invalid('MIN_ENROLLMENT_INVALID', 'Sĩ số tối thiểu phải là số nguyên lớn hơn 0.', {
+      minEnrollment: 'Sĩ số tối thiểu phải lớn hơn 0.',
+    })
+  if (minEnrollment !== null && optionalText(item.parentCode, 'parentCode') !== null)
+    invalid('MIN_ENROLLMENT_ON_GROUP', 'Sĩ số tối thiểu của cụm đặt ở lớp lý thuyết.', {
+      minEnrollment: 'Đặt ở lớp lý thuyết của cụm.',
+    })
   const year = item.reservedAdmissionYear
   if (
     year !== null &&
@@ -238,6 +252,7 @@ export function parseSectionInput(
     systemCode: text('systemCode', 'Hệ đào tạo'),
     lecturerCode: optionalText(item.lecturerCode, 'lecturerCode'),
     capacity,
+    minEnrollment,
     reservedAdmissionYear: year ?? null,
     language: optionalText(item.language, 'language'),
     note: optionalText(item.note, 'note'),
@@ -265,6 +280,7 @@ export function phaseFieldErrors(
     'note',
     'practiceMode',
     'parentCode',
+    'minEnrollment',
   ] as const)
     if (!same(current[field], next[field])) locked(errors, field, reason)
   if (!same(current.lecturerCode, next.lecturerCode) && current.lecturerCode !== null)
@@ -284,6 +300,16 @@ export function phaseFieldErrors(
     }
   if (Object.keys(errors).length > 0) invalid('PHASE_LOCKED', reason, errors)
   return errors
+}
+
+/** LHP-04: checked while the minimum is editable; later capacity cuts follow LHP-02 alone. */
+export function assertReachableMinimum(input: Pick<SectionInput, 'capacity' | 'minEnrollment'>) {
+  if (input.minEnrollment !== null && input.minEnrollment > input.capacity)
+    invalid(
+      'MIN_ENROLLMENT_ABOVE_CAPACITY',
+      'Sĩ số tối thiểu của cụm không được lớn hơn sĩ số tối đa của lớp lý thuyết.',
+      { minEnrollment: `Không được lớn hơn ${input.capacity}.` },
+    )
 }
 
 export function assertPreparation(phase: TermPhase, action: string) {

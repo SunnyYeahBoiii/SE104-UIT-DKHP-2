@@ -752,6 +752,11 @@ export function TimetablePage() {
                               Đã đóng
                             </span>
                           ) : null}
+                          {section.cancellationReason ? (
+                            <span className="mt-1 block font-sans text-xs text-muted">
+                              Không đủ sĩ số: {section.cancellationReason}
+                            </span>
+                          ) : null}
                         </td>
                         <td data-label="Môn" className={TD}>
                           {section.courseCode}
