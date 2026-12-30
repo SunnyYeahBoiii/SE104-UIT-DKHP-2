@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service'
 import { assertOpen } from '../timetable/section-policy'
 import { findClashes, type ClashItem } from '../timetable/timetable-validate'
 import { rosterExcel, underCreditExcel } from './excel'
+import { ClusterCancellationService } from './cluster-cancellation.service'
 import { buildTodos, fillPercent } from './monitoring.policy'
 
 const ATTEMPT_LABELS: Record<AttemptType, string> = {
@@ -37,6 +38,7 @@ export class MonitoringService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
+    private readonly clusters: ClusterCancellationService,
   ) {}
 
   private async term(code: string) {
@@ -292,8 +294,9 @@ export class MonitoringService {
     let sections: { capacity: number; enrolledCount: number }[] = []
     let offeringCount = 0
     let formCount = 0
+    let underfilledClusterCount = 0
     if (focus) {
-      const [meetings, rows, offerings, forms] = await Promise.all([
+      const [meetings, rows, offerings, forms, underfilled] = await Promise.all([
         this.prisma.meeting.findMany({
           where: { section: { offeredCourse: { termId: focus.id }, closedAt: null } },
           select: {
@@ -313,6 +316,7 @@ export class MonitoringService {
         }),
         this.prisma.offeredCourse.count({ where: { termId: focus.id } }),
         this.prisma.registrationForm.count({ where: { termId: focus.id } }),
+        this.clusters.underfilled(focus.termCode),
       ])
       const clashItems: ClashItem[] = meetings.map((meeting, index) => ({
         sourceRow: index + 1,
@@ -328,6 +332,7 @@ export class MonitoringService {
       sections = rows
       offeringCount = offerings
       formCount = forms
+      underfilledClusterCount = underfilled.clusters.length
     }
 
     const fullSections = sections.filter(
@@ -343,6 +348,7 @@ export class MonitoringService {
         .map((term) => ({ code: term.termCode })),
 
       fullSectionCount: registrationOpen ? fullSections : 0,
+      underfilledClusterCount,
       clashCount,
       underCreditCount: underCredits.length,
     })

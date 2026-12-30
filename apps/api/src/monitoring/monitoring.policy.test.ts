@@ -14,19 +14,22 @@ describe('staff monitoring policy', () => {
       termCode: '20262',
       missingTimetable: [{ code: '20263' }],
       fullSectionCount: 1,
+      underfilledClusterCount: 2,
       clashCount: 3,
       underCreditCount: 1,
     })
     expect(todos.map((todo) => todo.type)).toEqual([
       'MISSING_TIMETABLE',
       'FULL_SECTION',
+      'UNDERFILLED_CLUSTER',
       'SCHEDULE_CLASH',
       'UNDER_CREDIT',
     ])
     expect(todos[0]!.title).toContain('20263')
     expect(todos[1]!.href).toBe('/staff/registration')
-    expect(todos[2]!.count).toBe(3)
-    expect(todos[3]!.href).toBe('/staff/registration?tab=under-credits')
+    expect(todos[2]).toMatchObject({ count: 2, href: '/staff/registration?tab=underfilled' })
+    expect(todos[3]!.count).toBe(3)
+    expect(todos[4]!.href).toBe('/staff/registration?tab=under-credits')
   })
 
   it('keeps the todo list empty when nothing is pending', () => {
@@ -35,6 +38,7 @@ describe('staff monitoring policy', () => {
         termCode: '20262',
         missingTimetable: [],
         fullSectionCount: 0,
+        underfilledClusterCount: 0,
         clashCount: 0,
         underCreditCount: 0,
       }),

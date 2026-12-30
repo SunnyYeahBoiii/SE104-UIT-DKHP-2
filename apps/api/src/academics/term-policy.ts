@@ -44,6 +44,23 @@ export function termPhase(m: MilestoneValues, now: Date): TermPhase {
   return 'IN_PROGRESS'
 }
 
+export type ClusterCancellationWindow = 'NOT_YET' | 'OPEN' | 'CLOSED'
+
+/**
+ * LHP-02/ADR-0027: under-filled clusters are cancelled after the first registration ends and before
+ * ADJUSTMENT starts. The milestones decide even when the phase job is late; a phase that has already
+ * moved past REGISTRATION closes the window for good.
+ */
+export function clusterCancellationWindow(
+  term: Pick<MilestoneValues, 'registrationEndAt' | 'adjustmentStartAt'> & { phase: TermPhase },
+  now: Date,
+): ClusterCancellationWindow {
+  const pastRegistration = term.phase !== 'PREPARATION' && term.phase !== 'REGISTRATION'
+  if (pastRegistration || !before(now, term.adjustmentStartAt)) return 'CLOSED'
+  if (term.phase === 'PREPARATION' || before(now, term.registrationEndAt)) return 'NOT_YET'
+  return 'OPEN'
+}
+
 /**
  * HK-06: an interval that has not begun can move both ends; once it has begun only its end may
  * move; once it has ended nothing may move. The tuition deadline is editable until it is reached.

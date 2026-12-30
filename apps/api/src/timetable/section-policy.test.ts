@@ -35,6 +35,7 @@ const input = (override: Partial<SectionInput> = {}): SectionInput => ({
   systemCode: 'CQUI',
   lecturerCode: null,
   capacity: 50,
+  minEnrollment: null,
   reservedAdmissionYear: 2021,
   language: 'VN',
   note: null,

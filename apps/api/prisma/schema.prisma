@@ -400,8 +400,12 @@ model CourseSection {
   enrolledCount         Int           @default(0) @map("enrolled_count")
   parentSectionId       Int?          @map("parent_section_id")
   practiceMode          PracticeMode? @map("practice_mode")
+  /// LHP-04: fewest distinct students the LT–TH cluster needs. Only on the cluster's root; null = not set.
+  minEnrollment         Int?          @map("min_enrollment")
   /// ADR-0035: set once when the academic office closes the class. A CHECK keeps closed classes empty.
   closedAt              DateTime?     @map("closed_at") @db.Timestamptz(3)
+  /// LHP-02/ADR-0027: why the class was closed with its under-filled cluster; null for a plain closure.
+  cancellationReason    String?       @map("cancellation_reason")
   createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 

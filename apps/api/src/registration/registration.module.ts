@@ -9,6 +9,6 @@ import { RegistrationIdempotency } from './idempotency'
   imports: [TuitionModule],
   controllers: [RegistrationController],
   providers: [RegistrationService, RegistrationClock, RegistrationIdempotency],
-  exports: [RegistrationService, RegistrationIdempotency],
+  exports: [RegistrationService, RegistrationClock, RegistrationIdempotency],
 })
 export class RegistrationModule {}

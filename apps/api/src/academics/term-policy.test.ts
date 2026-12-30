@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
+  clusterCancellationWindow,
   cohortsWithoutSlots,
   editableMilestones,
   nextTermPhase,
@@ -14,6 +15,7 @@ import {
   validateSlotsInsideRegistration,
   type MilestoneValues,
   type SlotInput,
+  type TermPhase,
 } from './term-policy'
 
 /** A.7 "now" is 06/01/2027 10:00 Vietnam. Injected everywhere, so no test reads the real clock. */
@@ -29,6 +31,24 @@ const milestones = (): MilestoneValues => ({
 })
 
 const codes = (issues: { code: string }[]) => issues.map((issue) => issue.code)
+
+describe('LHP-02: when an under-filled cluster may be cancelled', () => {
+  const at = (phase: TermPhase, date: string, time: string) =>
+    clusterCancellationWindow({ ...milestones(), phase }, vn(date, time))
+
+  it('is open from the end of registration until ADJUSTMENT starts', () => {
+    expect(at('REGISTRATION', '2027-01-08', '16:59')).toBe('NOT_YET')
+    expect(at('REGISTRATION', '2027-01-08', '17:00')).toBe('OPEN')
+    expect(at('REGISTRATION', '2027-01-18', '07:59')).toBe('OPEN')
+    expect(at('REGISTRATION', '2027-01-18', '08:00')).toBe('CLOSED')
+  })
+
+  it('stays closed when the stored phase disagrees with the milestones', () => {
+    expect(at('PREPARATION', '2027-01-10', '10:00')).toBe('NOT_YET')
+    expect(at('ADJUSTMENT', '2027-01-10', '10:00')).toBe('CLOSED')
+    expect(at('IN_PROGRESS', '2027-01-10', '10:00')).toBe('CLOSED')
+  })
+})
 
 describe('HK-03: phase derived from milestones', () => {
   it('moves preparation → registration → adjustment → in progress, never backwards', () => {

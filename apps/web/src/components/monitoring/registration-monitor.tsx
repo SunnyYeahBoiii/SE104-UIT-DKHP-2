@@ -1,18 +1,23 @@
 'use client'
 
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
+import { UnderfilledClusters } from '@/components/monitoring/underfilled-clusters'
 import { ApiError, api } from '@/lib/auth'
 import { notifyApiError, notifySuccess } from '@/lib/notifications'
 import {
   filterSections,
+  monitorTab,
   secondsSince,
   updatedLabel,
   type MonitorFilter,
   type MonitorResponse,
   type MonitorSection,
+  type MonitorTab,
   type UnderCreditResponse,
+  type UnderfilledResponse,
 } from '@/lib/monitor'
 import type { TermView } from '@/lib/terms'
 import { SkeletonRows } from '@/components/skeletons/primitives'
@@ -46,7 +51,10 @@ export function RegistrationMonitor() {
   const [termCode, setTermCode] = useState('')
   const [data, setData] = useState<MonitorResponse | null>(null)
   const [under, setUnder] = useState<UnderCreditResponse | null>(null)
-  const [tab, setTab] = useState<'sections' | 'under'>('sections')
+  const [underfilled, setUnderfilled] = useState<UnderfilledResponse | null>(null)
+  const [reloadToken, setReloadToken] = useState(0)
+  const searchParams = useSearchParams()
+  const [tab, setTab] = useState<MonitorTab>(() => monitorTab(searchParams.get('tab')))
   const [filter, setFilter] = useState<MonitorFilter>('all')
   const [course, setCourse] = useState('')
   const [system, setSystem] = useState('')
@@ -90,9 +98,13 @@ export function RegistrationMonitor() {
     let alive = true
     const load = async () => {
       try {
-        const response = await api<MonitorResponse>(`/monitor/${termCode}/sections`)
+        const [response, clusters] = await Promise.all([
+          api<MonitorResponse>(`/monitor/${termCode}/sections`),
+          api<UnderfilledResponse>(`/monitor/${termCode}/underfilled-clusters`),
+        ])
         if (!alive) return
         setData(response)
+        setUnderfilled(clusters)
         setFetchedAt(new Date().toISOString())
         setError('')
       } catch (cause) {
@@ -105,7 +117,7 @@ export function RegistrationMonitor() {
       alive = false
       clearInterval(timer)
     }
-  }, [termCode, data?.pollIntervalSeconds])
+  }, [termCode, data?.pollIntervalSeconds, reloadToken])
 
   useEffect(() => {
     if (!termCode || tab !== 'under') return
@@ -121,6 +133,11 @@ export function RegistrationMonitor() {
       alive = false
     }
   }, [termCode, tab])
+
+  // LHP-02: the poll closes this tab by itself when ADJUSTMENT starts or another term is picked.
+  const cancellable =
+    underfilled?.window.state === 'OPEN' && underfilled.term.code === termCode ? underfilled : null
+  const activeTab = tab === 'underfilled' && !cancellable ? 'sections' : tab
 
   const loading = !error && !noTerm
   const courses = [...new Set((data?.sections ?? []).map((section) => section.courseCode))].sort()
@@ -233,24 +250,40 @@ export function RegistrationMonitor() {
           <button
             type="button"
             role="tab"
-            aria-selected={tab === 'sections'}
+            aria-selected={activeTab === 'sections'}
             onClick={() => setTab('sections')}
-            className={tabClass(tab === 'sections')}
+            className={tabClass(activeTab === 'sections')}
           >
             Lớp học phần
           </button>
+          {cancellable ? (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'underfilled'}
+              onClick={() => setTab('underfilled')}
+              className={tabClass(activeTab === 'underfilled')}
+            >
+              Dưới sĩ số tối thiểu ({cancellable.clusters.length})
+            </button>
+          ) : null}
           <button
             type="button"
             role="tab"
-            aria-selected={tab === 'under'}
+            aria-selected={activeTab === 'under'}
             onClick={() => setTab('under')}
-            className={tabClass(tab === 'under')}
+            className={tabClass(activeTab === 'under')}
           >
             Dưới tín chỉ tối thiểu
           </button>
         </div>
 
-        {tab === 'sections' ? (
+        {activeTab === 'underfilled' && cancellable ? (
+          <UnderfilledClusters
+            data={cancellable}
+            onCancelled={() => setReloadToken((value) => value + 1)}
+          />
+        ) : activeTab === 'sections' ? (
           <div role="tabpanel" className="space-y-4 pt-4">
             <div className="grid gap-2 px-4 md:px-5 xl:flex xl:items-center">
               <div className="flex gap-2 max-md:flex-wrap">
