@@ -2,6 +2,9 @@
 
 Để cập nhật môn cho BM3 và BM4, Phòng Đào tạo quản lý môn học, môn TH đi kèm, môn tương đương và điều kiện tiên quyết ngay trên thẻ Danh sách môn học. Quyết định này thay thế phần danh mục môn học chỉ đọc trong [ADR-0019](./0019-thu-hep-pham-vi-du-lieu-nen.md).
 
+Phòng Đào tạo nhập **số tín chỉ** của môn. Hệ thống tính số tiết từ tín chỉ (× 15 với LT, × 30 với TH) và chỉ
+hiển thị, không cho nhập. Công thức QĐ2 giữ nguyên, và không còn trường hợp số tiết không chia hết.
+
 Môn học được giữ để bảo toàn lớp mở, lượt đăng ký và kết quả học tập, kể cả lượt đăng ký đã huỷ.
 Giao diện và API áp dụng quy định về xóa danh mục của [ADR-0033](./0033-khong-xoa-du-lieu-danh-muc-va-ho-so.md).
 

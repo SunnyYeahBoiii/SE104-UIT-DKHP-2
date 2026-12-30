@@ -168,8 +168,8 @@ BM1 bổ sung ngày sinh, giới tính, quê quán (tỉnh/huyện), khoa và ng
 | 2   |            |             | □ LT □ TH |         |                        |                           |
 
 Phòng Đào tạo thêm và sửa môn trong thẻ **Danh sách môn học**. Môn TH đi kèm ghi môn LT tương ứng
-và dùng mã LT thêm `TH`. Môn TH độc lập dùng mã riêng. Tín chỉ mặc định của từng môn được tính
-từ số tiết theo DT-02. Tín chỉ thực tế của từng kỳ lấy từ BM4.
+và dùng mã LT thêm `TH`. Môn TH độc lập dùng mã riêng. Phòng Đào tạo nhập tín chỉ mặc định của
+từng môn, hệ thống tính số tiết theo DT-02. Tín chỉ thực tế của từng kỳ lấy từ BM4.
 
 Danh mục gồm nhóm môn tương đương, điều kiện **Tiên quyết** (phải đạt) và **Học trước** (phải có điểm).
 Hệ thống từ chối điều kiện tạo chu kỳ, kể cả chu kỳ qua các môn tương đương. Phòng Đào tạo chốt

@@ -23,7 +23,7 @@ const draft = (code: string) => ({
   code,
   name: `Môn ${code}`,
   type: 'THEORY',
-  totalPeriods: 45,
+  credits: 3,
   prerequisites: [] as { prerequisiteCourseId: number; type: string }[],
 })
 
@@ -58,6 +58,7 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
 
   async function create(
     input: ReturnType<typeof draft> & {
+      totalPeriods?: number
       companionTheoryCourseId?: number
       newEquivalenceName?: string
       equivalenceId?: number
@@ -117,12 +118,18 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
       expect((await send(`${CATALOG}/courses`, 'POST', input, cookie)).status).toBe(403)
       expect((await lock('20263', cookie)).status).toBe(403)
     }
-    const invalid = await send(`${CATALOG}/courses`, 'POST', { ...input, totalPeriods: 46 })
-    expect(invalid.status).toBe(400)
-    expect(((await invalid.json()) as ApiError).fieldErrors?.totalPeriods).toContain('bội số')
-    const id = await create(input)
+    for (const credits of [0, -1, 1.5, '3', undefined]) {
+      const invalid = await send(`${CATALOG}/courses`, 'POST', { ...input, credits })
+      expect(invalid.status).toBe(400)
+      expect(((await invalid.json()) as ApiError).fieldErrors?.credits).toContain('số nguyên dương')
+    }
+    // Periods follow the credits (QĐ2); a value sent by the client is ignored.
+    const id = await create({ ...input, totalPeriods: 999 })
     expect((await send(`${CATALOG}/courses/${id}`, 'DELETE')).status).toBe(404)
-    expect(await db.course.findUnique({ where: { id } })).toMatchObject({ credits: 3 })
+    expect(await db.course.findUnique({ where: { id } })).toMatchObject({
+      credits: 3,
+      totalPeriods: 45,
+    })
   })
 
   it('rejects direct, indirect and equivalence-induced prerequisite cycles', async () => {
@@ -168,7 +175,7 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
     const aId = await create({ ...a, prerequisites, newEquivalenceName: historyGroupName })
     const groupId = (await db.course.findUniqueOrThrow({ where: { id: aId } })).equivalenceId!
     const equivalentId = await create({ ...draft(a.code + 'EQ'), equivalenceId: groupId })
-    const practice = { ...draft(`${a.code}TH`), type: 'PRACTICE', totalPeriods: 30 }
+    const practice = { ...draft(`${a.code}TH`), type: 'PRACTICE', credits: 1 }
     const mismatch = await send(`${CATALOG}/courses`, 'POST', {
       ...practice,
       code: a.code + 'WRONG',
@@ -270,14 +277,18 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
     )
     expect(replay).toEqual(first)
 
-    const renamed = { ...a, code: a.code + 'M', name: 'Tên mới', totalPeriods: 60 }
+    const renamed = { ...a, code: a.code + 'M', name: 'Tên mới', credits: 4 }
     expect((await edit(aId, renamed)).status).toBe(200)
     expect((await catalog()).courses.find((row) => row.id === practiceId)?.code).toBe(
       renamed.code + 'TH',
     )
     expect((await edit(practiceId, { ...practice, code: renamed.code + 'TH' })).status).toBe(400)
-    const detached = { ...practice, code: practice.code + 'M', totalPeriods: 60 }
+    const detached = { ...practice, code: practice.code + 'M', credits: 2 }
     expect((await edit(practiceId, detached)).status).toBe(200)
+    expect(await db.course.findUnique({ where: { id: practiceId } })).toMatchObject({
+      credits: 2,
+      totalPeriods: 60,
+    })
     expect((await edit(aId, { ...renamed, type: 'PRACTICE' })).status).toBe(200)
 
     expect(
@@ -315,7 +326,7 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
       }),
     ).toBe(2)
 
-    const next = { ...renamed, name: 'Tên đồng thời', totalPeriods: 90, type: 'PRACTICE' }
+    const next = { ...renamed, name: 'Tên đồng thời', credits: 3, type: 'PRACTICE' }
     const [changed, locked] = await Promise.all([edit(aId, next), lock(future.termCode)])
     expect(changed.status).toBe(200)
     expect(locked.status).toBe(200)

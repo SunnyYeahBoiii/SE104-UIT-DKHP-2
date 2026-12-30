@@ -94,7 +94,7 @@ _Tránh_: phòng kế toán, PTV (chỉ dùng khi viết tắt trong văn bản)
 ## Đào tạo
 
 **Môn học** (`Course`):
-Đơn vị kiến thức trong danh mục của trường, có mã môn, tên, loại môn và số tiết. Mỗi môn chỉ có một loại (LT
+Đơn vị kiến thức trong danh mục của trường, có mã môn, tên, loại môn và số tín chỉ. Mỗi môn chỉ có một loại (LT
 hoặc TH). Một học phần có cả lý thuyết lẫn thực hành được tách thành hai môn.
 _Tránh_: học phần (khi nói về danh mục), subject
 
@@ -102,11 +102,13 @@ _Tránh_: học phần (khi nói về danh mục), subject
 **Lý thuyết** (`THEORY`) hoặc **Thực hành** (`PRACTICE`).
 
 **Số tiết** (`totalPeriods`):
-Tổng số tiết của môn. Với môn LT phải là bội số của 15, với môn TH phải là bội số của 30.
+Tổng số tiết của môn, do hệ thống tính từ số tín chỉ: tín chỉ × 15 với môn LT, tín chỉ × 30 với môn TH.
+Phòng Đào tạo không nhập số tiết.
 _Tránh_: nhầm với **tiết** trong lịch học (khung giờ)
 
 **Số tín chỉ** (`credits`):
-Môn học có số tín chỉ mặc định = số tiết / 15 với môn LT, số tiết / 30 với môn TH. Mỗi môn mở mang số tín chỉ
+Môn học có số tín chỉ mặc định do Phòng Đào tạo nhập, bằng số tiết / 15 với môn LT, số tiết / 30 với môn TH (QĐ2).
+Mỗi môn mở mang số tín chỉ
 của riêng học kỳ đó (lấy từ thời khoá biểu, không có thì lấy mặc định của môn; có thể bằng 0). Học phí của một
 lần học dùng tín chỉ của môn mở ở học kỳ đó, nên đổi danh mục không làm đổi lịch sử.
 Luôn là số nguyên.

@@ -96,7 +96,7 @@ Có ba vai trò. Tài khoản Phòng Đào tạo và Phòng Tài vụ là dữ l
 | Mã | Quy tắc | Nguồn |
 |---|---|---|
 | DT-01 | Môn học có đúng một loại: LT hoặc TH. Học phần có cả hai phần được khai báo thành hai môn: môn TH đi kèm có mã môn LT thêm hậu tố `TH` (ví dụ `IT004TH`) và trỏ tới môn LT đó; mỗi môn LT có tối đa một môn TH đi kèm. Môn TH đứng riêng (không có môn LT đi kèm, ví dụ `CE119`) giữ mã không hậu tố. | QĐ2, ADR-0002 |
-| DT-02 | Số tiết môn LT phải chia hết cho 15, môn TH phải chia hết cho 30. Số tín chỉ mặc định của môn = số tiết / 15 (LT) hoặc số tiết / 30 (TH). | QĐ2 |
+| DT-02 | Phòng Đào tạo nhập số tín chỉ mặc định của môn (số nguyên dương). Hệ thống tính số tiết = số tín chỉ × 15 (LT) hoặc × 30 (TH), nên luôn đúng QĐ2: số tín chỉ = số tiết / 15 (LT) hoặc số tiết / 30 (TH). | QĐ2 |
 | DT-04 | Môn tương đương được coi là một môn khi xét trùng môn, tiên quyết và hình thức học. | Mở rộng |
 | DT-05 | Điều kiện tiên quyết gồm Tiên quyết (phải Đạt) và Học trước (phải có lần học có điểm). Không hỗ trợ song hành. Khi thiết lập điều kiện, hệ thống từ chối quan hệ tạo chu trình. | Mở rộng |
 | DT-06 | Một năm học có HK1, HK2 và có thể có học kỳ hè. | QĐ4 |
@@ -109,7 +109,7 @@ Có ba vai trò. Tài khoản Phòng Đào tạo và Phòng Tài vụ là dữ l
 | DT-13 | Phòng Đào tạo thêm và sửa chương trình học BM3 và các dòng môn học. Mỗi dòng gắn một môn học với học kỳ đề xuất và ghi chú tùy chọn. Không có thao tác Xóa chương trình. | BM3, QĐ3, ADR-0025, ADR-0033 |
 | DT-14 | Mỗi bộ ngành × khóa tuyển sinh × hệ đào tạo có tối đa một chương trình. Khoa được xác định từ ngành. Bản BM3 theo kỳ được lưu khi chốt BM2 và có thể tra cứu về sau. | BM3, ADR-0025 |
 | DT-15 | Phòng Đào tạo tham khảo BM3 khi tự lập tệp Excel thời khoá biểu cho BM4. Hệ thống không tự đề xuất môn mở, cảnh báo hay từ chối tệp vì khác BM3. Việc sửa BM3 không thay đổi các môn đã mở. | QĐ3, BM4, ADR-0025 |
-| DT-16 | Trong mục Chương trình học, Phòng Đào tạo dùng thẻ Danh sách môn học (BM2) để tra cứu, thêm và sửa môn. Mỗi môn có mã, tên, loại LT/TH, số tiết và tín chỉ tính theo DT-02. Phòng Đào tạo được thiết lập môn TH đi kèm, môn tương đương và điều kiện tiên quyết. | BM2, QĐ2, ADR-0026 |
+| DT-16 | Trong mục Chương trình học, Phòng Đào tạo dùng thẻ Danh sách môn học (BM2) để tra cứu, thêm và sửa môn. Mỗi môn có mã, tên, loại LT/TH, số tín chỉ và số tiết tính theo DT-02. Phòng Đào tạo được thiết lập môn TH đi kèm, môn tương đương và điều kiện tiên quyết. | BM2, QĐ2, ADR-0026 |
 | DT-17 | Không có nút Xóa môn và API không cung cấp thao tác Xóa. Môn, lớp, đăng ký và kết quả học tập liên quan luôn được giữ nguyên. | ADR-0026, ADR-0033 |
 | DT-18 | Phòng Đào tạo chốt danh mục môn, môn đi kèm, tương đương và tiên quyết trước khi học kỳ bắt đầu Đăng ký. Sau đó mọi thay đổi chỉ áp dụng cho học kỳ mở sau; môn mở, tín chỉ và điều kiện xét đăng ký của học kỳ đang chạy không đổi. | BM2, QĐ2, ADR-0026 |
 
