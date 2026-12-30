@@ -940,7 +940,7 @@ export class RegistrationService {
       })
 
     const course = catalog.course(section.offeredCourse.courseId)
-    const groupIds = catalog.equivalentIds(course.id)
+    const groupIds = catalog.conflictingIds(course.id)
     const duplicate = await tx.enrollment.findFirst({
       where: { formId, status: { not: 'CANCELLED' }, courseId: { in: groupIds } },
     })
@@ -956,7 +956,7 @@ export class RegistrationService {
             : selectionIssue,
       })
 
-    const attemptType = await this.attemptFor(student.id, groupIds, tx)
+    const attemptType = await this.attemptFor(student.id, catalog.equivalentIds(course.id), tx)
     // DK-05 after DK-04, before seat allocation: a missing grade allows a conditional line.
     const prerequisite = await prerequisiteCheck(tx, student.id, catalog, course.id)
     if (prerequisite.state === 'MISSING')

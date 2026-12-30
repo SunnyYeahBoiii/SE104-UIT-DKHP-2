@@ -81,7 +81,7 @@ export function StudentForm({
 
   const applied = catalogs.priorityGroups
     .filter((group) => groupIds.includes(group.id))
-    .sort((a, b) => b.priority - a.priority || b.discountRate - a.discountRate)[0]
+    .sort((a, b) => b.discountRate - a.discountRate || b.priority - a.priority)[0]
   const toggle = (id: number) =>
     setGroupIds((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
@@ -170,9 +170,12 @@ export function StudentForm({
           {catalogs.districts
             .filter((row) => row.provinceCode === provinceCode)
             .map((row) => (
-              <option key={row.code} value={row.code}>
+              <option
+                key={row.code}
+                value={row.code}
+                data-remote={row.isRemote ? 'true' : undefined}
+              >
                 {row.name}
-                {row.isRemote ? ' · Vùng sâu, vùng xa' : ''}
               </option>
             ))}
         </CustomDropdown>

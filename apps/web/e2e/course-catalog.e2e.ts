@@ -17,26 +17,47 @@ test('BM2 and BM3 preserve the catalog and curriculum captured at lock', async (
     'true',
   )
 
+  const search = page.getByPlaceholder('Nhập mã hoặc tên môn')
+  await search.fill('CE121')
+  await expect(page.getByRole('cell', { name: 'CE122, CE125' })).toBeVisible()
+  await search.fill('AI001')
+  await page.getByText(/CE005, CS005, DS005/).click()
+  await expect(page.getByText(/NT015, SE005/)).toBeVisible()
+  await search.fill('BM2E2E')
   await page.getByRole('button', { name: 'Thêm môn', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Mã môn', { exact: true }).fill('BM2E2E')
   await dialog.getByLabel('Tên môn', { exact: true }).fill('Môn kiểm thử BM2')
   await expect(dialog.getByLabel('Số tiết')).toHaveCount(0)
+  for (const code of ['CE121', 'CE122']) {
+    await dialog.getByLabel('Thêm môn tương đương').fill(code)
+    await page.getByRole('option', { name: new RegExp('^' + code + ' ·') }).click()
+  }
   await dialog.getByLabel('Số tín chỉ').fill('3')
   await expect(dialog.getByText('Tương ứng 45 tiết')).toBeVisible()
   await dialog.getByRole('button', { name: 'Lưu môn học' }).click()
   await expect(dialog).toBeHidden()
   await page.getByRole('button', { name: 'Sửa BM2E2E', exact: true }).click()
   await dialog.getByLabel('Tên môn', { exact: true }).fill('Môn BM2 đã cập nhật')
+  await dialog.getByRole('button', { name: 'Bỏ môn tương đương CE121' }).click()
   await dialog.getByLabel('Số tín chỉ').fill('4')
   await dialog.getByRole('button', { name: 'Lưu môn học' }).click()
   const edited = page.getByRole('row').filter({ hasText: 'Môn BM2 đã cập nhật' })
   await expect(edited.getByRole('cell').nth(3)).toHaveText('60')
   await expect(edited.getByRole('cell').nth(4)).toHaveText('4')
 
+  await expect(edited.getByRole('cell').nth(6)).toHaveText('CE122')
+  await search.fill('SE104')
+  await expect(
+    page
+      .getByRole('row')
+      .filter({ has: page.getByRole('button', { name: 'Sửa SE104', exact: true }) })
+      .getByRole('cell')
+      .nth(6),
+  ).toHaveText('—')
   await page.getByRole('button', { name: 'Sửa SE104', exact: true }).click()
   await dialog.getByRole('button', { name: 'Thêm điều kiện' }).click()
-  await dialog.getByLabel('Môn điều kiện 1').fill('SE100')
+  await dialog.getByLabel('Môn điều kiện 3').fill('SE100')
   await page.getByRole('option', { name: /^SE100 ·/ }).click()
   await dialog.getByRole('button', { name: 'Lưu môn học' }).click()
   await expect(dialog.getByRole('alert')).toContainText('Điều kiện tạo chu kỳ')
@@ -57,6 +78,7 @@ test('BM2 and BM3 preserve the catalog and curriculum captured at lock', async (
   await expect(page.getByRole('row').filter({ hasText: 'K19' })).toBeVisible()
   await page.getByRole('tab', { name: 'Danh sách môn học' }).click()
 
+  await search.fill('BM2E2E')
   await choose(page.getByLabel('Danh mục', { exact: true }), '20263')
   await page.getByRole('button', { name: 'Chốt danh mục' }).click()
   await page.getByRole('button', { name: 'Xác nhận chốt' }).click()

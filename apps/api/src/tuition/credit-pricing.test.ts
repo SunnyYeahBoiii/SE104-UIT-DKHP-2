@@ -1,9 +1,9 @@
 import { expect, it } from 'bun:test'
 import { bestPolicy, quote } from './credit-pricing'
 
-it('uses priority first and the largest percentage only within a tie', () => {
+it('uses the largest discount and priority only as a tie-breaker', () => {
   const groups = [
-    { priority: 1, discountRate: 95, name: 'A' },
+    { priority: 1, discountRate: 50, name: 'A' },
     { priority: 2, discountRate: 30, name: 'B' },
     { priority: 2, discountRate: 60, name: 'C' },
   ]

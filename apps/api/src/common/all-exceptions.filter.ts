@@ -22,6 +22,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const res = http.getResponse<HttpResponse>()
     const requestId = req.requestId ?? 'unknown'
 
+    if (
+      exception instanceof Error &&
+      'type' in exception &&
+      exception.type === 'entity.too.large'
+    ) {
+      res.status(413).json({
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'Dữ liệu gửi lên vượt quá giới hạn cho phép. Vui lòng giảm dung lượng và thử lại.',
+        requestId,
+      })
+      return
+    }
+
     if (exception instanceof HttpException) {
       const body = exception.getResponse()
       res

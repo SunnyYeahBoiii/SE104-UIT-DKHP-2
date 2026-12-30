@@ -256,6 +256,14 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
     raceUsers.push(...students.slice(scenarios.length).map((student) => student.userId))
     createdUserIds.push(...users.map((user) => user.id))
     createdStudentIds.push(...students.map((student) => student.id))
+    await prisma.takenCourse.create({
+      data: {
+        studentId: fixture.batch.id,
+        courseScore: 8,
+        termId: (await prisma.term.findUniqueOrThrow({ where: { termCode: '20251' } })).id,
+        courseId: (await prisma.course.findUniqueOrThrow({ where: { code: 'IT003' } })).id,
+      },
+    })
   })
 
   afterAll(async () => {
@@ -268,6 +276,7 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
     await prisma.offeredCourse.delete({ where: { id: offeredId } })
     await prisma.course.deleteMany({ where: { id: { in: extraCourseIds } } })
     await prisma.course.delete({ where: { id: testCourseId } })
+    await prisma.takenCourse.deleteMany({ where: { studentId: { in: createdStudentIds } } })
     await prisma.student.deleteMany({ where: { id: { in: createdStudentIds } } })
     await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } })
     await redis.quit()
@@ -318,14 +327,15 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
   })
 
   it('DK-03/DK-19/DK-04/DK-09: each class returns its first failing rule with a way out', async () => {
-    const summerTermId = (await prisma.term.findUniqueOrThrow({ where: { termCode: '20263' } })).id
-    const summer = await section(summerTermId, 'IT003.P31')
+    const previousTerm = await prisma.term.findUniqueOrThrow({ where: { termCode: '20261' } })
+    const otherTerm = await section(previousTerm.id, 'SE104.P11')
     const otherSystem = await section(termId, 'SE104.P23')
     const duplicate = await section(termId, 'SE104.P21.2')
     const full = await section(termId, 'CS106.P21')
+    const practice = await section(termId, 'CS106.P21.1')
 
     const results = await service.register(mainUser, key(), {
-      sectionIds: [summer.id, otherSystem.id, duplicate.id, full.id],
+      sectionIds: [otherTerm.id, otherSystem.id, duplicate.id, full.id, practice.id],
     })
     const byCode = new Map(results.results.map((result) => [result.code, result]))
     expect(byCode.get('DK-03')?.exit).toBeTruthy()
@@ -346,10 +356,11 @@ describe('registration (integration: Postgres dkhp_w46 + Redis 14, demo clock 06
     })
     expect(before).toBe(0)
     const full = await section(termId, 'CS106.P21')
+    const practice = await section(termId, 'CS106.P21.1')
     const result = await service.register(fixture.batch.userId, key(), {
-      sectionIds: [batchSectionId, full.id],
+      sectionIds: [batchSectionId, full.id, practice.id],
     })
-    expect(result.results.map((item) => item.code)).toEqual([undefined, 'DK-09'])
+    expect(result.results.map((item) => item.code)).toEqual([undefined, 'DK-09', 'DK-11'])
     expect(result.form.rows).toHaveLength(1)
     expect(result.form.rows[0]?.sectionCode).toContain('.B')
     const enrollmentCount = await prisma.enrollment.count({

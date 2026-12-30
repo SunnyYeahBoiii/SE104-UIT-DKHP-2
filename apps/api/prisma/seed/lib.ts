@@ -1,6 +1,6 @@
 import { PrismaPg } from '@prisma/adapter-pg'
 
-import { PrismaClient } from '../../src/generated/prisma/client'
+import { type Prisma, PrismaClient } from '../../src/generated/prisma/client'
 
 export function createClient() {
   const connectionString = process.env.DATABASE_URL
@@ -8,7 +8,7 @@ export function createClient() {
   return new PrismaClient({ adapter: new PrismaPg({ connectionString }) })
 }
 
-export type Db = ReturnType<typeof createClient>
+export type Db = Prisma.TransactionClient
 
 /** Map lookup that fails loudly; seed data is static, so a miss is always a typo in this folder. */
 export function must<K, V>(map: ReadonlyMap<K, V>, key: K): V {

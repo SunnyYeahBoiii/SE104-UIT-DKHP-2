@@ -10,7 +10,7 @@ type Rates = Pick<TermFee, 'theoryCreditRate' | 'practiceCreditRate'>
 
 export function bestPolicy(groups: Policy[]) {
   const best = [...groups].sort(
-    (a, b) => b.priority - a.priority || b.discountRate - a.discountRate,
+    (a, b) => b.discountRate - a.discountRate || b.priority - a.priority,
   )[0]
   return best && best.discountRate > 0 ? { rate: best.discountRate, name: best.name } : null
 }

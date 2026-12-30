@@ -33,14 +33,14 @@ test('the monitoring table polls, filters and reports a too-small capacity in th
   await expect.poll(() => polls, { timeout: 12_000, intervals: [500] }).toBeGreaterThan(1)
 
   await page.getByRole('button', { name: 'Đã đầy' }).click()
-  await expect(page.getByRole('row', { name: /CS106\.P21/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /CS106\.P21(?!\.)/ })).toBeVisible()
   await expect(page.getByRole('row', { name: /SE104\.P21/ })).toHaveCount(0)
   await choose(page.getByLabel('Lọc theo hệ'), 'CLC')
-  await expect(page.getByRole('row', { name: /CS106\.P21/ })).toHaveCount(0)
+  await expect(page.getByRole('row', { name: /CS106\.P21(?!\.)/ })).toHaveCount(0)
   await choose(page.getByLabel('Lọc theo hệ'), '')
   await page.getByRole('button', { name: 'Tất cả' }).click()
 
-  const capacity = page.getByLabel('Sĩ số CS106.P21')
+  const capacity = page.getByLabel('Sĩ số CS106.P21', { exact: true })
   await capacity.fill('0')
   await capacity.press('Tab')
   await expect(page.locator('td [role="alert"]')).toContainText('Không được nhỏ hơn 1')
@@ -65,7 +65,9 @@ test('the post-chốt tab lists students below the minimum credits and exports t
   await page.goto('/staff/registration')
   await choose(page.getByLabel('Học kỳ', { exact: true }), '20261')
   await page.getByRole('tab', { name: 'Dưới tín chỉ tối thiểu' }).click()
-  await expect(page.getByRole('row', { name: /24520003/ })).toContainText('3')
+  await expect(
+    page.getByRole('row', { name: /24520003/ }).getByRole('cell', { name: '4', exact: true }),
+  ).toBeVisible()
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByLabel('Xuất Excel danh sách dưới tín chỉ tối thiểu').click(),

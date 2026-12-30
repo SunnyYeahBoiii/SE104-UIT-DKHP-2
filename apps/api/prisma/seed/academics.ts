@@ -8,7 +8,7 @@ import type { Catalog, CourseInfo } from './catalog'
 import { type Db, must, range, toScore, vn, weeksMask } from './lib'
 import type { People } from './people'
 import { DEMO } from './scenarios'
-import { IN_PROGRESS_TERM, OPEN_TERM, SUMMER_TERM, type TermInfo } from './terms'
+import { IN_PROGRESS_TERM, OPEN_TERM, type TermInfo } from './terms'
 
 // HP-01 default rates (A.7): 27.000đ theory, 37.000đ practice. Frozen on each line at registration.
 const THEORY_RATE = 27_000n
@@ -70,6 +70,15 @@ const SECTIONS: SectionSeed[] = [
     capacity: 80,
     lecturer: 'GV001',
     meetings: [weekly(3, 1, 3, 'B1.14')],
+    practiceMode: PracticeMode.SELF_SCHEDULED,
+  },
+  {
+    term: IN_PROGRESS_TERM,
+    course: 'SE104TH',
+    code: 'SE104.P11.1',
+    system: 'CQUI',
+    capacity: 40,
+    parent: 'SE104.P11',
   },
   // 20262 — registration is open.
   {
@@ -231,6 +240,15 @@ const SECTIONS: SectionSeed[] = [
     capacity: 1,
     lecturer: 'GV006',
     meetings: [weekly(6, 4, 5, 'E3.1')],
+    practiceMode: PracticeMode.SELF_SCHEDULED,
+  },
+  {
+    term: OPEN_TERM,
+    course: 'CS106TH',
+    code: 'CS106.P21.1',
+    system: 'CQUI',
+    capacity: 1,
+    parent: 'CS106.P21',
   },
   {
     term: OPEN_TERM,
@@ -249,16 +267,36 @@ const SECTIONS: SectionSeed[] = [
     lecturer: 'GV005',
     meetings: [weekly(2, 4, 5, 'C1.08')],
   },
-  // 20263 — summer retake, no fixed tuition.
   {
-    term: SUMMER_TERM,
-    course: 'IT003',
-    code: 'IT003.P31',
+    term: OPEN_TERM,
+    course: 'SS003',
+    code: 'SS003.P21',
     system: 'CQUI',
     capacity: 40,
-    lecturer: 'GV003',
-    meetings: [weekly(2, 1, 5, 'B3.06', 8)],
+    lecturer: 'GV005',
+    meetings: [weekly(4, 1, 3, 'B4.06')],
   },
+  // CS410 requires passing IT003. IT003 accepts the equivalent IT013.
+  ...['CS410', 'IT003'].flatMap((course, i): SectionSeed[] => [
+    {
+      term: OPEN_TERM,
+      course,
+      code: course + '.P21',
+      system: 'CQUI',
+      capacity: 40,
+      practiceMode: PracticeMode.SELF_SCHEDULED,
+      lecturer: 'GV004',
+      meetings: [weekly(4 + i, 6, 8, 'C3.12')],
+    },
+    {
+      term: OPEN_TERM,
+      course: course + 'TH',
+      code: course + '.P21.1',
+      system: 'CQUI',
+      capacity: 40,
+      parent: course + '.P21',
+    },
+  ]),
 ]
 
 type SectionInfo = { id: number; code: string; course: CourseInfo }
@@ -283,6 +321,14 @@ function registrations(terms: Map<string, TermInfo>): RegistrationSeed[] {
     {
       student: DEMO.pendingPrerequisite,
       sectionCode: 'SE104.P11',
+      attempt: AttemptType.FIRST,
+      registeredAt: at('2026-08-18', 8),
+      status: EnrollmentStatus.FINALIZED,
+      finalizedAt: inProgress.adjustmentEndAt,
+    },
+    {
+      student: DEMO.pendingPrerequisite,
+      sectionCode: 'SE104.P11.1',
       attempt: AttemptType.FIRST,
       registeredAt: at('2026-08-18', 8),
       status: EnrollmentStatus.FINALIZED,
@@ -375,6 +421,12 @@ function registrations(terms: Map<string, TermInfo>): RegistrationSeed[] {
       registeredAt: at('2027-01-06', 8),
     },
     {
+      student: DEMO.fullClass,
+      sectionCode: 'CS106.P21.1',
+      attempt: AttemptType.FIRST,
+      registeredAt: at('2027-01-06', 8),
+    },
+    {
       student: DEMO.clcStudent,
       sectionCode: 'SE104.P23',
       attempt: AttemptType.FIRST,
@@ -391,12 +443,6 @@ function registrations(terms: Map<string, TermInfo>): RegistrationSeed[] {
       sectionCode: 'SE121.P21',
       attempt: AttemptType.FIRST,
       registeredAt: at('2027-01-06', 8),
-    },
-    {
-      student: DEMO.summerRetake,
-      sectionCode: 'IT003.P31',
-      attempt: AttemptType.RETAKE,
-      registeredAt: at('2027-06-14', 9),
     },
   ]
 }
@@ -493,10 +539,36 @@ export async function seedAcademics(
   // KQ-01/ADR-0018: past attempts and scores arrive from the university's grading system as seed data.
   const attemptSeeds: [student: string, termCode: string, course: string, tenths: number][] = [
     [DEMO.retakeReregistered, '20251', 'IT002', 40],
+    [DEMO.student, '20251', 'PH002', 80],
+    [DEMO.pendingPrerequisite, '20252', 'IT008', 80],
+    [DEMO.recalculated, '20252', 'SE104', 80],
+    [DEMO.improvement, '20251', 'SE104', 80],
     [DEMO.retakeReregistered, '20252', 'IT002TH', 80],
     [DEMO.summerRetake, '20251', 'IT003', 40],
     [DEMO.improvement, '20252', 'SE113', 70],
   ]
+  // UIT prior-course requirements for the seeded registrations.
+  for (const student of [
+    DEMO.student,
+    DEMO.pendingPrerequisite,
+    DEMO.recalculated,
+    DEMO.improvement,
+    DEMO.clcStudent,
+    DEMO.retakeReregistered,
+    DEMO.fullClass,
+    DEMO.summerRetake,
+  ])
+    attemptSeeds.push([student, '20241', 'IT001', 80])
+  for (const student of [
+    DEMO.student,
+    DEMO.pendingPrerequisite,
+    DEMO.recalculated,
+    DEMO.improvement,
+    DEMO.clcStudent,
+  ])
+    attemptSeeds.push([student, '20242', 'IT002', 80], [student, '20242', 'IT004', 80])
+  for (const student of [DEMO.student, DEMO.recalculated, DEMO.fullClass])
+    attemptSeeds.push([student, '20251', 'IT003', 80])
   await db.takenCourse.createMany({
     data: attemptSeeds.map(([studentCode, termCode, courseCode, tenths]) => ({
       studentId: must(people.students, studentCode).id,

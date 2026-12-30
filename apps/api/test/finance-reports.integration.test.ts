@@ -171,7 +171,7 @@ describe('finance reports (integration: Postgres dkhp_w57, seeded data)', () => 
       totalAmount: number
       count: number
     }
-    expect(all.count).toBe(13)
+    expect(all.count).toBe(24)
     expect(all.totalAmount).toBe(all.items.reduce((sum, row) => sum + row.amount, 0))
 
     const bank = (await json('/finance/receipts?termCode=20261&channel=BANK_TRANSFER')) as {
@@ -196,7 +196,7 @@ describe('finance reports (integration: Postgres dkhp_w57, seeded data)', () => 
     const day = (await json('/finance/receipts?from=2026-08-18&to=2026-08-18')) as {
       items: unknown[]
     }
-    expect(day.items).toHaveLength(13)
+    expect(day.items).toHaveLength(24)
   })
 
   it('D.4.1: overview stats, daily collections and todos match the ledger and receipts', async () => {

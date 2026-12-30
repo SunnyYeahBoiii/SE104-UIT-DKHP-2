@@ -19,6 +19,15 @@ test('C.4.6/LHP-01: form lớp đầy đủ, cảnh báo khi đóng lớp và l�
 }) => {
   await openTimetable(page)
 
+  await expect(page.getByLabel('Học kỳ', { exact: true })).toHaveText('20263 · Chuẩn bị')
+  await expect(page.getByText('Đã có 0 môn mở · 0 lớp · 0 buổi học.')).toBeVisible()
+  await page.getByRole('button', { name: 'Nhập thời khoá biểu', exact: true }).click()
+  await page
+    .getByLabel('Chọn tệp Excel thời khoá biểu')
+    .setInputFiles('../api/test/fixtures/tkb_hk2_2027.xlsx')
+  await page.getByRole('button', { name: 'Nhập', exact: true }).click()
+  await page.getByRole('button', { name: 'Xem thời khoá biểu' }).click()
+
   await expect(page.getByRole('tab', { name: 'Môn mở' })).toHaveCount(0)
   await expect(page.getByRole('tab', { name: /Lớp học phần/ })).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Lịch tổng' })).toBeVisible()

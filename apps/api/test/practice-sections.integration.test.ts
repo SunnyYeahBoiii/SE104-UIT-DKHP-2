@@ -247,19 +247,33 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
 
     const past = await prisma.term.findUniqueOrThrow({ where: { termCode: '20251' } })
     const past2 = await prisma.term.findUniqueOrThrow({ where: { termCode: '20252' } })
-    const se004 = await prisma.course.findUniqueOrThrow({ where: { code: 'SE004' } })
+    const it001 = await prisma.course.findUniqueOrThrow({ where: { code: 'IT001' } })
+    const ph002 = await prisma.course.findUniqueOrThrow({ where: { code: 'PH002' } })
+    const it013 = await prisma.course.findUniqueOrThrow({ where: { code: 'IT013' } })
     const it002 = await prisma.course.findUniqueOrThrow({ where: { code: 'IT002' } })
     const it002th = await prisma.course.findUniqueOrThrow({ where: { code: 'IT002TH' } })
     await prisma.takenCourse.createMany({
       data: [
-        { studentId: studentIds[1]!, courseId: se004.id, termId: past.id, courseScore: 8 },
+        ...studentIds.map((studentId) => ({
+          studentId,
+          courseId: ph002.id,
+          termId: past.id,
+          courseScore: 8,
+        })),
+        ...[1, 2].map((i) => ({
+          studentId: studentIds[i]!,
+          courseId: it001.id,
+          termId: past.id,
+          courseScore: 8,
+        })),
+        { studentId: studentIds[1]!, courseId: it013.id, termId: past.id, courseScore: 8 },
         { studentId: studentIds[2]!, courseId: it002.id, termId: past.id, courseScore: 4 },
         { studentId: studentIds[2]!, courseId: it002th.id, termId: past2.id, courseScore: 8 },
       ],
     })
     seedSectionIds = await Promise.all([
-      sectionId('SE104.P21'),
-      sectionId('SE104.P21.2'),
+      sectionId('IT003.P21'),
+      sectionId('IT003.P21.1'),
       sectionId('IT002.P21'),
       sectionId('IT002.P21.1'),
       sectionId('CE119.P21.1'),
@@ -459,8 +473,8 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
   })
 
   it('DK-11/DK-16: a passed equivalent LT still requires pairing, but keeps its improvement type', async () => {
-    const theory = await sectionId('SE104.P21')
-    const group = await sectionId('SE104.P21.2')
+    const theory = await sectionId('IT003.P21')
+    const group = await sectionId('IT003.P21.1')
     const groupOnly = await service.register(userIds[1]!, key(), { sectionIds: [group] })
     expect(groupOnly.results).toMatchObject([{ sectionId: group, ok: false, code: 'DK-11' }])
     expect(groupOnly.form.id).toBeNull()
@@ -470,7 +484,7 @@ describe('practice sections and retake split (integration: Postgres dkhp_w47 + R
       { sectionId: theory, ok: true, attemptType: AttemptType.IMPROVEMENT },
       { sectionId: group, ok: true, attemptType: AttemptType.FIRST },
     ])
-    expect(pair.form.rows.map((row) => row.sectionCode)).toEqual(['SE104.P21', 'SE104.P21.2'])
+    expect(pair.form.rows.map((row) => row.sectionCode)).toEqual(['IT003.P21', 'IT003.P21.1'])
   })
 
   it('DK-11/DK-16: a passed TH still requires pairing with the retaken LT', async () => {

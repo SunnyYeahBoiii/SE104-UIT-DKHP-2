@@ -1,0 +1,6230 @@
+{
+  "metadata": {
+    "source": "https://portal.uit.edu.vn/danh-muc-mon-hoc?mo=1",
+    "crawledAt": "2026-12-30T08:53:37Z",
+    "totalCourses": 679,
+    "onlyActive": true
+  },
+  "courses": [
+    {
+      "code": "ACCT3603",
+      "name": "Hệ thống thông tin kế toán",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "ACCT5123",
+      "name": "Hoạch định nguồn lực doanh nghiệp",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["MSIS4523"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "AI001",
+      "name": "Giới thiệu ngành Trí tuệ nhân tạo",
+      "theoryCredits": 1,
+      "practiceCredits": 0,
+      "equivalentCodes": [
+        "NT005",
+        "EC005",
+        "CS005",
+        "IS005",
+        "CE005",
+        "NT015",
+        "DS005",
+        "IE005",
+        "SE005"
+      ],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "AI002",
+      "name": "Tư duy Trí tuệ nhân tạo",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "AI301",
+      "name": "Khởi nghiệp và sáng tạo",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "AI302",
+      "name": "Kỹ thuật viết báo cáo và trình bày",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "AI503",
+      "name": "Đồ án tốt nghiệp",
+      "theoryCredits": 6,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "AI504",
+      "name": "Đồ án tốt nghiệp tại doanh nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "AI505",
+      "name": "Khoá luận tốt nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "BCH058",
+      "name": "Kỹ năng truyền thông giao tiếp",
+      "theoryCredits": 1,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "BUS1125",
+      "name": "Khởi nghiệp kinh doanh",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE005",
+      "name": "Giới thiệu ngành Kỹ Thuật Máy tính",
+      "theoryCredits": 1,
+      "practiceCredits": 0,
+      "equivalentCodes": [
+        "NT015",
+        "NT005",
+        "IE005",
+        "SE005",
+        "EC005",
+        "IS005",
+        "AI001",
+        "DS005",
+        "IT009",
+        "CS005"
+      ],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE006",
+      "name": "Giới thiệu ngành Thiết kế vi mạch",
+      "theoryCredits": 1,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE103",
+      "name": "Vi xử lý-vi điều khiển",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT006"]
+    },
+    {
+      "code": "CE105",
+      "name": "Xử lý tín hiệu số",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE205"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MA001", "MA002", "MA003"]
+    },
+    {
+      "code": "CE118",
+      "name": "Thiết kế luận lý số",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["PH002"]
+    },
+    {
+      "code": "CE119",
+      "name": "Thực hành kiến trúc máy tính",
+      "theoryCredits": 0,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["PH002"]
+    },
+    {
+      "code": "CE121",
+      "name": "Lý thuyết mạch điện",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE101", "CE122", "CE125"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE122",
+      "name": "Phân tích mạch kỹ thuật",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE121", "CE125"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE124",
+      "name": "Các thiết bị và mạch điện tử",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE121"]
+    },
+    {
+      "code": "CE125",
+      "name": "Kỹ thuật phân tích mạch",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE122", "CE121"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE126"]
+    },
+    {
+      "code": "CE126",
+      "name": "Vật lý bán dẫn và ứng dụng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE201",
+      "name": "Đồ án 1",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": ["CE112"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE103", "CE121", "PH002"]
+    },
+    {
+      "code": "CE206",
+      "name": "Đồ án 2",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": ["CE116"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE103", "CE121", "PH002"]
+    },
+    {
+      "code": "CE207",
+      "name": "Đồ án thiết kế vi mạch 1",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE226", "CE433", "CE436"]
+    },
+    {
+      "code": "CE208",
+      "name": "Đồ án thiết kế vi mạch 2",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE207"]
+    },
+    {
+      "code": "CE212",
+      "name": "Điều khiển tự động",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE113"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MA003", "MA006"]
+    },
+    {
+      "code": "CE213",
+      "name": "Thiết kế hệ thống số với HDL",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE221"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE118", "PH002"]
+    },
+    {
+      "code": "CE222",
+      "name": "Thiết kế vi mạch số",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE302"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE118"]
+    },
+    {
+      "code": "CE224",
+      "name": "Thiết kế hệ thống nhúng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE107"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE103"]
+    },
+    {
+      "code": "CE226",
+      "name": "Thiết kế VLSI",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE232",
+      "name": "Thiết kế hệ thống nhúng không dây",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE211"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE224"]
+    },
+    {
+      "code": "CE233",
+      "name": "Kỹ thuật Robot",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MA003"]
+    },
+    {
+      "code": "CE3031",
+      "name": "Công nghệ cảm biến",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE121", "MA003", "MA006"]
+    },
+    {
+      "code": "CE304",
+      "name": "Robot công nghiệp",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE121", "CE224", "MA001", "MA002"]
+    },
+    {
+      "code": "CE313",
+      "name": "Xử lý song song và hệ thống phân tán",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT006"]
+    },
+    {
+      "code": "CE315",
+      "name": "Lập trình hệ thống với Java",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE110"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE317",
+      "name": "Điều khiển tự động nâng cao",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["CE203"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE101", "CE104", "CE212", "MA001", "MA002", "MA003", "MA004"]
+    },
+    {
+      "code": "CE318",
+      "name": "Trình biên dịch",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE314"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT006", "IT007"]
+    },
+    {
+      "code": "CE320",
+      "name": "Logic mờ cho ứng dụng hệ thống nhúng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MA004"]
+    },
+    {
+      "code": "CE323",
+      "name": "Kỹ thuật thiết kế mạch in",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE101", "CE103", "CE104"]
+    },
+    {
+      "code": "CE331",
+      "name": "Kỹ thuật chế tạo vi mạch",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE321"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE222"]
+    },
+    {
+      "code": "CE332",
+      "name": "Thiết kế vi mạch hỗn hợp",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE322"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE222"]
+    },
+    {
+      "code": "CE333",
+      "name": "Tiếng Anh chuyên ngành Kỹ thuật máy tính",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["ENG03", "IT007"]
+    },
+    {
+      "code": "CE334",
+      "name": "Thiết kế vi mạch tương tự",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE324"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE124", "CE213"]
+    },
+    {
+      "code": "CE335",
+      "name": "Thiết kế dựa trên vi xử lý",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE325"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT003", "IT006"]
+    },
+    {
+      "code": "CE336",
+      "name": "Tự động hóa thiết kế vi mạch",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE326"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE118", "CE213"]
+    },
+    {
+      "code": "CE337",
+      "name": "Tối ưu hóa dựa trên FPGA",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE327"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE118", "CE213", "IT006"]
+    },
+    {
+      "code": "CE338",
+      "name": "Hệ thống thời gian thực",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT006", "IT007"]
+    },
+    {
+      "code": "CE339",
+      "name": "Công nghệ IoT và ứng dụng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE103", "CE224"]
+    },
+    {
+      "code": "CE340",
+      "name": "Trí tuệ nhân tạo cho hệ thống nhúng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE341",
+      "name": "Lập trình nhúng trên thiết bị di động",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE342",
+      "name": "Hệ thống thông minh",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE224"]
+    },
+    {
+      "code": "CE343",
+      "name": "Trí tuệ nhân tạo cho xe tự hành",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE344",
+      "name": "Trí tuệ nhân tạo cho IoT",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE345",
+      "name": "Kiến trúc IoT: giao thức mạng và bảo mật",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE346",
+      "name": "Thiết kế Ăng-ten tích hợp cho thiết bị IoT",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE347",
+      "name": "Điều khiển thông minh cho robot",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MA003"]
+    },
+    {
+      "code": "CE348",
+      "name": "Công nghệ cảm biến trong IoT",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE349",
+      "name": "Hệ thống nhúng trên SoC",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE103"]
+    },
+    {
+      "code": "CE350",
+      "name": "Xử lý ảnh hướng ASIC",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE436"]
+    },
+    {
+      "code": "CE351",
+      "name": "Thiết kế bộ tăng tốc phần cứng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE433"]
+    },
+    {
+      "code": "CE352",
+      "name": "Xử lý tín hiệu số trên FPGA",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE213", "CE436"]
+    },
+    {
+      "code": "CE353",
+      "name": "Thiết kế vật lý vi mạch",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE226"]
+    },
+    {
+      "code": "CE405",
+      "name": "Tương tác người-máy",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["CE219"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE406",
+      "name": "Tương tác người-máy",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE103"]
+    },
+    {
+      "code": "CE407",
+      "name": "Đồ án chuyên ngành hệ thống nhúng và robot",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": ["CE412"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT006"]
+    },
+    {
+      "code": "CE408",
+      "name": "Đồ án chuyên ngành thiết kế vi mạch và phần cứng",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE201", "CE206", "CE213"]
+    },
+    {
+      "code": "CE409",
+      "name": "Kỹ thuật thiết kế kiểm tra",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE118", "CE213"]
+    },
+    {
+      "code": "CE410",
+      "name": "Kỹ thuật hệ thống máy tính",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE118", "CE224"]
+    },
+    {
+      "code": "CE411",
+      "name": "Chuyên đề hệ thống nhúng và robot",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE107"]
+    },
+    {
+      "code": "CE412",
+      "name": "Đồ án chuyên ngành hệ thống nhúng và IoT",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": ["CE407"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE224"]
+    },
+    {
+      "code": "CE413",
+      "name": "Đồ án chuyên ngành Robotics và AI",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE103", "CE224"]
+    },
+    {
+      "code": "CE421",
+      "name": "Chuyên đề thiết kế vi mạch và phần cứng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE118", "CE221", "CE222"]
+    },
+    {
+      "code": "CE432",
+      "name": "Thiết kế vi mạch hướng ASIC",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE118", "CE213"]
+    },
+    {
+      "code": "CE433",
+      "name": "Thiết kế hệ thống SoC",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE118", "IT006"]
+    },
+    {
+      "code": "CE434",
+      "name": "Chuyên đề thiết kế hệ vi mạch 1",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE213"]
+    },
+    {
+      "code": "CE435",
+      "name": "Chuyên đề thiết kế hệ vi mạch 2",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE213"]
+    },
+    {
+      "code": "CE436",
+      "name": "Xử lý tín hiệu số và ứng dụng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MA003", "MA006"]
+    },
+    {
+      "code": "CE437",
+      "name": "Chuyên đề thiết kế hệ thống nhúng 1",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE103"]
+    },
+    {
+      "code": "CE438",
+      "name": "Chuyên đề thiết kế hệ thống nhúng 2",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE103"]
+    },
+    {
+      "code": "CE439",
+      "name": "Lập trình song song và hệ thống phân tán",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT006"]
+    },
+    {
+      "code": "CE440",
+      "name": "Hệ thống định vị với ứng dụng Artificial Intelligence",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE441",
+      "name": "Chuyên đề thiết kế Robotics và Artificial Intelligence 1",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE103", "CE224"]
+    },
+    {
+      "code": "CE442",
+      "name": "Chuyên đề thiết kế Robotics và Artificial Intelligence 2",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE103", "CE224"]
+    },
+    {
+      "code": "CE501",
+      "name": "Thực tập doanh nghiệp",
+      "theoryCredits": 0,
+      "practiceCredits": 3,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE502",
+      "name": "Thực tập doanh nghiệp",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE505",
+      "name": "Khóa luận tốt nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CE206"]
+    },
+    {
+      "code": "CE507",
+      "name": "Đồ án tốt nghiệp tại doanh nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE508",
+      "name": "Đồ án tốt nghiệp",
+      "theoryCredits": 0,
+      "practiceCredits": 6,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE510",
+      "name": "Chuyên đề tốt nghiệp định hướng hệ thống nhúng và IoT",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE511",
+      "name": "Chuyên đề tốt nghiệp định hướng Robotic và trí tuệ nhân tạo",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CE512",
+      "name": "Chuyên đề tốt nghiệp định hướng thiết kế vi mạch",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS005",
+      "name": "Giới thiệu ngành Khoa học Máy tính",
+      "theoryCredits": 1,
+      "practiceCredits": 0,
+      "equivalentCodes": [
+        "AI001",
+        "DS005",
+        "IT009",
+        "IS005",
+        "CE005",
+        "NT015",
+        "IE005",
+        "SE005",
+        "NT005",
+        "EC005"
+      ],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS105",
+      "name": "Đồ họa máy tính",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS113"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS106",
+      "name": "Trí tuệ nhân tạo",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT003"]
+    },
+    {
+      "code": "CS110",
+      "name": "Nhập môn công nghệ tri thức và máy học",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS109"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS111",
+      "name": "Nguyên lý và phương pháp lập trình",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS101", "CS103"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT003"]
+    },
+    {
+      "code": "CS1113",
+      "name": "Khoa học máy tính 1",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CSC11", "CS2134"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS112",
+      "name": "Phân tích và thiết kế thuật toán",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS102"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT003"]
+    },
+    {
+      "code": "CS113",
+      "name": "Đồ họa máy tính và xử lý ảnh",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS105"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT003"]
+    },
+    {
+      "code": "CS114",
+      "name": "Máy học",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["DS102", "CS110"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "MA003", "MA004"]
+    },
+    {
+      "code": "CS115",
+      "name": "Toán cho khoa học máy tính",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001"]
+    },
+    {
+      "code": "CS116",
+      "name": "Lập trình Python cho máy học",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT002"]
+    },
+    {
+      "code": "CS117",
+      "name": "Tư duy tính toán",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS211",
+      "name": "Trí tuệ nhân tạo nâng cao",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS106"]
+    },
+    {
+      "code": "CS2133",
+      "name": "Khoa học máy tính 2",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS2134", "CSC12"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS1113"]
+    },
+    {
+      "code": "CS2134",
+      "name": "Khoa học máy tính",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS2133", "CS1113"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS214",
+      "name": "Biểu diễn tri thức và suy luận",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS322"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS217",
+      "name": "Các hệ cơ sở tri thức",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS107", "IS102"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002", "IT003"]
+    },
+    {
+      "code": "CS221",
+      "name": "Xử lý ngôn ngữ tự nhiên",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "MA003", "MA004"]
+    },
+    {
+      "code": "CS222",
+      "name": "Xử lý ngôn ngữ tự nhiên nâng cao",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS221"]
+    },
+    {
+      "code": "CS226",
+      "name": "Ngôn ngữ học máy tính",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": ["CS213"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS229",
+      "name": "Ngữ nghĩa học tính toán",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS221"]
+    },
+    {
+      "code": "CS231",
+      "name": "Nhập môn thị giác máy tính",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS232",
+      "name": "Tính toán đa phương tiện",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS2433",
+      "name": "Lập trình C/C++",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS302",
+      "name": "Seminar",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS311",
+      "name": "Kỹ thuật lập trình trí tuệ nhân tạo",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT003"]
+    },
+    {
+      "code": "CS312",
+      "name": "Hệ thống đa tác tử",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS404"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS110"]
+    },
+    {
+      "code": "CS313",
+      "name": "Khai thác dữ liệu và ứng dụng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS227"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT003"]
+    },
+    {
+      "code": "CS314",
+      "name": "Lập trình symbolic trong trí tuệ nhân tạo",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS225"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS315",
+      "name": "Máy học nâng cao",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS013", "CS223"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS110"]
+    },
+    {
+      "code": "CS316",
+      "name": "Các hệ giải bài toán thông minh",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS408"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS317",
+      "name": "Phát triển và vận hành hệ thống máy học",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS114"]
+    },
+    {
+      "code": "CS321",
+      "name": "Ngôn ngữ học ngữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001"]
+    },
+    {
+      "code": "CS323",
+      "name": "Các hệ thống hỏi-đáp",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS221"]
+    },
+    {
+      "code": "CS324",
+      "name": "Máy học trong xử lý ngôn ngữ tự nhiên",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS224"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS221"]
+    },
+    {
+      "code": "CS325",
+      "name": "Dịch máy",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS411"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS221"]
+    },
+    {
+      "code": "CS326",
+      "name": "Các kĩ thuật trong xử lý ngôn ngữ tự nhiên",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS407"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS221"]
+    },
+    {
+      "code": "CS331",
+      "name": "Thị giác máy tính nâng cao",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS231"]
+    },
+    {
+      "code": "CS332",
+      "name": "Máy học trong thị giác máy tính",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS333",
+      "name": "Đồ họa game",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS335",
+      "name": "Tìm kiếm ảnh và video",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001"]
+    },
+    {
+      "code": "CS336",
+      "name": "Truy vấn thông tin đa phương tiện",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS3363",
+      "name": "Tổ chức ngôn ngữ lập trình",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS337",
+      "name": "Xử lý âm thanh và tiếng nói",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT003"]
+    },
+    {
+      "code": "CS3373",
+      "name": "Lập trình hướng đối tượng nâng cao cho môi trường windows",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS338",
+      "name": "Nhận dạng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS339",
+      "name": "Xử lý văn bản y khoa",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS3423",
+      "name": "Cấu trúc tập tin",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS3443",
+      "name": "Hệ thống máy tính",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS3613",
+      "name": "Cơ sở tính toán",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS3653",
+      "name": "Toán rời rạc",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["MAT14"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MATH2154"]
+    },
+    {
+      "code": "CS405",
+      "name": "Logic mờ và ứng dụng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE316"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS406",
+      "name": "Xử lý ảnh và ứng dụng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS409",
+      "name": "Hệ suy diễn mờ",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS410",
+      "name": "Mạng neural và thuật giải di truyền",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["IT003"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS412",
+      "name": "Web ngữ nghĩa",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS221"]
+    },
+    {
+      "code": "CS414",
+      "name": "Lý thuyết automat và ứng dụng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MA004"]
+    },
+    {
+      "code": "CS4143",
+      "name": "Đồ họa máy tính",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS4153",
+      "name": "Phát triển ứng dụng trên di động",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["CS3423"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS2133"]
+    },
+    {
+      "code": "CS419",
+      "name": "Truy xuất thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS115"]
+    },
+    {
+      "code": "CS420",
+      "name": "Các vấn đề chọn lọc trong thị giác máy tính",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS4243",
+      "name": "Thuật toán và tiến trình trong an toàn máy tính",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS4283"]
+    },
+    {
+      "code": "CS4273",
+      "name": "Nhập môn Công nghệ phần mềm",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS4283",
+      "name": "Mạng máy tính",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS431",
+      "name": "Các kĩ thuật học sâu và ứng dụng",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT002"]
+    },
+    {
+      "code": "CS4323",
+      "name": "Hệ điều hành",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS4343",
+      "name": "Cấu trúc dữ liệu và giải thuật",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS2134"]
+    },
+    {
+      "code": "CS4793",
+      "name": "Trí tuệ nhân tạo",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS5000",
+      "name": "Luận văn",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS5030",
+      "name": "Thực tập tốt nghiệp",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["IS5100"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS5031",
+      "name": "Thực tập doanh nghiệp",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS505",
+      "name": "Khoá luận tốt nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS511",
+      "name": "Ngôn ngữ lập trình C#",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS103"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT002", "IT003"]
+    },
+    {
+      "code": "CS519",
+      "name": "Phương pháp luận nghiên cứu khoa học",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["SS005", "SMET1", "SMET2", "SE336"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS521",
+      "name": "Toán rời rạc nâng cao",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT003", "MA004"]
+    },
+    {
+      "code": "CS522",
+      "name": "Đại số máy tính",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT003", "MA004"]
+    },
+    {
+      "code": "CS523",
+      "name": "Cấu trúc dữ liệu và giải thuật nâng cao",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["DSAL2"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT003"]
+    },
+    {
+      "code": "CS524",
+      "name": "Một số ứng dụng của xử lý ngôn ngữ tự nhiên",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS221"]
+    },
+    {
+      "code": "CS525",
+      "name": "Thị giác máy tính trong tương tác người – máy",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS526",
+      "name": "Phát triển ứng dụng đa phương tiện trên thiết bị di động",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002", "IT003"]
+    },
+    {
+      "code": "CS527",
+      "name": "Thực tại ảo",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS528",
+      "name": "Trực quan hóa thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS529",
+      "name": "Các vấn đề nghiên cứu và ứng dụng trong khoa học máy tính",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS530",
+      "name": "Đồ án chuyên ngành",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS532",
+      "name": "Thị giác máy tính trong tương tác người-máy",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS534",
+      "name": "Lập trình Javascript và ứng dụng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS535",
+      "name": "Tổng hợp tiếng nói",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS114", "CS221"]
+    },
+    {
+      "code": "CS5423",
+      "name": "Nguyên lý các hệ cơ sở dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS5433",
+      "name": "Các hệ cơ sở dữ liệu phân tán",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS4283", "CS5423", "MSIS4013"]
+    },
+    {
+      "code": "CS551",
+      "name": "Thực tập",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS553",
+      "name": "Đồ án tốt nghiệp",
+      "theoryCredits": 6,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CS554",
+      "name": "Đồ án tốt nghiệp tại doanh nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CSBU002",
+      "name": "Mạng máy tính",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CSBU005",
+      "name": "Bảo mật",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "CU001",
+      "name": "Văn hóa doanh nghiệp Nhật",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DAI015",
+      "name": "Thực hành văn bản Tiếng Việt",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DAT104",
+      "name": "Kỹ thuật điện và điện tử cơ bản",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DAT301",
+      "name": "Hệ thống vi xử lý đại cương",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DAT303",
+      "name": "Máy học",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DAT305",
+      "name": "Cảm biến đo lường và ứng dụng",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DAT508",
+      "name": "Phân tích dữ liệu lớn trong nông nghiệp 1",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS005",
+      "name": "Giới thiệu ngành Khoa học Dữ liệu",
+      "theoryCredits": 1,
+      "practiceCredits": 0,
+      "equivalentCodes": [
+        "SE005",
+        "NT015",
+        "NT005",
+        "AI001",
+        "EC005",
+        "IS005",
+        "CE005",
+        "IT009",
+        "CS005",
+        "IE005"
+      ],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS101",
+      "name": "Thống kê và xác suất chuyên sâu",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["MA005"],
+      "priorCourseCodes": ["MA003", "MA006"]
+    },
+    {
+      "code": "DS102",
+      "name": "Học máy thống kê",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["IE217", "CS114"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "MA005"]
+    },
+    {
+      "code": "DS103",
+      "name": "Thu thập và tiền xử lý dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["DS108"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS104",
+      "name": "Tính toán song song và phân tán",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004"]
+    },
+    {
+      "code": "DS106",
+      "name": "Tối ưu hóa và ứng dụng",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MA003"]
+    },
+    {
+      "code": "DS107",
+      "name": "Tư duy tính toán cho khoa học dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002"]
+    },
+    {
+      "code": "DS108",
+      "name": "Tiền xử lý và xây dựng bộ dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["DS103"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT004"]
+    },
+    {
+      "code": "DS111",
+      "name": "Phân tích dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["DS105"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "MA005"]
+    },
+    {
+      "code": "DS200",
+      "name": "Phân tích dữ liệu lớn",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS201",
+      "name": "Deep Learning trong khoa học dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["DS102"]
+    },
+    {
+      "code": "DS202",
+      "name": "Đồ án khoa học dữ liệu và ứng dụng 1",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS203",
+      "name": "Đồ án khoa học dữ liệu và ứng dụng 2",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["DS202"]
+    },
+    {
+      "code": "DS204",
+      "name": "Đồ án khoa học dữ liệu và ứng dụng",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS207",
+      "name": "Đồ án",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS300",
+      "name": "Hệ khuyến nghị",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS301",
+      "name": "Các giải thuật khai phá dữ liệu lớn",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT007"]
+    },
+    {
+      "code": "DS302",
+      "name": "Phân tích thống kê đa biến",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["MA005"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS303",
+      "name": "Thống kê Bayes",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MA005"]
+    },
+    {
+      "code": "DS304",
+      "name": "Thiết kế và phân tích thực nghiệm",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MA005"]
+    },
+    {
+      "code": "DS305",
+      "name": "Phân tích dữ liệu chuỗi thời gian và ứng dụng",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["MA005"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS306",
+      "name": "Phân tích dữ liệu lớn trong tài chính",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["DS200"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS307",
+      "name": "Phân tích dữ liệu truyền thông xã hội",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004"]
+    },
+    {
+      "code": "DS308",
+      "name": "Mô hình đồ thị xác suất",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS309",
+      "name": "Thực tập doanh nghiệp",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS310",
+      "name": "Xử lý ngôn ngữ tự nhiên cho khoa học dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["DS102"]
+    },
+    {
+      "code": "DS311",
+      "name": "Kỹ năng nghiên cứu và viết bài báo khoa học",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS312",
+      "name": "Xử lý ảnh y khoa",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS313",
+      "name": "Xử lý thông tin giọng nói",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["DS102"]
+    },
+    {
+      "code": "DS314",
+      "name": "Rút trích và truy vấn thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS315",
+      "name": "Phân tích kho dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004"]
+    },
+    {
+      "code": "DS316",
+      "name": "Xây dựng ứng dụng thông minh",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS317",
+      "name": "Khai phá dữ liệu trong doanh nghiệp",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002", "IT003"]
+    },
+    {
+      "code": "DS318",
+      "name": "Đạo đức trong trí tuệ nhân tạo và khoa học dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS319",
+      "name": "Mô hình ngôn ngữ lớn",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["DS102", "IT002", "IT003"]
+    },
+    {
+      "code": "DS320",
+      "name": "Học đa thể thức",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["DS102", "IT002", "IT003"]
+    },
+    {
+      "code": "DS321",
+      "name": "Khoa học dữ liệu cho an toàn thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS322",
+      "name": "Thiết kế hệ thống học máy",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS323",
+      "name": "Viết báo cáo kỹ thuật và thuyết trình",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS324",
+      "name": "Khai thác dữ liệu ảnh số",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT003", "MA003"]
+    },
+    {
+      "code": "DS325",
+      "name": "Thiết kế ứng dụng với dữ liệu chuyên sâu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["DS108"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS326",
+      "name": "Khai phá dữ liệu đa phương tiện và ứng dụng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["DS102", "IT003"]
+    },
+    {
+      "code": "DS327",
+      "name": "Các mô hình nền tảng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["DS102", "IT002", "IT003"]
+    },
+    {
+      "code": "DS328",
+      "name": "Chuyên đề nghiên cứu về phân tích dữ liệu lớn và trí tuệ nhân tạo phổ biến",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS329",
+      "name": "Chuyên đề nghiên cứu về tác nhân trí tuệ nhân tạo và bản sao số",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS330",
+      "name": "Chuyên đề nghiên cứu về xử lý ngôn ngữ tự nhiên",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS334",
+      "name": "Chuyên đề nghiên cứu về xử lý ảnh y khoa",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["DS312"]
+    },
+    {
+      "code": "DS335",
+      "name": "Chuyên đề nghiên cứu về mô hình ngôn ngữ thị giác",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS336",
+      "name": "Toán cho học máy",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["MA003", "MA005", "MA006"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS337",
+      "name": "Học sâu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MA005"]
+    },
+    {
+      "code": "DS400",
+      "name": "Chuyên đề tốt nghiệp khoa học dữ liệu",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS501",
+      "name": "Đồ án tốt nghiệp",
+      "theoryCredits": 6,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["DS400"]
+    },
+    {
+      "code": "DS502",
+      "name": "Đồ án tốt nghiệp tại doanh nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DS505",
+      "name": "Khóa luận tốt nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "DTH039",
+      "name": "Đô thị học đại cương",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC001",
+      "name": "Kinh tế học đại cương",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC002",
+      "name": "Quản trị doanh nghiệp",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC003",
+      "name": "Tiếp thị căn bản",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["EC101"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC005",
+      "name": "Giới thiệu ngành Thương mại Điện tử",
+      "theoryCredits": 1,
+      "practiceCredits": 0,
+      "equivalentCodes": [
+        "NT005",
+        "AI001",
+        "DS005",
+        "IT009",
+        "CS005",
+        "IS005",
+        "CE005",
+        "NT015",
+        "IE005",
+        "SE005"
+      ],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC101",
+      "name": "Marketing căn bản",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["EC003"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC201",
+      "name": "Phân tích thiết kế quy trình nghiệp vụ doanh nghiệp",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC204",
+      "name": "Marketing điện tử",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["EC311"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC208",
+      "name": "Quản trị dự án thương mại điện tử",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC213",
+      "name": "Quản trị quan hệ khách hàng và nhà cung cấp",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["EC203"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC214",
+      "name": "Nhập môn quản trị chuỗi cung ứng",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["EC202"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC222",
+      "name": "Thực tập doanh nghiệp",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["EC212"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC229",
+      "name": "Pháp luật trong thương mại điện tử",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["EC219"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC232",
+      "name": "Nguyên lý kế toán",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC304",
+      "name": "Tối ưu hóa công cụ tìm kiếm trong thương mại điện tử",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC311",
+      "name": "Tiếp thị trực tuyến",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["EC204", "EC301"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC312",
+      "name": "Thiết kế hệ thống thương mại điện tử",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["EC302"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IS207"]
+    },
+    {
+      "code": "EC331",
+      "name": "Quản trị chiến lược kinh doanh điện tử",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC332",
+      "name": "Quản trị sản xuất",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC333",
+      "name": "Quản trị tài chính doanh nghiệp",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC334",
+      "name": "Quản trị kênh phân phối",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC335",
+      "name": "An toàn và bảo mật thương mại điện tử",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IS207", "IT005"]
+    },
+    {
+      "code": "EC336",
+      "name": "Quản trị nhân lực",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC337",
+      "name": "Hệ thống thanh toán trực tuyến",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC338",
+      "name": "Quản trị bán hàng",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC401",
+      "name": "Khóa luận tốt nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC402",
+      "name": "Phát triển ứng dụng thương mại di động",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC403",
+      "name": "Thương mại xã hội",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC404",
+      "name": "Đồ án tốt nghiệp",
+      "theoryCredits": 6,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "EC405",
+      "name": "Đồ án tốt nghiệp tại doanh nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "ENG01",
+      "name": "Anh văn 1",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": ["INT001", "EN004", "EN002"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "ENG02",
+      "name": "Anh văn 2",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": ["EN005", "INT003", "EN003"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["ENG01"]
+    },
+    {
+      "code": "ENG03",
+      "name": "Anh văn 3",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": ["EN006", "ADENG4", "INT004"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["ENG02"]
+    },
+    {
+      "code": "ENG04",
+      "name": "Anh văn 4",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": ["INT005", "ADENG1"],
+      "prerequisiteCodes": ["ENG03"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "ENG05",
+      "name": "Anh văn 5",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": ["INT006", "ADENG3"],
+      "prerequisiteCodes": ["ENG04"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "ENG06",
+      "name": "Kỹ năng thuyết trình tiếng Anh",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": ["ENGL1113"],
+      "prerequisiteCodes": ["ENG03"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "ENG07",
+      "name": "Kỹ năng viết luận",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": ["ENGL1213"],
+      "prerequisiteCodes": ["ENG03"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "ENGL1113",
+      "name": "Tiếng Anh 1",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["ENG13", "ENG06"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "ENGL1213",
+      "name": "Tiếng Anh 2",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["ENG14", "ENG07"],
+      "prerequisiteCodes": ["ENGL1113"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "GDH075",
+      "name": "Tâm lý học giao tiếp",
+      "theoryCredits": 1,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE005",
+      "name": "Giới thiệu ngành Công nghệ Thông tin",
+      "theoryCredits": 1,
+      "practiceCredits": 0,
+      "equivalentCodes": [
+        "AI001",
+        "EC005",
+        "IS005",
+        "CE005",
+        "DS005",
+        "IT009",
+        "CS005",
+        "SE005",
+        "NT015",
+        "NT005"
+      ],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE101",
+      "name": "Cơ sở hạ tầng công nghệ thông tin",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE102",
+      "name": "Các công nghệ nền",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE103",
+      "name": "Quản lý thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["IS211"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004"]
+    },
+    {
+      "code": "IE104",
+      "name": "Internet và công nghệ web",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT005"]
+    },
+    {
+      "code": "IE105",
+      "name": "Nhập môn bảo đảm và an ninh thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE106",
+      "name": "Thiết kế giao diện người dùng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001"]
+    },
+    {
+      "code": "IE108",
+      "name": "Phân tích thiết kế phần mềm",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE109",
+      "name": "Quản lý dự án",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE110",
+      "name": "Phân tích và thiết kế hệ thống học máy",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE201",
+      "name": "Xử lý dữ liệu thống kê",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MA005", "MA006"]
+    },
+    {
+      "code": "IE203",
+      "name": "Hệ thống quản trị qui trình nghiệp vụ",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT004"]
+    },
+    {
+      "code": "IE204",
+      "name": "Tối ưu hóa công cụ tìm kiếm",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IE104"]
+    },
+    {
+      "code": "IE205",
+      "name": "Xử lý ảnh vệ tinh",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IS351"]
+    },
+    {
+      "code": "IE206",
+      "name": "Đồ án chuẩn bị tốt nghiệp",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE207",
+      "name": "Đồ án",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT004"]
+    },
+    {
+      "code": "IE212",
+      "name": "Công nghệ dữ liệu lớn",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT007"]
+    },
+    {
+      "code": "IE213",
+      "name": "Kỹ thuật phát triển hệ thống web",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IE104"]
+    },
+    {
+      "code": "IE216",
+      "name": "Các chủ đề toán học cho khoa học dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE218",
+      "name": "Xử lý dữ liệu lớn",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE221",
+      "name": "Kỹ thuật lập trình Python",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001"]
+    },
+    {
+      "code": "IE223",
+      "name": "Phân tích dữ liệu bằng Python và R",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE225",
+      "name": "Mạng kết nối",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE226",
+      "name": "Đồ họa và trực quan hóa máy tính",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE227",
+      "name": "Xử lý tín hiệu số cho mạng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE228",
+      "name": "Tương tác người-máy Việt Nhật",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE229",
+      "name": "Trí tuệ nhân tạo Việt Nhật",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE230",
+      "name": "Viết báo cáo kỹ thuật bằng tiếng Nhật",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE231",
+      "name": "Quản trị doanh nghiệp công nghệ thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE232",
+      "name": "Nhập môn trí tuệ nhân tạo",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE233",
+      "name": "Phân tích và mô hình mạng xã hội",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE301",
+      "name": "Quản trị quan hệ khách hàng",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE302",
+      "name": "Kiến trúc và tích hợp hệ thống",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE303",
+      "name": "Công nghệ Java",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["IE209"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002"]
+    },
+    {
+      "code": "IE304",
+      "name": "Hệ thống định vị toàn cầu",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IS251"]
+    },
+    {
+      "code": "IE305",
+      "name": "Tin học môi trường",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IE101", "IS251"]
+    },
+    {
+      "code": "IE307",
+      "name": "Công nghệ lập trình đa nền tảng cho ứng dụng di động",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE309",
+      "name": "Thực tập doanh nghiệp",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE310",
+      "name": "Tư duy thiết kế",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE313",
+      "name": "Phân tích và trực quan dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["IE224"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001"]
+    },
+    {
+      "code": "IE314",
+      "name": "Chuyên đề nghiên cứu về xử lý và quản lý thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE315",
+      "name": "Chuyên đề nghiên cứu về An toàn thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE400",
+      "name": "Chuyên đề tốt nghiệp",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE401",
+      "name": "Tin-Sinh học",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT003"]
+    },
+    {
+      "code": "IE402",
+      "name": "Hệ thống thông tin địa lý 3 chiều",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004"]
+    },
+    {
+      "code": "IE403",
+      "name": "Khai thác dữ liệu truyền thông xã hội",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE405",
+      "name": "Công nghệ phân tích dữ liệu lớn",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE406",
+      "name": "Nhập môn ẩn thông tin và ứng dụng",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE501",
+      "name": "Đồ án tốt nghiệp",
+      "theoryCredits": 6,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IE400"]
+    },
+    {
+      "code": "IE502",
+      "name": "Đồ án tốt nghiệp tại doanh nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IE505",
+      "name": "Khóa luận tốt nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IEL01",
+      "name": "IELTS 1",
+      "theoryCredits": 6,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IEL02",
+      "name": "IELTS 2",
+      "theoryCredits": 6,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["IEL01"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IEL03",
+      "name": "IELTS 3",
+      "theoryCredits": 6,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["IEL02"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IEL04",
+      "name": "IELTS 4",
+      "theoryCredits": 6,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["IEL03"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IEL05",
+      "name": "IELTS 5",
+      "theoryCredits": 6,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["IEL04"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IEM4733",
+      "name": "Tái cấu trúc quy trình doanh nghiệp",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MSIS3303"]
+    },
+    {
+      "code": "IEM5723",
+      "name": "Mô hình hóa dữ liệu, quy trình và đối tượng",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["CS3373"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "INI01",
+      "name": "Thực tập quốc tế",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS005",
+      "name": "Giới thiệu ngành Hệ thống Thông tin",
+      "theoryCredits": 1,
+      "practiceCredits": 0,
+      "equivalentCodes": [
+        "IT009",
+        "CS005",
+        "CE005",
+        "NT015",
+        "DS005",
+        "IE005",
+        "SE005",
+        "NT005",
+        "EC005",
+        "AI001"
+      ],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS105",
+      "name": "Hệ quản trị cơ sở dữ liệu Oracle",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004"]
+    },
+    {
+      "code": "IS201",
+      "name": "Phân tích thiết kế hệ thống",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["SE107"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002", "IT004"]
+    },
+    {
+      "code": "IS207",
+      "name": "Phát triển ứng dụng web",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004"]
+    },
+    {
+      "code": "IS208",
+      "name": "Quản lý dự án công nghệ thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS517", "SE210", "SE340"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS210",
+      "name": "Hệ quản trị cơ sở dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["IS103"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004"]
+    },
+    {
+      "code": "IS211",
+      "name": "Cơ sở dữ liệu phân tán",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["IS104", "IE103"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004", "IT005"]
+    },
+    {
+      "code": "IS212",
+      "name": "Thực tập tốt nghiệp",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["IS501"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS215",
+      "name": "Thiết kế hướng đối tượng với UML",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["IS205"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002", "IT004"]
+    },
+    {
+      "code": "IS216",
+      "name": "Lập trình Java",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["IS206"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004"]
+    },
+    {
+      "code": "IS217",
+      "name": "Kho dữ liệu và OLAP",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["IS404", "IS304"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004"]
+    },
+    {
+      "code": "IS220",
+      "name": "Xây dựng hệ thống thông tin trên các framework",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS232",
+      "name": "Hệ thống thông tin kế toán",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": ["IS107"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IS336"]
+    },
+    {
+      "code": "IS251",
+      "name": "Nhập môn hệ thống thông tin địa lý",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["IS204"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004"]
+    },
+    {
+      "code": "IS252",
+      "name": "Khai thác dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004", "MA005"]
+    },
+    {
+      "code": "IS254",
+      "name": "Hệ hỗ trợ quyết định",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS311",
+      "name": "Đồ án hệ thống thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["IS213"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS332",
+      "name": "Hệ thống thông tin quản lý",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["IS306"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IS201"]
+    },
+    {
+      "code": "IS334",
+      "name": "Thương mại điện tử",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["IS301"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS335",
+      "name": "An toàn và bảo mật hệ thống thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["IS305"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004", "IT005"]
+    },
+    {
+      "code": "IS336",
+      "name": "Hoạch định nguồn lực doanh nghiệp",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS339",
+      "name": "Sinh tin học",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS340",
+      "name": "Thị trường chứng khoán",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS341",
+      "name": "Khởi nghiệp",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS342",
+      "name": "Chính phủ điện tử",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS344",
+      "name": "Quản trị nguồn lực y tế",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS345",
+      "name": "AI trong y tế",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS346",
+      "name": "Quản lý dự án công nghệ thông tin y tế",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS347",
+      "name": "Thống kê y học",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS348",
+      "name": "Dịch tễ học",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS349",
+      "name": "Hệ thống y tế",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004"]
+    },
+    {
+      "code": "IS351",
+      "name": "Phân tích không gian",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["IS302"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IS251"]
+    },
+    {
+      "code": "IS352",
+      "name": "Hệ cơ sở dữ liệu không gian",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["IS303"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IS251", "IT004"]
+    },
+    {
+      "code": "IS353",
+      "name": "Mạng xã hội",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004", "MA004"]
+    },
+    {
+      "code": "IS354",
+      "name": "Công nghệ tài chính căn bản Fintech",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS355",
+      "name": "Công nghệ Blockchain",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004", "IT005"]
+    },
+    {
+      "code": "IS356",
+      "name": "Agile IT với DevOps",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS357",
+      "name": "Kiến trúc hướng dịch vụ",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002", "IT005", "IT007"]
+    },
+    {
+      "code": "IS358",
+      "name": "Kiểm soát nhiễm khuẩn bệnh viện",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS360",
+      "name": "Quản lý chăm sóc và điều trị",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS361",
+      "name": "Quản lý chuỗi cung ứng dược và thiết bị y tế",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS362",
+      "name": "Quản trị tài chính và bảo hiểm y tế",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS363",
+      "name": "Pháp luật trong lĩnh vực y tế",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS364",
+      "name": "Mã tiêu chuẩn dùng chung trong y tế",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS401",
+      "name": "Khóa luận tốt nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": ["IS505"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS402",
+      "name": "Điện toán đám mây",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["SE402"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT005", "IT007"]
+    },
+    {
+      "code": "IS403",
+      "name": "Phân tích dữ liệu kinh doanh",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004", "MA005"]
+    },
+    {
+      "code": "IS405",
+      "name": "Dữ liệu lớn",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004"]
+    },
+    {
+      "code": "IS406",
+      "name": "Điện toán đám mây và dữ liệu lớn",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS407",
+      "name": "Đồ án tốt nghiệp",
+      "theoryCredits": 6,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS502",
+      "name": "Thực tập doanh nghiệp",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS503",
+      "name": "Đồ án tốt nghiệp tại doanh nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS505",
+      "name": "Khóa luận tốt nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": ["IS401"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IS6301",
+      "name": "Phân tích thiết kế hệ thống thông tin nâng cao",
+      "theoryCredits": 4,
+      "practiceCredits": 3,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IT001",
+      "name": "Nhập môn lập trình",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CSC01", "IT011"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IT002",
+      "name": "Lập trình hướng đối tượng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["OOPT1"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001"]
+    },
+    {
+      "code": "IT003",
+      "name": "Cấu trúc dữ liệu và giải thuật",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["DSAL1", "IT013"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001"]
+    },
+    {
+      "code": "IT004",
+      "name": "Cơ sở dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["DBSS1"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IT005",
+      "name": "Nhập môn mạng máy tính",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CNET1"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IT006",
+      "name": "Kiến trúc máy tính",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["CARC1"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "PH002"]
+    },
+    {
+      "code": "IT007",
+      "name": "Hệ điều hành",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["OSYS1"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT006"]
+    },
+    {
+      "code": "IT008",
+      "name": "Lập trình trực quan",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["WINP1"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT002"]
+    },
+    {
+      "code": "IT010",
+      "name": "Tổ chức và cấu trúc máy tính",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["IT006"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IT011",
+      "name": "Nhập môn lập trình thi đấu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["IT001"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IT012",
+      "name": "Tổ chức và cấu trúc máy tính 2",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["PH002", "IT006"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "IT013",
+      "name": "Cấu trúc dữ liệu cho lập trình thi đấu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["IT003"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "JAN01",
+      "name": "Tiếng Nhật 1",
+      "theoryCredits": 2,
+      "practiceCredits": 3,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "JAN02",
+      "name": "Tiếng Nhật 2",
+      "theoryCredits": 2,
+      "practiceCredits": 3,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["JAN01"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "JAN03",
+      "name": "Tiếng Nhật 3",
+      "theoryCredits": 2,
+      "practiceCredits": 3,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["JAN02"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "JAN04",
+      "name": "Tiếng Nhật 4",
+      "theoryCredits": 2,
+      "practiceCredits": 3,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["JAN03"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "JAN05",
+      "name": "Tiếng Nhật 5",
+      "theoryCredits": 2,
+      "practiceCredits": 3,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["JAN04"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "JAN06",
+      "name": "Tiếng Nhật 6",
+      "theoryCredits": 1,
+      "practiceCredits": 2,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["JAN05"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "JAN07",
+      "name": "Tiếng Nhật 7",
+      "theoryCredits": 1,
+      "practiceCredits": 2,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["JAN06"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "JAN08",
+      "name": "Tiếng Nhật 8",
+      "theoryCredits": 1,
+      "practiceCredits": 2,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["JAN07"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MA003",
+      "name": "Đại số tuyến tính",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["LIA01"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MA004",
+      "name": "Cấu trúc rời rạc",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": ["MAT04"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MA005",
+      "name": "Xác suất thống kê",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["STA01"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MA006"]
+    },
+    {
+      "code": "MA006",
+      "name": "Giải tích",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": ["MA002", "MA001"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MATH2144",
+      "name": "Giải tích 1",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": ["MATH2154", "MAT11"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MATH2153",
+      "name": "Giải tích 2",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["MAT12", "MATH2154"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MATH2144"]
+    },
+    {
+      "code": "MATH2154",
+      "name": "Giải tích",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": ["MATH2144", "MATH2153"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MATH3013",
+      "name": "Đại số tuyến tính",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["LIA11"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MKTG4223",
+      "name": "Quản trị chuỗi cung ứng",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MKTG5883",
+      "name": "Khai phá dữ liệu và ứng dụng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS4793"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS5423"]
+    },
+    {
+      "code": "MM001",
+      "name": "Kỹ năng truyền thông cho người làm công nghệ thông tin",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM002",
+      "name": "Truyền thông kỹ thuật số",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM003",
+      "name": "Quản trị sự kiện",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM004",
+      "name": "Nguyên lý thiết kế đồ hoạ",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM005",
+      "name": "Nhập môn marketing",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM006",
+      "name": "Tâm lý học đại cương",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM007",
+      "name": "Tư duy sáng tạo và xu hướng thiết kế truyền thông",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM008",
+      "name": "Kỹ năng truyền thông ứng dụng",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM010",
+      "name": "Đại số tuyến tính ứng dụng trong truyền thông",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM012",
+      "name": "Nhập môn lập trình Python",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM101",
+      "name": "Giới thiệu ngành Truyền thông đa phương tiện",
+      "theoryCredits": 1,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM102",
+      "name": "Lý luận truyền thông đại chúng",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM103",
+      "name": "Cơ sở tạo hình và nguyên lý thị giác",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM104",
+      "name": "Viết nội dung đa phương tiện",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM105",
+      "name": "Nhập môn kỹ thuật sản xuất nội dung đa phương tiện",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM106",
+      "name": "Thu thập và phân tích khám phá dữ liệu truyền thông đa phương tiện",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001"]
+    },
+    {
+      "code": "MM107",
+      "name": "Học máy ứng dụng trong truyền thông đa phương tiện",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001"]
+    },
+    {
+      "code": "MM108",
+      "name": "Tiếp thị số",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM109",
+      "name": "Thiết kế đồ họa",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM110",
+      "name": "Màu sắc và tâm lý thị giác trong thiết kế truyền thông",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM201",
+      "name": "Truyền thông và dư luận xã hội",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001"]
+    },
+    {
+      "code": "MM202",
+      "name": "Học sâu ứng dụng trong truyền thông đa phương tiện",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM203",
+      "name": "Xử lý ngôn ngữ tự nhiên cho truyền thông đa phương tiện",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM204",
+      "name": "Xử lý ảnh số và video trong truyền thông đa phương tiện",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM205",
+      "name": "Phân tích và hiểu nội dung đa phương thức",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM206",
+      "name": "Dữ liệu lớn ứng dụng trong truyền thông đa phương tiện",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT007"]
+    },
+    {
+      "code": "MM207",
+      "name": "Hệ thống khai phá dữ liệu mạng xã hội",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM208",
+      "name": "Thiết kế và sản xuất ấn phẩm",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM209",
+      "name": "Nghiệp vụ truyền thông và báo chí",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MM104"]
+    },
+    {
+      "code": "MM210",
+      "name": "Kỹ thuật quay phim biên kịch và hậu kỳ",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM211",
+      "name": "Thực tế ảo và thực tế tăng cường",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM212",
+      "name": "Hoạt hình",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM213",
+      "name": "Quản lý dự án truyền thông đa phương tiện",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM214",
+      "name": "Chiến lược phát triển thương hiệu",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM215",
+      "name": "Quan hệ công chúng trong marketing",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM216",
+      "name": "Tối ưu hóa và tiếp thị trên công cụ tìm kiếm",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM217",
+      "name": "Tiếp thị cho sản phẩm dịch vụ",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM218",
+      "name": "Xây dựng kênh tiếp thị trực tuyến",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM219",
+      "name": "Quản trị mối quan hệ khách hàng định hướng dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM220",
+      "name": "Phân tích dữ liệu truyền thông số",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM221",
+      "name": "Chuyên đề các vấn đề hiện đại trong truyền thông đa phương tiện",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM222",
+      "name": "An ninh thông tin trong truyền thông đa phương tiện",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT007"]
+    },
+    {
+      "code": "MM223",
+      "name": "Kể chuyện tương tác",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM224",
+      "name": "Hình họa cơ bản",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM225",
+      "name": "Thiết kế đồ họa Game",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM301",
+      "name": "Đồ án truyền thông đa phương tiện",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM302",
+      "name": "Thực tập",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM304",
+      "name": "Khởi nghiệp ngành Truyền thông đa phương tiện",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM504",
+      "name": "Đồ án tốt nghiệp",
+      "theoryCredits": 0,
+      "practiceCredits": 6,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM505",
+      "name": "Khóa luận tốt nghiệp",
+      "theoryCredits": 0,
+      "practiceCredits": 10,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MM506",
+      "name": "Đồ án tốt nghiệp tại doanh nghiệp",
+      "theoryCredits": 0,
+      "practiceCredits": 10,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MSIS207",
+      "name": "Phát triển ứng dụng web",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS3363"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS2134", "CS5423"]
+    },
+    {
+      "code": "MSIS2433",
+      "name": "Lập trình hướng đối tượng",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["CS2433"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS2134"]
+    },
+    {
+      "code": "MSIS3033",
+      "name": "Quản lý dự án hệ thống thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["IS3033"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MSIS3233",
+      "name": "Khoa học quản lý",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MATH2154"]
+    },
+    {
+      "code": "MSIS3242",
+      "name": "Quản lý chất lượng phần mềm",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MSIS3243",
+      "name": "Lý thuyết quyết định quản lý",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MATH2153"]
+    },
+    {
+      "code": "MSIS3303",
+      "name": "Phân tích thiết kế hệ thống",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["IS3303"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS5423"]
+    },
+    {
+      "code": "MSIS4013",
+      "name": "Thiết kế, quản lý và quản trị hệ cơ sở dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["IS4013"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS5423"]
+    },
+    {
+      "code": "MSIS402",
+      "name": "Điện toán đám mây",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MSIS405",
+      "name": "Dữ liệu lớn",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MSIS406",
+      "name": "Dữ liệu lớn trên nền điện toán đám mây",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MSIS4133",
+      "name": "Công nghệ thông tin trong thương mại điện tử",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["IS4133"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MSIS4243",
+      "name": "Điều khiển và giám sát hệ thống thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MSIS4263",
+      "name": "Các ứng dụng thông minh và hỗ trợ ra quyết định",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["IS4263"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MSIS4443",
+      "name": "Các hệ thống mô phỏng trên máy tính",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MSIS4523",
+      "name": "Hệ truyền thông dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["IS4523"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "MSIS5723",
+      "name": "Phân tích thiết kế hệ thống thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["CS5423"]
+    },
+    {
+      "code": "NNH050",
+      "name": "Ngôn ngữ quảng cáo",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT005",
+      "name": "Giới thiệu ngành Mạng máy tính và Truyền thông dữ liệu",
+      "theoryCredits": 1,
+      "practiceCredits": 0,
+      "equivalentCodes": [
+        "SE005",
+        "EC005",
+        "AI001",
+        "IS005",
+        "CE005",
+        "NT015",
+        "DS005",
+        "IT009",
+        "CS005",
+        "IE005"
+      ],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT015",
+      "name": "Giới thiệu ngành An toàn Thông tin",
+      "theoryCredits": 1,
+      "practiceCredits": 0,
+      "equivalentCodes": [
+        "CS005",
+        "IS005",
+        "CE005",
+        "DS005",
+        "IT009",
+        "IE005",
+        "SE005",
+        "NT005",
+        "EC005",
+        "AI001"
+      ],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT101",
+      "name": "An toàn mạng máy tính",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT140", "CE202"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT005"]
+    },
+    {
+      "code": "NT103",
+      "name": "Hệ điều hành Linux",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT131", "CS507"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT104",
+      "name": "Lý thuyết thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["CS108", "CS510"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001"]
+    },
+    {
+      "code": "NT105",
+      "name": "Truyền dữ liệu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT005"]
+    },
+    {
+      "code": "NT106",
+      "name": "Lập trình mạng căn bản",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT005"]
+    },
+    {
+      "code": "NT109",
+      "name": "Lập trình ứng dụng mạng",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004", "NT106"]
+    },
+    {
+      "code": "NT113",
+      "name": "Thiết kế mạng",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE115"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT132"]
+    },
+    {
+      "code": "NT114",
+      "name": "Đồ án chuyên ngành",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": ["NT203"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT117",
+      "name": "Đồ án môn học lập trình ứng dụng mạng",
+      "theoryCredits": 0,
+      "practiceCredits": 2,
+      "equivalentCodes": ["NT202"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT118",
+      "name": "Phát triển ứng dụng trên thiết bị di động",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT305", "IS253", "CE114"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002"]
+    },
+    {
+      "code": "NT120",
+      "name": "Nhập môn trí tuệ nhân tạo cho mạng máy tính và an toàn thông tin",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT005"]
+    },
+    {
+      "code": "NT121",
+      "name": "Thiết bị mạng và truyền thông đa phương tiện",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT131",
+      "name": "Hệ thống nhúng mạng không dây",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT103"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT007"]
+    },
+    {
+      "code": "NT132",
+      "name": "Quản trị mạng và hệ thống",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT108"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT005"]
+    },
+    {
+      "code": "NT133",
+      "name": "An toàn kiến trúc hệ thống",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT006", "IT007"]
+    },
+    {
+      "code": "NT137",
+      "name": "Kỹ thuật phân tích mã độc",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT140",
+      "name": "An toàn mạng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT101"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT005"]
+    },
+    {
+      "code": "NT201",
+      "name": "Phân tích thiết kế hệ thống truyền thông và mạng",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["NT532"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT204",
+      "name": "Hệ thống tìm kiếm, phát hiện và ngăn ngừa xâm nhập",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT321"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT205",
+      "name": "Tấn công mạng",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT101"]
+    },
+    {
+      "code": "NT207",
+      "name": "Quản lý rủi ro và an toàn thông tin trong doanh nghiệp",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT101"]
+    },
+    {
+      "code": "NT208",
+      "name": "Lập trình ứng dụng web",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT533", "NT307"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002", "IT004"]
+    },
+    {
+      "code": "NT209",
+      "name": "Lập trình hệ thống",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT006"]
+    },
+    {
+      "code": "NT210",
+      "name": "Thương mại điện tử và triển khai ứng dụng",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT502"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT005", "NT106"]
+    },
+    {
+      "code": "NT211",
+      "name": "An ninh nhân sự, định danh và chứng thực",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT212",
+      "name": "An toàn dữ liệu, khôi phục thông tin sau sự cố",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT003", "IT006", "IT007"]
+    },
+    {
+      "code": "NT213",
+      "name": "Bảo mật web và ứng dụng",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT208"]
+    },
+    {
+      "code": "NT215",
+      "name": "Thực tập doanh nghiệp",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["NT115"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT216",
+      "name": "Bảo mật hệ thống dữ liệu",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT219",
+      "name": "Mật mã học",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT119"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT230",
+      "name": "Cơ chế hoạt động của mã độc",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT130"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT209"]
+    },
+    {
+      "code": "NT303",
+      "name": "Công nghệ thoại IP",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT536"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT105"]
+    },
+    {
+      "code": "NT310",
+      "name": "Pháp chứng mạng di động",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT101"]
+    },
+    {
+      "code": "NT311",
+      "name": "Công nghệ tường lửa và bảo vệ mạng ngoại vi",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT101"]
+    },
+    {
+      "code": "NT312",
+      "name": "Bảo mật với smartcard và NFC",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT101"]
+    },
+    {
+      "code": "NT330",
+      "name": "An toàn mạng không dây và di động",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT101"]
+    },
+    {
+      "code": "NT331",
+      "name": "Xây dựng chuẩn chính sách an toàn thông tin trong doanh nghiệp",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT302"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT005", "NT101"]
+    },
+    {
+      "code": "NT332",
+      "name": "Xử lý tín hiệu trong truyền thông",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT107"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT005"]
+    },
+    {
+      "code": "NT333",
+      "name": "Tính toán lưới",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT403"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT005", "NT106"]
+    },
+    {
+      "code": "NT334",
+      "name": "Pháp chứng kỹ thuật số",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT407"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT402",
+      "name": "Công nghệ mạng viễn thông",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT404", "NT112"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT105"]
+    },
+    {
+      "code": "NT405",
+      "name": "Bảo mật Internet",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT503"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT005", "NT101"]
+    },
+    {
+      "code": "NT409",
+      "name": "Điện toán lượng tử và ứng dụng",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT005", "MA003"]
+    },
+    {
+      "code": "NT504",
+      "name": "Tiểu luận tốt nghiệp",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": ["NT406"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT114", "NT117"]
+    },
+    {
+      "code": "NT505",
+      "name": "Khóa luận tốt nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT506",
+      "name": "Đồ án tốt nghiệp tại doanh nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT508",
+      "name": "Đồ án tốt nghiệp",
+      "theoryCredits": 6,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT521",
+      "name": "Lập trình an toàn và khai thác lỗ hổng phần mềm",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002", "NT209"]
+    },
+    {
+      "code": "NT522",
+      "name": "Phương pháp học máy trong an toàn thông tin",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT523",
+      "name": "Điện toán lượng tử và An toàn thông tin",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MA003"]
+    },
+    {
+      "code": "NT524",
+      "name": "Kiến trúc và bảo mật điện toán đám mây",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT005"]
+    },
+    {
+      "code": "NT525",
+      "name": "Kỹ nghệ chuyển đổi hệ thống kháng lượng tử",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT140"]
+    },
+    {
+      "code": "NT526",
+      "name": "An toàn hệ thống và phần mềm lượng tử",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT140", "NT409", "NT521"]
+    },
+    {
+      "code": "NT527",
+      "name": "Mật mã hậu lượng tử",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT219", "NT409"]
+    },
+    {
+      "code": "NT528",
+      "name": "Chuyên đề ứng dụng lượng tử trong An toàn thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT409", "NT522"]
+    },
+    {
+      "code": "NT531",
+      "name": "Đánh giá hiệu năng hệ thống mạng máy tính",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT206", "NT301"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT132"]
+    },
+    {
+      "code": "NT532",
+      "name": "Công nghệ Internet of things hiện đại",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT201"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT533",
+      "name": "Hệ tính toán phân bố",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT208", "NT307"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT005"]
+    },
+    {
+      "code": "NT534",
+      "name": "An toàn mạng máy tính nâng cao",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT101"]
+    },
+    {
+      "code": "NT535",
+      "name": "Bảo mật Internet of things",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT101"]
+    },
+    {
+      "code": "NT536",
+      "name": "Công nghệ truyền thông đa phương tiện",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["NT303"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT537",
+      "name": "Truyền thông xã hội và kinh doanh",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT538",
+      "name": "Giải thuật xử lý song song và phân bố",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT005"]
+    },
+    {
+      "code": "NT539",
+      "name": "AI ứng dụng trong mạng và truyền thông",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT005"]
+    },
+    {
+      "code": "NT540",
+      "name": "Mạng không dây thế hệ mới",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT105"]
+    },
+    {
+      "code": "NT541",
+      "name": "Công nghệ mạng khả lập trình",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT542",
+      "name": "Lập trình kịch bản tự động hóa cho quản trị và bảo mật mạng",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT132"]
+    },
+    {
+      "code": "NT543",
+      "name": "Tín hiệu và hệ thống thông tin",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT105"]
+    },
+    {
+      "code": "NT544",
+      "name": "Ăng ten và truyền thông vô tuyến",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT105"]
+    },
+    {
+      "code": "NT545",
+      "name": "Thiết kế hệ thống viễn thông",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT402"]
+    },
+    {
+      "code": "NT546",
+      "name": "Thiết kế và triển khai mạng tốc độ cao",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["NT113"]
+    },
+    {
+      "code": "NT547",
+      "name": "Blockchain: Nền tảng, ứng dụng và bảo mật",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "NT548",
+      "name": "Công nghệ DevOps và ứng dụng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT005"]
+    },
+    {
+      "code": "NT549",
+      "name": "Học máy tăng cường cho các hệ thống mạng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002", "IT005"]
+    },
+    {
+      "code": "NT551",
+      "name": "Công nghệ mạng cho thiết bị bay không người lái",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT005"]
+    },
+    {
+      "code": "PET01",
+      "name": "B1 Preliminary 1",
+      "theoryCredits": 6,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "PET02",
+      "name": "B1 Preliminary 2",
+      "theoryCredits": 6,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": ["PET01"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "PH001",
+      "name": "Nhập môn điện tử",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["NT110", "PHY01"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "PH002",
+      "name": "Nhập môn mạch số",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CE102", "NT102", "IT012", "PHY02"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "PHYS1114",
+      "name": "Vật lý đại cương 1",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": ["PHY11", "PHYS1215"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "PHYS1214",
+      "name": "Vật lý đại cương 2",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": ["PHY12", "PHYS1215"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["PHYS1114"]
+    },
+    {
+      "code": "PHYS1215",
+      "name": "Vật lý đại cương",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["PHYS1214", "PHYS1114"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "QTE111",
+      "name": "Văn hóa giao tiếp",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SC203",
+      "name": "Phương pháp nghiên cứu khoa học",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE005",
+      "name": "Giới thiệu ngành Kỹ thuật Phần mềm",
+      "theoryCredits": 1,
+      "practiceCredits": 0,
+      "equivalentCodes": [
+        "AI001",
+        "EC005",
+        "IS005",
+        "CE005",
+        "DS005",
+        "IT009",
+        "CS005",
+        "IE005",
+        "NT015",
+        "NT005"
+      ],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE100",
+      "name": "Phương pháp phát triển phần mềm hướng đối tượng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["SE211"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT008", "SE104"]
+    },
+    {
+      "code": "SE101",
+      "name": "Phương pháp mô hình hóa",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT002", "IT003"]
+    },
+    {
+      "code": "SE102",
+      "name": "Nhập môn phát triển game",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001"]
+    },
+    {
+      "code": "SE104",
+      "name": "Nhập môn Công nghệ phần mềm",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS104", "IS202"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002", "IT004"]
+    },
+    {
+      "code": "SE106",
+      "name": "Đặc tả hình thức",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT002", "IT003", "SE104"]
+    },
+    {
+      "code": "SE109",
+      "name": "Phát triển, vận hành, bảo trì phần mềm",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["SE209"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE104"]
+    },
+    {
+      "code": "SE111",
+      "name": "Đồ án mã nguồn mở",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["SE417"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT002", "IT003", "IT004", "SE104"]
+    },
+    {
+      "code": "SE112",
+      "name": "Đồ án chuyên ngành",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["SE418"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002", "IT003", "IT004", "SE104"]
+    },
+    {
+      "code": "SE113",
+      "name": "Kiểm chứng phần mềm",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["SE108"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE104"]
+    },
+    {
+      "code": "SE114",
+      "name": "Nhập môn ứng dụng di động",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT002"]
+    },
+    {
+      "code": "SE115",
+      "name": "Phát triển game với Unity",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT002"]
+    },
+    {
+      "code": "SE116",
+      "name": "Phát triển kỹ năng lập trình game ứng dụng trong thực tế",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE117",
+      "name": "Kỹ thuật lập trình",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001"]
+    },
+    {
+      "code": "SE121",
+      "name": "Đồ án 1",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["SE111"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE104"]
+    },
+    {
+      "code": "SE122",
+      "name": "Đồ án 2",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["SE112"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE121"]
+    },
+    {
+      "code": "SE207",
+      "name": "Đồ án",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["SE107"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE214",
+      "name": "Công nghệ phần mềm chuyên sâu",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT003", "SE104"]
+    },
+    {
+      "code": "SE215",
+      "name": "Giao tiếp người máy",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE104"]
+    },
+    {
+      "code": "SE220",
+      "name": "Thiết kế game",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["SE323"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE221",
+      "name": "Lập trình game nâng cao",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE102"]
+    },
+    {
+      "code": "SE301",
+      "name": "Phát triển phần mềm mã nguồn mở",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT002", "IT003", "IT004", "SE104", "SE109"]
+    },
+    {
+      "code": "SE310",
+      "name": "Công nghệ .NET",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS504", "SE312"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT008"]
+    },
+    {
+      "code": "SE313",
+      "name": "Một số thuật toán thông minh",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["SE337"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT002", "IT003"]
+    },
+    {
+      "code": "SE314",
+      "name": "Công nghệ game 3D",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["SE347"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE315",
+      "name": "Công nghệ game online",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002", "IT004"]
+    },
+    {
+      "code": "SE316",
+      "name": "Phát triển game đa nền tảng",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE115"]
+    },
+    {
+      "code": "SE317",
+      "name": "Công nghệ tiên tiến trong phát triển game",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE320",
+      "name": "Lập trình đồ họa 3 chiều với Direct3D",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE102"]
+    },
+    {
+      "code": "SE325",
+      "name": "Chuyên đề J2EE",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS506"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002", "IT003", "IT004"]
+    },
+    {
+      "code": "SE327",
+      "name": "Phát triển và vận hành game",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE102"]
+    },
+    {
+      "code": "SE328",
+      "name": "Lập trình trí tuệ nhân tạo trong game",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002", "IT003", "SE102"]
+    },
+    {
+      "code": "SE329",
+      "name": "Thiết kế 3D Game Engine",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE102"]
+    },
+    {
+      "code": "SE330",
+      "name": "Ngôn ngữ lập trình Java",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["CS513", "SE311", "CS103"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT002"]
+    },
+    {
+      "code": "SE331",
+      "name": "Chuyên đề E-commerce",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["SE212"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004", "SE104"]
+    },
+    {
+      "code": "SE332",
+      "name": "Chuyên đề cơ sở dữ liệu nâng cao",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT004"]
+    },
+    {
+      "code": "SE334",
+      "name": "Các phương pháp lập trình",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": ["SE103"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001"]
+    },
+    {
+      "code": "SE343",
+      "name": "Công nghệ Portal",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE347"]
+    },
+    {
+      "code": "SE344",
+      "name": "Lập trình game trong các thiết bị di động",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "SE346"]
+    },
+    {
+      "code": "SE346",
+      "name": "Lập trình trên thiết bị di động",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["SE321"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT008"]
+    },
+    {
+      "code": "SE347",
+      "name": "Công nghệ web và ứng dụng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": ["SE314"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT002", "IT004"]
+    },
+    {
+      "code": "SE348",
+      "name": "Chuyên đề M-commerce",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE331"]
+    },
+    {
+      "code": "SE350",
+      "name": "Chuyên đề E-learning",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE351",
+      "name": "Xử lý song song",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT002", "IT003"]
+    },
+    {
+      "code": "SE352",
+      "name": "Phát triển ứng dụng VR",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE102"]
+    },
+    {
+      "code": "SE354",
+      "name": "Chuyên đề các quy trình phát triển phần mềm hiện đại",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE355",
+      "name": "Máy học và các công cụ",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT003"]
+    },
+    {
+      "code": "SE356",
+      "name": "Kiến trúc phần mềm",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE100", "SE104"]
+    },
+    {
+      "code": "SE357",
+      "name": "Kỹ thuật phân tích yêu cầu",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE104"]
+    },
+    {
+      "code": "SE358",
+      "name": "Quản lý dự án phát triển phần mềm",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE104"]
+    },
+    {
+      "code": "SE359",
+      "name": "DevOps trong phát triển phần mềm",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE360",
+      "name": "Điện toán đám mây và phát triển ứng dụng hướng dịch vụ",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE361",
+      "name": "Phát triển phần mềm theo kiến trúc Microservices",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002", "IT004"]
+    },
+    {
+      "code": "SE362",
+      "name": "An toàn phần mềm và hệ thống",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE363",
+      "name": "Phát triển ứng dụng trên nền tảng dữ liệu lớn",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE364",
+      "name": "Thiết kế giao diện và trải nghiệm người dùng",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001"]
+    },
+    {
+      "code": "SE365",
+      "name": "Học sâu ứng dụng trong phát triển phần mềm",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE366",
+      "name": "Lập trình cho máy tính lượng tử",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002"]
+    },
+    {
+      "code": "SE370",
+      "name": "Phát triển Game trên nền tảng Roblox",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002"]
+    },
+    {
+      "code": "SE373",
+      "name": "Kỹ thuật xây dựng hệ thống Agentic AI",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT002"]
+    },
+    {
+      "code": "SE374",
+      "name": "Phát triển phần mềm xử lý ảnh y khoa",
+      "theoryCredits": 2,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["IT001", "IT002", "IT003"]
+    },
+    {
+      "code": "SE400",
+      "name": "Seminar các vấn đề hiện đại của công nghệ phần mềm",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE100", "SE104"]
+    },
+    {
+      "code": "SE401",
+      "name": "Mẫu thiết kế",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE100"]
+    },
+    {
+      "code": "SE403",
+      "name": "Nguyên lý thiết kế thế giới ảo",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE404",
+      "name": "Chuyên đề E-Government",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["SE333"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE405",
+      "name": "Chuyên đề mobile and pervasive computing",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE114"]
+    },
+    {
+      "code": "SE406",
+      "name": "Mẫu thiết kế hướng đối tượng",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE100"]
+    },
+    {
+      "code": "SE407",
+      "name": "Chuyên đề pervasive and mobile computing",
+      "theoryCredits": 4,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE114"]
+    },
+    {
+      "code": "SE408",
+      "name": "Phát triển game với blockchain",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE409",
+      "name": "Phát triển dự án game",
+      "theoryCredits": 3,
+      "practiceCredits": 1,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE417",
+      "name": "Đồ án môn học mã nguồn mở",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["SE111"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE501",
+      "name": "Thực tập tốt nghiệp",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["SE502"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE502",
+      "name": "Thực tập",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["SE501"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE503",
+      "name": "Đồ án",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SE505",
+      "name": "Khóa luận tốt nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE122"]
+    },
+    {
+      "code": "SE506",
+      "name": "Đồ án tốt nghiệp tại doanh nghiệp",
+      "theoryCredits": 10,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE122"]
+    },
+    {
+      "code": "SE507",
+      "name": "Đồ án tốt nghiệp",
+      "theoryCredits": 6,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["SE122"]
+    },
+    {
+      "code": "SPCH2713",
+      "name": "Kỹ năng giao tiếp",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["SPCH3724"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SPCH3723",
+      "name": "Tiếng Anh chuyên ngành công nghệ thông tin",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["ENG15"],
+      "prerequisiteCodes": ["ENGL1213"],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SS003",
+      "name": "Tư tưởng Hồ Chí Minh",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["HCMT1"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SS004",
+      "name": "Kỹ năng nghề nghiệp",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["NT116", "ITEW1"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SS006",
+      "name": "Pháp luật đại cương",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SS007",
+      "name": "Triết học Mác – Lênin",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SS008",
+      "name": "Kinh tế chính trị Mác – Lênin",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SS009",
+      "name": "Chủ nghĩa xã hội khoa học",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SS010",
+      "name": "Lịch sử Đảng Cộng sản Việt Nam",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": ["SS002"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "SS011",
+      "name": "Đổi mới sáng tạo và khởi nghiệp",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "STAT3013",
+      "name": "Phân tích thống kê",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["CS3613"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["STAT4033"]
+    },
+    {
+      "code": "STAT4033",
+      "name": "Thống kê",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": ["STAT11"],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": ["MATH3013"]
+    },
+    {
+      "code": "THU086",
+      "name": "Đào tạo năng lực thông tin",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "THU107",
+      "name": "Truyền thông xã hội trong các tổ chức",
+      "theoryCredits": 2,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "TLH025",
+      "name": "Tâm lý học nhân cách",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    },
+    {
+      "code": "TLH085",
+      "name": "Giáo dục cảm xúc xã hội",
+      "theoryCredits": 3,
+      "practiceCredits": 0,
+      "equivalentCodes": [],
+      "prerequisiteCodes": [],
+      "priorCourseCodes": []
+    }
+  ]
+}

@@ -8,7 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import type { AddressInfo } from 'node:net'
 
-import { readTermCatalog, type CatalogData } from '../src/academics/course-catalog'
+import uit from '../prisma/seed/uit-courses.json'
+import { decodeCatalog, readTermCatalog, type CatalogData } from '../src/academics/course-catalog'
 import { AppModule } from '../src/app.module'
 import { PrismaService } from '../src/prisma/prisma.service'
 import { prerequisiteCheck } from '../src/registration/prerequisites'
@@ -35,8 +36,6 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
   const courseIds: number[] = []
   const termIds: number[] = []
   const curriculumIds: number[] = []
-  const equivalenceName = `Nhóm BM2 ${suffix}`
-  const historyGroupName = `Nhóm lịch sử BM2 ${suffix}`
   let yearId: number | undefined
 
   async function login(username: string) {
@@ -60,8 +59,7 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
     input: ReturnType<typeof draft> & {
       totalPeriods?: number
       companionTheoryCourseId?: number
-      newEquivalenceName?: string
-      equivalenceId?: number
+      equivalentCourseIds?: number[]
     },
   ) {
     const response = await send(`${CATALOG}/courses`, 'POST', input)
@@ -101,10 +99,85 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
     await db.curriculum.deleteMany({ where: { id: { in: curriculumIds } } })
     await db.prerequisite.deleteMany({ where: { courseId: { in: courseIds } } })
     await db.course.deleteMany({ where: { id: { in: courseIds } } })
-    await db.courseEquivalence.deleteMany({
-      where: { name: { in: [equivalenceName, historyGroupName] } },
-    })
     await app.close()
+  })
+
+  it('maps each UIT course, direct substitution and prerequisite to its exact BM2 row', async () => {
+    const { courses } = await catalog()
+    const source = new Set(uit.courses.map((row) => row.code))
+    const byCode = new Map(courses.map((row) => [row.code, row]))
+    const byId = new Map(courses.map((row) => [row.id, row.code]))
+    const active = (codes: string[]) => codes.filter((code) => source.has(code)).sort()
+    const paired = uit.courses.filter((row) => row.theoryCredits && row.practiceCredits)
+    expect(source.size).toBe(679)
+    expect(paired).toHaveLength(389)
+    expect(courses).toHaveLength(source.size + paired.length)
+    for (const row of uit.courses) {
+      const course = byCode.get(row.code)!
+      expect(course).toMatchObject({
+        name: row.name,
+        type: row.theoryCredits ? 'THEORY' : 'PRACTICE',
+        credits: row.theoryCredits || row.practiceCredits,
+        totalPeriods: row.theoryCredits ? row.theoryCredits * 15 : row.practiceCredits * 30,
+        companionTheoryCourseId: null,
+      })
+      expect(course.equivalentCourseIds.map((id) => byId.get(id)).sort()).toEqual(
+        active(row.equivalentCodes),
+      )
+      for (const type of ['REQUIRED_PASS', 'REQUIRED_ATTEMPT']) {
+        const actual = course.prerequisites
+          .filter((p) => p.type === type)
+          .map((p) => byId.get(p.prerequisiteCourseId))
+        expect(actual.sort()).toEqual(
+          active(type === 'REQUIRED_PASS' ? row.prerequisiteCodes : row.priorCourseCodes),
+        )
+      }
+      if (row.theoryCredits && row.practiceCredits)
+        expect(byCode.get(row.code + 'TH')).toMatchObject({
+          type: 'PRACTICE',
+          credits: row.practiceCredits,
+          totalPeriods: row.practiceCredits * 30,
+          companionTheoryCourseId: course.id,
+          equivalentCourseIds: [],
+          prerequisites: [],
+        })
+    }
+  })
+
+  it('keeps all 38 BM3 plans aligned with the UIT catalog and paired practice semesters', async () => {
+    const plans = await db.curriculum.findMany({
+      include: {
+        cohort: true,
+        courses: { include: { course: true } },
+      },
+    })
+    expect(plans).toHaveLength(38)
+    const paired = uit.courses.filter((row) => row.theoryCredits && row.practiceCredits)
+    for (const plan of plans) {
+      const semesters = new Map(plan.courses.map(({ course, semester }) => [course.code, semester]))
+      expect(semesters.size).toBeGreaterThan(0)
+      for (const { code } of paired) {
+        if (semesters.has(code) || semesters.has(code + 'TH'))
+          expect(semesters.get(code + 'TH')).toBe(semesters.get(code))
+      }
+      if (plan.majorCode === 'KHDL' && plan.cohort.code === 'K18')
+        expect(semesters.get('DS111')).toBe(5)
+      if (plan.majorCode === 'TTDPT' && plan.cohort.code === 'K20')
+        expect([...semesters].filter(([, semester]) => semester === 8)).toEqual([['MM304', 8]])
+      if (plan.majorCode === 'TTNT') expect(semesters.get('CS106TH')).toBe(4)
+    }
+  })
+
+  it('reads locked BM2 snapshots created before directed equivalences', () => {
+    const { courses } = decodeCatalog({
+      equivalences: [{ id: 8, name: 'old' }],
+      courses: [
+        { id: 1, equivalenceId: 8 },
+        { id: 2, equivalenceId: 8 },
+        { id: 3, equivalenceId: null },
+      ],
+    })
+    expect(courses.map((course) => course.equivalentCourseIds)).toEqual([[2], [1], []])
   })
 
   it('enforces active role, validates credits and has no delete route', async () => {
@@ -136,7 +209,7 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
     const a = draft(`Q${suffix}A`)
     const b = draft(`Q${suffix}B`)
     const c = draft(`Q${suffix}C`)
-    const aId = await create({ ...a, newEquivalenceName: equivalenceName })
+    const aId = await create(a)
     const bId = await create({
       ...b,
       prerequisites: [{ prerequisiteCourseId: aId, type: 'REQUIRED_ATTEMPT' }],
@@ -155,15 +228,12 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
       expect(error.code).toBe('COURSE_PREREQUISITE_CYCLE')
       expect(error.fieldErrors?.prerequisites).toContain(a.code)
     }
-    const equivalenceId = (await catalog()).courses.find((row) => row.id === aId)?.equivalenceId
-    expect(equivalenceId).toBeNumber()
-    const merge = await edit(bId, {
-      ...b,
-      equivalenceId,
-      prerequisites: [{ prerequisiteCourseId: aId, type: 'REQUIRED_ATTEMPT' }],
-    })
+    for (const equivalentCourseIds of [[aId], [bId, bId], [2147483647], [0]]) {
+      expect((await edit(aId, { ...a, equivalentCourseIds })).status).toBe(400)
+    }
+    const merge = await edit(aId, { ...a, equivalentCourseIds: [bId] })
     expect(merge.status).toBe(409)
-    expect(((await merge.json()) as ApiError).fieldErrors?.equivalenceId).toContain('chu kỳ')
+    expect(((await merge.json()) as ApiError).fieldErrors?.equivalentCourseIds).toContain('chu kỳ')
     expect(await db.prerequisite.count({ where: { courseId: aId } })).toBe(0)
   })
 
@@ -172,9 +242,8 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
     const pastCondition = draft(`Q${suffix}REQ`)
     const prerequisiteCourseId = await create(pastCondition)
     const prerequisites = [{ prerequisiteCourseId, type: 'REQUIRED_PASS' }]
-    const aId = await create({ ...a, prerequisites, newEquivalenceName: historyGroupName })
-    const groupId = (await db.course.findUniqueOrThrow({ where: { id: aId } })).equivalenceId!
-    const equivalentId = await create({ ...draft(a.code + 'EQ'), equivalenceId: groupId })
+    const equivalentId = await create(draft(a.code + 'EQ'))
+    const aId = await create({ ...a, prerequisites, equivalentCourseIds: [equivalentId] })
     const practice = { ...draft(`${a.code}TH`), type: 'PRACTICE', credits: 1 }
     const mismatch = await send(`${CATALOG}/courses`, 'POST', {
       ...practice,
@@ -362,6 +431,8 @@ describe('BM2 catalog (integration: Postgres + Redis)', () => {
     const oldCatalog = await readTermCatalog(db, oldTerm.id)
     const newCatalog = await readTermCatalog(db, future.id)
     expect(oldCatalog.equivalentIds(aId)).toContain(equivalentId)
+    expect(oldCatalog.equivalentIds(equivalentId)).toEqual([equivalentId])
+    expect(oldCatalog.conflictingIds(equivalentId)).toContain(aId)
     expect(newCatalog.equivalentIds(aId)).toEqual([aId])
     expect((await prerequisiteCheck(db, student.id, oldCatalog, aId)).state).toBe('MISSING')
     expect((await prerequisiteCheck(db, student.id, newCatalog, aId)).state).toBe('OK')

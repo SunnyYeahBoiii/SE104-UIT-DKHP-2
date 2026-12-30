@@ -3,34 +3,28 @@ import type { Course, Prisma, PrerequisiteType } from '../generated/prisma/clien
 type Db = Prisma.TransactionClient
 export type CatalogCourse = Pick<
   Course,
-  | 'id'
-  | 'code'
-  | 'name'
-  | 'type'
-  | 'totalPeriods'
-  | 'credits'
-  | 'companionTheoryCourseId'
-  | 'equivalenceId'
+  'id' | 'code' | 'name' | 'type' | 'totalPeriods' | 'credits' | 'companionTheoryCourseId'
 > & {
+  equivalentCourseIds: number[]
   prerequisites: { prerequisiteCourseId: number; type: PrerequisiteType }[]
 }
 
 export type CatalogData = {
   courses: CatalogCourse[]
-  equivalences: { id: number; name: string }[]
 }
 
 export class CourseCatalog {
   private readonly byId: Map<number, CatalogCourse>
-  private readonly groups = new Map<number, number[]>()
+  private readonly incoming = new Map<number, number[]>()
 
   constructor(readonly data: CatalogData) {
     this.byId = new Map(data.courses.map((course) => [course.id, course]))
     for (const course of data.courses) {
-      if (course.equivalenceId === null) continue
-      const ids = this.groups.get(course.equivalenceId) ?? []
-      ids.push(course.id)
-      this.groups.set(course.equivalenceId, ids)
+      for (const target of course.equivalentCourseIds) {
+        const sources = this.incoming.get(target) ?? []
+        sources.push(course.id)
+        this.incoming.set(target, sources)
+      }
     }
   }
 
@@ -41,8 +35,12 @@ export class CourseCatalog {
   }
 
   equivalentIds(id: number): number[] {
-    const groupId = this.course(id).equivalenceId
-    return groupId === null ? [id] : this.groups.get(groupId)!
+    return [id, ...this.course(id).equivalentCourseIds]
+  }
+
+  /** DK-04 must reject a conflicting pair regardless of selection order. */
+  conflictingIds(id: number): number[] {
+    return [...new Set([...this.equivalentIds(id), ...(this.incoming.get(id) ?? [])])]
   }
 
   /** ADR-0028: a theory course whose companion practice course exists in this catalog. */
@@ -52,32 +50,51 @@ export class CourseCatalog {
 }
 
 export async function readDraftCatalog(db: Db): Promise<CatalogData> {
-  const [courses, equivalences] = await Promise.all([
-    db.course.findMany({
-      select: {
-        id: true,
-        code: true,
-        name: true,
-        type: true,
-        totalPeriods: true,
-        credits: true,
-        companionTheoryCourseId: true,
-        equivalenceId: true,
-        prerequisites: {
-          select: { prerequisiteCourseId: true, type: true },
-          orderBy: { prerequisiteCourseId: 'asc' },
-        },
+  const courses = await db.course.findMany({
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      type: true,
+      totalPeriods: true,
+      credits: true,
+      companionTheoryCourseId: true,
+      equivalents: {
+        select: { equivalentCourseId: true },
+        orderBy: { equivalentCourseId: 'asc' },
       },
-      orderBy: { code: 'asc' },
-    }),
-    db.courseEquivalence.findMany({ select: { id: true, name: true }, orderBy: { id: 'asc' } }),
-  ])
-  return { courses, equivalences }
+      prerequisites: {
+        select: { prerequisiteCourseId: true, type: true },
+        orderBy: { prerequisiteCourseId: 'asc' },
+      },
+    },
+    orderBy: { code: 'asc' },
+  })
+  return {
+    courses: courses.map(({ equivalents, ...course }) => ({
+      ...course,
+      equivalentCourseIds: equivalents.map((row) => row.equivalentCourseId),
+    })),
+  }
 }
 
 export function decodeCatalog(snapshot: Prisma.JsonValue): CatalogData {
-  // Only the BM2 migration, seed and lock operation write this internal payload.
-  return snapshot as CatalogData
+  // Preserve locked terms without rewriting their original group-based JSON.
+  const data = snapshot as CatalogData
+  if (!('equivalences' in data)) return data
+  type Legacy = Omit<CatalogCourse, 'equivalentCourseIds'> & { equivalenceId: number | null }
+  const { courses } = snapshot as { courses: Legacy[] }
+  return {
+    courses: courses.map(({ equivalenceId, ...course }) => ({
+      ...course,
+      equivalentCourseIds:
+        equivalenceId === null
+          ? []
+          : courses
+              .filter((other) => other.id !== course.id && other.equivalenceId === equivalenceId)
+              .map((other) => other.id),
+    })),
+  }
 }
 
 export async function readTermCatalog(db: Db, termId: number): Promise<CourseCatalog> {

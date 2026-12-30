@@ -270,8 +270,8 @@ export class FinanceReportService {
         priorityGroups: {
           include: { priorityGroup: true },
           orderBy: [
-            { priorityGroup: { priority: 'desc' } },
             { priorityGroup: { discountRate: 'desc' } },
+            { priorityGroup: { priority: 'desc' } },
           ],
         },
       },
@@ -409,8 +409,8 @@ export class FinanceReportService {
         priorityGroups: {
           include: { priorityGroup: true },
           orderBy: [
-            { priorityGroup: { priority: 'desc' } },
             { priorityGroup: { discountRate: 'desc' } },
+            { priorityGroup: { priority: 'desc' } },
           ],
         },
       },

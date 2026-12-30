@@ -30,7 +30,7 @@ test('D.4.7: điền sẵn đơn giá, cảnh báo thiếu bảng phí và hạn
     await expect(page.getByRole('columnheader', { name: column })).toBeVisible()
 
   await expect(page.getByRole('row', { name: /K19 CQUI/ })).toContainText('27.000 đ')
-  await expect(page.getByText(/K20 · CLC có 1 sinh viên đang thiếu đơn giá/)).toBeVisible()
+  await expect(page.getByText(/K20 · CLC có 3 sinh viên đang thiếu đơn giá/)).toBeVisible()
   await expect(page.getByText(/Sinh viên vẫn được đăng ký/).first()).toBeVisible()
   await expect(page.getByText(/Đơn giá mới chỉ áp dụng/)).toBeVisible()
   await expect(page.getByText('Do Phòng Đào tạo đặt.')).toBeVisible()
