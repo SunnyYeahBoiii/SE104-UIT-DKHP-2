@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { MyReceiptsSkeleton, QrSkeleton, TuitionSkeleton } from '@/components/skeletons/student'
 import { CustomDropdown } from '@/components/dropdown'
-import { Banner, Button, Card, LoadError } from '@/components/ui'
+import { Banner, Button, Card, LoadError, buttonClass } from '@/components/ui'
 import { api, ApiError } from '@/lib/auth'
 import { formatCountdown } from '@/lib/registration'
 import {
@@ -22,6 +22,13 @@ import {
 } from '@/lib/tuition'
 import { vietQrPayload } from '@/lib/vietqr'
 import type { ReceiptDetail } from '@/lib/receipt'
+
+const PAYMENT_POLL_MS = 5000
+
+// Sits after the QR card but sticks above the mobile tab bar, so it shows while the QR is on screen
+// and appearing never shifts the copy buttons.
+const NOTICE_CLASS =
+  'sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 order-3 rounded-sm shadow-lg md:bottom-4'
 
 function CopyField({
   label,
@@ -121,37 +128,33 @@ export function TuitionPage() {
   const [qrFailed, setQrFailed] = useState(false)
   const [qr, setQr] = useState('')
   const [waiting, setWaiting] = useState(false)
-  const [arrived, setArrived] = useState<number | null>(null)
+  const [arrived, setArrived] = useState<{ amount: number; receiptNumber: string | null } | null>(
+    null,
+  )
   const latest = useRef(0)
-  const baseline = useRef(0)
 
-  const load = useCallback(async (code?: string): Promise<TuitionOverview | null> => {
+  const load = useCallback(async (code?: string) => {
     const request = ++latest.current
     setLoading(true)
-    let result: TuitionOverview | null = null
     try {
       const query = code ? `?termCode=${encodeURIComponent(code)}` : ''
       const next = await api<TuitionOverview>(`/tuition${query}`)
-      result = next
-      if (request !== latest.current) return null
+      if (request !== latest.current) return
       setData(next)
       setTermCode(next.selected?.code ?? '')
       setError('')
     } catch (cause) {
-      if (request !== latest.current) return null
+      if (request !== latest.current) return
       setError(cause instanceof ApiError ? cause.message : 'Không tải được học phí.')
     } finally {
       if (request === latest.current) setLoading(false)
     }
-    return result
   }, [])
 
   const refresh = useCallback(
     async (code?: string) => {
-      const next = await load(code)
-      const nextReceipts = await api<ReceiptDetail[]>('/tuition/receipts')
-      setReceipts(nextReceipts)
-      return { next, receipts: nextReceipts }
+      await load(code)
+      setReceipts(await api<ReceiptDetail[]>('/tuition/receipts'))
     },
     [load],
   )
@@ -205,29 +208,62 @@ export function TuitionPage() {
     }
   }, [data])
 
-  const startWaiting = useCallback(() => {
-    const outstanding = data?.selected?.bm7.outstandingAmount ?? 0
-    if (outstanding <= 0) return
-    baseline.current = outstanding
+  const startWaiting = () => {
     setArrived(null)
     setWaiting(true)
-  }, [data])
+  }
 
+  const shownCode = data?.selected?.code
+  const shownPaid = data?.selected?.bm7.paidAmount ?? 0
+  // Same condition as the QR card, and off while another term is being loaded.
+  const payable =
+    !!data?.selected &&
+    shownCode === termCode &&
+    !data.selected.pending &&
+    !data.selected.preview &&
+    data.selected.bm7.outstandingAmount > 0
+
+  // The page cannot see a QR being scanned, so it checks for money whenever it shows a payable QR.
+  // Any change to the paid amount restarts the effect, which makes it the new baseline.
   useEffect(() => {
-    if (!waiting) return
-    const timer = window.setInterval(() => {
-      void refresh(termCode)
-        .then(({ next }) => {
-          const current = next?.selected?.bm7.outstandingAmount
-          if (current !== undefined && current < baseline.current) {
-            setArrived(baseline.current - current)
-            setWaiting(false)
-          }
-        })
-        .catch(() => undefined)
-    }, 5000)
-    return () => window.clearInterval(timer)
-  }, [waiting, termCode, refresh])
+    if (!payable || !shownCode) return
+    let active = true
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return
+      try {
+        const next = await api<TuitionOverview>(
+          `/tuition?termCode=${encodeURIComponent(shownCode)}`,
+        )
+        if (!active || next.selected?.code !== shownCode) return
+        const { paidAmount, outstandingAmount } = next.selected.bm7
+        if (paidAmount > shownPaid) {
+          const nextReceipts = await api<ReceiptDetail[]>('/tuition/receipts').catch(() => null)
+          if (!active) return
+          if (nextReceipts) setReceipts(nextReceipts)
+          // The list is sorted by transfer time, which can tie or arrive late; the id is issue order.
+          const newest = [...(nextReceipts ?? [])].sort((a, b) => b.id - a.id)[0]
+          setArrived({
+            amount: paidAmount - shownPaid,
+            receiptNumber: newest?.number ?? null,
+          })
+          setWaiting(false)
+        } else if (outstandingAmount <= 0) {
+          setWaiting(false)
+        }
+        setData(next)
+      } catch {
+        // A failed background check keeps what is on screen; the next one tries again.
+      }
+    }
+    const onVisible = () => void check()
+    const timer = window.setInterval(() => void check(), PAYMENT_POLL_MS)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [payable, shownCode, shownPaid])
 
   const saveQr = () => {
     if (!qr) return
@@ -270,7 +306,9 @@ export function TuitionPage() {
           : 'text-success-700'
 
   return (
-    <div className="space-y-5">
+    // The ledger precedes the QR card in the DOM but follows it on mobile, so browser scroll anchoring
+    // would hold the ledger still and jump the page whenever a notice appears.
+    <div className="space-y-5 [overflow-anchor:none]">
       <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-ink md:text-3xl">Học phí</h1>
@@ -494,7 +532,7 @@ export function TuitionPage() {
                 </div>
               ) : null}
               {waiting ? (
-                <div data-testid="tuition-waiting" className="order-3">
+                <div data-testid="tuition-waiting" className={NOTICE_CLASS}>
                   <Banner
                     tone="info"
                     action={
@@ -513,17 +551,26 @@ export function TuitionPage() {
                 </div>
               ) : null}
               {arrived !== null ? (
-                <div data-testid="tuition-arrived" className="order-3">
+                <div data-testid="tuition-arrived" className={NOTICE_CLASS}>
                   <Banner
-                    tone="info"
+                    tone="success"
                     action={
-                      <Button variant="link" onClick={() => void refresh(termCode)}>
-                        Xem phiếu thu
-                      </Button>
+                      arrived.receiptNumber ? (
+                        <Link
+                          href={`/student/receipts/${encodeURIComponent(arrived.receiptNumber)}`}
+                          className={buttonClass('link')}
+                        >
+                          Xem phiếu thu
+                        </Link>
+                      ) : (
+                        <Button variant="link" onClick={() => void refresh(termCode)}>
+                          Tải lại phiếu thu
+                        </Button>
+                      )
                     }
                   >
-                    Đã nhận {money(arrived)}.{' '}
-                    {receipts?.[0] ? `Phiếu thu ${receipts[0].number}. ` : ''}
+                    Đã nhận {money(arrived.amount)}.{' '}
+                    {arrived.receiptNumber ? `Phiếu thu ${arrived.receiptNumber}. ` : ''}
                     {bm7.outstandingAmount <= 0 && data.student.email
                       ? `Email xác nhận sẽ gửi tới ${data.student.email}.`
                       : ''}
