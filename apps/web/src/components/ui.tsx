@@ -389,12 +389,13 @@ export function Banner({
   children,
   action,
 }: {
-  tone?: 'info' | 'warning' | 'danger'
+  tone?: 'info' | 'success' | 'warning' | 'danger'
   children: ReactNode
   action?: ReactNode
 }) {
   const styles = {
     info: 'border-brand-200 bg-brand-50 text-brand-900 dark:bg-brand-950 dark:text-brand-100',
+    success: 'border-success-600/30 bg-success-50 text-success-700',
     warning: 'border-warning-600/30 bg-warning-50 text-warning-700',
     danger: 'border-danger-600/30 bg-danger-50 text-danger-700',
   }[tone]
